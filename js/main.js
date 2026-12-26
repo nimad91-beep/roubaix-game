@@ -346,6 +346,79 @@ for (let z = 20; z < WORLD_LENGTH; z += 15 + Math.random() * 20) {
 }
 scene.add(treeGroup);
 
+// ─── Guardrails ───
+const guardrailGroup = new THREE.Group();
+const railMat = new THREE.MeshStandardMaterial({ color: 0x888888, roughness: 0.4, metalness: 0.7 });
+const postMat2 = new THREE.MeshStandardMaterial({ color: 0x666666, roughness: 0.6, metalness: 0.5 });
+
+for (const side of [-1, 1]) {
+  const x = side * 5;
+  // Continuous rail
+  const railGeo = new THREE.BoxGeometry(0.05, 0.25, WORLD_LENGTH + 100);
+  const rail = new THREE.Mesh(railGeo, railMat);
+  rail.position.set(x, 0.6, WORLD_LENGTH / 2);
+  rail.castShadow = true;
+  rail.receiveShadow = true;
+  guardrailGroup.add(rail);
+
+  // Support posts every 4 units
+  const postGeo = new THREE.BoxGeometry(0.08, 0.6, 0.08);
+  for (let z = 0; z < WORLD_LENGTH; z += 4) {
+    const post = new THREE.Mesh(postGeo, postMat2);
+    post.position.set(x, 0.3, z);
+    post.castShadow = true;
+    guardrailGroup.add(post);
+  }
+}
+scene.add(guardrailGroup);
+
+// ─── Sector signs with canvas text ───
+function makeSectorSign(sector) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+
+  // Background
+  ctx.fillStyle = sector.stars >= 4 ? '#cc0000' : '#1a4a8a';
+  ctx.fillRect(0, 0, 256, 128);
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(4, 4, 248, 120);
+
+  // Text
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 32px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(`Sector ${sector.num}`, 128, 45);
+  ctx.font = '24px sans-serif';
+  ctx.fillText('★'.repeat(sector.stars), 128, 80);
+  ctx.font = '16px sans-serif';
+  ctx.fillText(`${sector.len} km`, 128, 108);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5, side: THREE.DoubleSide });
+  const geo = new THREE.PlaneGeometry(1.5, 0.75);
+  const sign = new THREE.Mesh(geo, mat);
+
+  // Sign post
+  const postGeo = new THREE.CylinderGeometry(0.03, 0.03, 2, 8);
+  const post = new THREE.Mesh(postGeo, postMat2);
+  post.position.y = -1;
+  post.castShadow = true;
+  sign.add(post);
+
+  return sign;
+}
+
+for (const sector of SECTORS) {
+  const startZ = kmToWorldPos(sector.km);
+  const sign = makeSectorSign(sector);
+  sign.position.set(6, 2, startZ - 2);
+  sign.lookAt(0, 2, startZ - 12);
+  scene.add(sign);
+}
+
 // ─── Cyclist ───
 let cyclist = null;
 
