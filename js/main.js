@@ -17,7 +17,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 container.appendChild(renderer.domElement);
 
-// Lighting — spring afternoon in northern France
+// Lighting
 const sun = new THREE.DirectionalLight(0xfff5e0, 2.5);
 sun.position.set(50, 80, 30);
 sun.castShadow = true;
@@ -57,17 +57,21 @@ centerLine.rotation.x = -Math.PI / 2;
 centerLine.position.set(0, 0.02, WORLD_LENGTH / 2);
 scene.add(centerLine);
 
+// Lane markings
+const laneMat = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.3 });
+for (const x of [-2, 2]) {
+  const laneGeo = new THREE.PlaneGeometry(0.1, WORLD_LENGTH + 100);
+  const lane = new THREE.Mesh(laneGeo, laneMat);
+  lane.rotation.x = -Math.PI / 2;
+  lane.position.set(x, 0.02, WORLD_LENGTH / 2);
+  scene.add(lane);
+}
+
 // Cobblestone sectors
 const cobbleGroup = new THREE.Group();
 scene.add(cobbleGroup);
 
-const cobbleColors = {
-  1: 0x8a8a7a,
-  2: 0x7a7a6a,
-  3: 0x6a6a5a,
-  4: 0x5a5a4a,
-  5: 0x4a4a3a,
-};
+const cobbleColors = { 1: 0x8a8a7a, 2: 0x7a7a6a, 3: 0x6a6a5a, 4: 0x5a5a4a, 5: 0x4a4a3a };
 
 for (const sector of SECTORS) {
   const startZ = kmToWorldPos(sector.km);
@@ -75,7 +79,6 @@ for (const sector of SECTORS) {
   const length = endZ - startZ;
   const centerZ = (startZ + endZ) / 2;
 
-  // Cobblestone surface
   const cobbleGeo = new THREE.PlaneGeometry(8, length);
   const cobbleMat = new THREE.MeshStandardMaterial({
     color: cobbleColors[sector.stars],
@@ -101,17 +104,9 @@ for (const sector of SECTORS) {
   postEnd.position.set(5, 0.75, endZ);
   postEnd.castShadow = true;
   cobbleGroup.add(postEnd);
-
-  // Sector number sign
-  const signGeo = new THREE.PlaneGeometry(1, 0.5);
-  const signMat = new THREE.MeshStandardMaterial({ color: 0xffffff, side: THREE.DoubleSide });
-  const sign = new THREE.Mesh(signGeo, signMat);
-  sign.position.set(5, 1.8, startZ);
-  sign.lookAt(0, 1.8, startZ - 10);
-  cobbleGroup.add(sign);
 }
 
-// Simple cyclist built from primitives
+// Cyclist
 function createCyclist() {
   const group = new THREE.Group();
 
@@ -207,27 +202,45 @@ const cyclist = createCyclist();
 cyclist.position.set(0, 0, 0);
 scene.add(cyclist);
 
-// Race state
+// ─── Race state ───
 const race = {
-  distance: 0,        // real km covered
-  speed: 0,           // km/h
-  energy: 100,        // %
-  worldZ: 0,          // position in 3D world
-  maxSpeed: 55,       // km/h on flat asphalt
-  cobbleSpeedFactor: 0.6,
+  distance: 0,          // real km
+  speed: 0,             // km/h
+  energy: 100,          // %
+  worldZ: 0,
+  laneX: 0,             // -3 to 3 (road position)
+  maxSpeed: 55,         // km/h cruise on asphalt
+  sprintSpeed: 75,      // km/h sprint
+  cobbleFactor: 0.55,   // speed multiplier on cobbles
+  bonked: false,        // energy hit 0
+  sprinting: false,
 };
 
-// Controls
+// Energy model constants
+const ENERGY = {
+  cruiseDrain: 1.2,       // %/sec at cruise speed
+  sprintDrain: 12,        // %/sec while sprinting
+  cobbleDrainMult: 1.8,   // extra drain on cobblestones
+  recoveryRate: 8,        // %/sec when coasting
+  bonkRecovery: 3,        // %/sec when bonked (slower recovery)
+  bonkSpeedCap: 20,       // km/h max when bonked
+};
+
+// ─── Controls ───
 const keys = {};
-window.addEventListener('keydown', (e) => { keys[e.code] = true; });
+window.addEventListener('keydown', (e) => {
+  keys[e.code] = true;
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+});
 window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
-// HUD elements
+// ─── HUD ───
 const hudDistance = document.getElementById('distance');
 const hudSpeed = document.getElementById('speed');
 const hudEnergy = document.getElementById('energy');
+const hudEnergyBar = document.getElementById('energy-bar');
 const hudSector = document.getElementById('sector');
-const hudNextSector = document.getElementById('next-sector');
+const hudStatus = document.getElementById('status');
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
@@ -245,45 +258,88 @@ function animate() {
   lastFrame = now;
   time += dt;
 
-  // Check if on cobblestones
   const currentSector = getSectorAt(race.distance);
   const onCobbles = currentSector !== null;
+  const cobbleStars = currentSector?.stars || 0;
 
-  // Speed control
-  const targetSpeed = keys['ArrowUp'] || keys['KeyW']
-    ? race.maxSpeed * (onCobbles ? race.cobbleSpeedFactor : 1)
-    : 0;
+  // ─── Steering ───
+  const steerSpeed = 4 * dt;
+  if (keys['KeyA'] || keys['ArrowLeft']) race.laneX -= steerSpeed;
+  if (keys['KeyD'] || keys['ArrowRight']) race.laneX += steerSpeed;
+  race.laneX = Math.max(-3.2, Math.min(3.2, race.laneX));
+  cyclist.position.x = race.laneX;
 
-  race.speed += (targetSpeed - race.speed) * dt * 2;
+  // ─── Sprint ───
+  const wantSprint = (keys['ShiftLeft'] || keys['ShiftRight']) && race.energy > 5 && !race.bonked;
+  race.sprinting = wantSprint && (keys['KeyW'] || keys['ArrowUp']);
 
-  // Energy drain based on speed
-  if (race.speed > 0) {
-    const drainRate = (race.speed / race.maxSpeed) * 2 * dt;
-    race.energy = Math.max(0, race.energy - drainRate);
-  } else {
-    race.energy = Math.min(100, race.energy + dt * 5);
+  // ─── Target speed ───
+  const pedaling = keys['KeyW'] || keys['ArrowUp'];
+  let targetSpeed = 0;
+
+  if (pedaling) {
+    if (race.sprinting) {
+      targetSpeed = race.sprintSpeed;
+    } else {
+      targetSpeed = race.maxSpeed;
+    }
+    if (onCobbles) {
+      targetSpeed *= race.cobbleFactor * (1 - cobbleStars * 0.04);
+    }
+    if (race.bonked) {
+      targetSpeed = Math.min(targetSpeed, ENERGY.bonkSpeedCap);
+    }
   }
 
-  // Update distance (scale: game seconds to real race km)
-  // At 50 km/h, we cover the 259.7km route in ~5 minutes of gameplay
-  const timeScale = 259.7 / (5 * 60); // km per game-second to finish in 5 min at full speed
+  // Acceleration
+  const accelRate = race.sprinting ? 8 : 3;
+  race.speed += (targetSpeed - race.speed) * dt * accelRate;
+  race.speed = Math.max(0, race.speed);
+
+  // ─── Energy model ───
+  if (race.sprinting && race.speed > 30) {
+    race.energy -= ENERGY.sprintDrain * dt;
+  } else if (pedaling && race.speed > 10) {
+    let drain = ENERGY.cruiseDrain * (race.speed / race.maxSpeed);
+    if (onCobbles) drain *= ENERGY.cobbleDrainMult * (1 + cobbleStars * 0.15);
+    race.energy -= drain * dt;
+  } else {
+    // Coasting / recovering
+    const recovery = race.bonked ? ENERGY.bonkRecovery : ENERGY.recoveryRate;
+    race.energy += recovery * dt;
+  }
+
+  race.energy = Math.max(0, Math.min(100, race.energy));
+
+  // Bonk state
+  if (race.energy <= 0 && !race.bonked) {
+    race.bonked = true;
+  } else if (race.bonked && race.energy > 30) {
+    race.bonked = false;
+  }
+
+  // ─── Distance ───
+  const timeScale = 259.7 / (5 * 60); // finish in ~5 min at full speed
   race.distance += (race.speed / 50) * timeScale * dt;
   race.distance = Math.min(race.distance, RACE.totalDistance);
 
-  // Update world position
+  // ─── World position ───
   race.worldZ = kmToWorldPos(race.distance);
   cyclist.position.z = race.worldZ;
 
-  // Camera follows cyclist
+  // ─── Camera ───
+  const camShake = onCobbles ? Math.sin(time * 40) * 0.03 * cobbleStars : 0;
+  camera.position.x = race.laneX * 0.5;
+  camera.position.y = 3 + camShake;
   camera.position.z = race.worldZ - 8;
-  camera.position.y = 3 + (onCobbles ? Math.sin(time * 30) * 0.05 : 0);
-  camera.lookAt(0, 1, race.worldZ + 10);
+  camera.lookAt(race.laneX * 0.5, 1, race.worldZ + 10);
 
-  // Pedaling animation
-  const pedaling = Math.sin(time * 8 * (race.speed / 20 + 0.5)) * 0.3;
+  // ─── Animations ───
+  const pedalSpeed = race.speed / 15 + 0.5;
+  const pedaling2 = Math.sin(time * 8 * pedalSpeed) * 0.3;
   cyclist.children.forEach(child => {
     if (child.geometry?.type === 'CylinderGeometry' && child.position.y < 0.7 && child.position.y > 0.4) {
-      child.rotation.x = 0.5 + pedaling * (child.position.x < 0 ? 1 : -1);
+      child.rotation.x = 0.5 + pedaling2 * (child.position.x < 0 ? 1 : -1);
     }
     if (child.geometry?.type === 'TorusGeometry') {
       child.rotation.x += race.speed * dt * 0.5;
@@ -291,28 +347,41 @@ function animate() {
   });
 
   // Cobblestone vibration
-  if (onCobbles) {
-    cyclist.position.y = Math.abs(Math.sin(time * 40)) * 0.03;
-    cyclist.rotation.z = Math.sin(time * 35) * 0.02;
+  if (onCobbles && race.speed > 5) {
+    const vibration = cobbleStars * 0.02;
+    cyclist.position.y = Math.abs(Math.sin(time * 40)) * vibration;
+    cyclist.rotation.z = Math.sin(time * 35) * vibration * 0.5;
   } else {
     cyclist.position.y = 0;
     cyclist.rotation.z = 0;
   }
 
-  // Update HUD
+  // Lean into turns
+  const leanTarget = (keys['KeyA'] || keys['ArrowLeft'] ? 0.1 : 0) + (keys['KeyD'] || keys['ArrowRight'] ? -0.1 : 0);
+  cyclist.rotation.y += (leanTarget - cyclist.rotation.y) * dt * 5;
+
+  // ─── HUD ───
   hudDistance.textContent = race.distance.toFixed(1);
   hudSpeed.textContent = race.speed.toFixed(0);
   hudEnergy.textContent = race.energy.toFixed(0);
+  hudEnergyBar.style.width = `${race.energy}%`;
+  hudEnergyBar.style.background = race.energy > 50 ? '#4ade80' : race.energy > 20 ? '#fbbf24' : '#ef4444';
 
-  if (currentSector) {
-    hudSector.textContent = `#${currentSector.num} ${currentSector.name} (${'★'.repeat(currentSector.stars)})`;
-    hudSector.style.color = currentSector.stars >= 4 ? '#ff6666' : '#ffcc66';
+  if (race.bonked) {
+    hudStatus.textContent = '🔋 BONKED — coast to recover!';
+    hudStatus.style.color = '#ef4444';
+  } else if (race.sprinting) {
+    hudStatus.textContent = '⚡ SPRINTING!';
+    hudStatus.style.color = '#fbbf24';
+  } else if (onCobbles) {
+    hudStatus.textContent = `🪨 Sector #${currentSector.num} — ${'★'.repeat(cobbleStars)}`;
+    hudStatus.style.color = cobbleStars >= 4 ? '#ff6666' : '#ffcc66';
   } else {
     const next = getNextSector(race.distance);
-    hudSector.textContent = next
+    hudStatus.textContent = next
       ? `Next: #${next.num} ${next.name} in ${(next.km - race.distance).toFixed(1)} km`
-      : 'Final stretch!';
-    hudSector.style.color = '#88ff88';
+      : '🏁 Final stretch!';
+    hudStatus.style.color = '#88ff88';
   }
 
   renderer.render(scene, camera);
