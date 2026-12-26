@@ -460,6 +460,105 @@ for (const side of [-1, 1]) {
 }
 scene.add(guardrailGroup);
 
+// ─── Spectators ───
+const spectatorGroup = new THREE.Group();
+const shirtColors = [0xcc0000, 0x0055aa, 0xffdd00, 0x006633, 0xff6600, 0xffffff, 0xcc00cc, 0x00cccc];
+const skinTones = [0xffccaa, 0xcc9966, 0x8c5a3c, 0xffdbac];
+
+function createSpectator(x, z, scale = 1) {
+  const group = new THREE.Group();
+  const shirt = shirtColors[Math.floor(Math.random() * shirtColors.length)];
+  const skin = skinTones[Math.floor(Math.random() * skinTones.length)];
+
+  const bodyMat = new THREE.MeshStandardMaterial({ color: shirt, roughness: 0.9 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: skin, roughness: 0.7 });
+  const pantsMat = new THREE.MeshStandardMaterial({ color: 0x333333, roughness: 0.9 });
+
+  // Legs
+  const legGeo = new THREE.CylinderGeometry(0.04, 0.035, 0.4, 6);
+  const legL = new THREE.Mesh(legGeo, pantsMat);
+  legL.position.set(-0.06, 0.2, 0);
+  group.add(legL);
+  const legR = new THREE.Mesh(legGeo, pantsMat);
+  legR.position.set(0.06, 0.2, 0);
+  group.add(legR);
+
+  // Body
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.25, 4, 8), bodyMat);
+  body.position.y = 0.55;
+  body.castShadow = true;
+  group.add(body);
+
+  // Arms (some raised in celebration)
+  const armGeo = new THREE.CylinderGeometry(0.025, 0.025, 0.3, 6);
+  const armL = new THREE.Mesh(armGeo, skinMat);
+  const armR = new THREE.Mesh(armGeo, skinMat);
+  if (Math.random() > 0.5) {
+    armL.position.set(-0.12, 0.75, 0);
+    armL.rotation.z = 0.5;
+    armR.position.set(0.12, 0.75, 0);
+    armR.rotation.z = -0.5;
+  } else {
+    armL.position.set(-0.12, 0.5, 0);
+    armR.position.set(0.12, 0.5, 0);
+  }
+  group.add(armL, armR);
+
+  // Head
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 12), skinMat);
+  head.position.y = 0.85;
+  head.castShadow = true;
+  group.add(head);
+
+  group.position.set(x, 0, z);
+  group.scale.setScalar(scale);
+  return group;
+}
+
+// Place spectators behind guardrails, denser near cobblestone sectors
+for (let z = 10; z < WORLD_LENGTH; z += 3 + Math.random() * 5) {
+  const km = (z / WORLD_LENGTH) * RACE.totalDistance;
+  const nearSector = SECTORS.some(s => Math.abs(km - s.km) < 5 || (km > s.km && km < s.km + s.len + 3));
+  const density = nearSector ? 0.7 : 0.2;
+
+  for (const side of [-1, 1]) {
+    if (Math.random() < density) {
+      const x = side * (6.5 + Math.random() * 4);
+      const count = nearSector ? 1 + Math.floor(Math.random() * 3) : 1;
+      for (let i = 0; i < count; i++) {
+        const sx = x + (Math.random() - 0.5) * 2;
+        const sz = z + (Math.random() - 0.5) * 3;
+        const scale = 0.9 + Math.random() * 0.2;
+        spectatorGroup.add(createSpectator(sx, sz, scale));
+      }
+    }
+  }
+}
+scene.add(spectatorGroup);
+
+// ─── Dust Particles ───
+const DUST_COUNT = 150;
+const dustPositions = new Float32Array(DUST_COUNT * 3);
+const dustGeo = new THREE.BufferGeometry();
+dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPositions, 3));
+const dustMat = new THREE.PointsMaterial({
+  color: 0xaa9977,
+  size: 0.08,
+  transparent: true,
+  opacity: 0.6,
+  sizeAttenuation: true,
+  depthWrite: false,
+});
+const dustPoints = new THREE.Points(dustGeo, dustMat);
+dustPoints.frustumCulled = false;
+scene.add(dustPoints);
+
+const dustParticles = [];
+for (let i = 0; i < DUST_COUNT; i++) {
+  dustParticles.push({ active: false, x: 0, y: -100, z: 0, vx: 0, vy: 0, vz: 0, life: 0 });
+}
+let dustSpawnAccum = 0;
+
 // ─── Sector signs with canvas text ───
 function makeSectorSign(sector) {
   const canvas = document.createElement('canvas');
@@ -737,6 +836,48 @@ function animate() {
     }
     speedLineGeo.attributes.position.needsUpdate = true;
   }
+
+  // Dust particles — kick up from rear wheel on cobblestones
+  if (onCobbles && race.speed > 10) {
+    dustSpawnAccum += dt * race.speed * 0.5 * cobbleStars;
+    while (dustSpawnAccum >= 1) {
+      dustSpawnAccum -= 1;
+      const p = dustParticles.find(d => !d.active);
+      if (p) {
+        p.active = true;
+        p.x = race.laneX + (Math.random() - 0.5) * 0.2;
+        p.y = riderElev + 0.1;
+        p.z = race.worldZ - 0.5;
+        p.vx = (Math.random() - 0.5) * 0.5;
+        p.vy = 0.3 + Math.random() * 0.5;
+        p.vz = -race.speed * 0.02 - Math.random() * 0.3;
+        p.life = 1.0;
+      }
+    }
+  }
+
+  // Update dust particles
+  let dustDirty = false;
+  for (let i = 0; i < DUST_COUNT; i++) {
+    const p = dustParticles[i];
+    if (p.active) {
+      p.life -= dt * 0.8;
+      if (p.life <= 0) {
+        p.active = false;
+        p.y = -100;
+      } else {
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.z += p.vz * dt;
+        p.vy -= 0.5 * dt; // gravity
+      }
+      dustPositions[i * 3] = p.x;
+      dustPositions[i * 3 + 1] = p.y;
+      dustPositions[i * 3 + 2] = p.z;
+      dustDirty = true;
+    }
+  }
+  if (dustDirty) dustGeo.attributes.position.needsUpdate = true;
 
   // Cyclist animation (pedaling, wheels)
   const cadence = Math.max(0, race.speed) * 0.15 + (pedaling ? 1 : 0);
