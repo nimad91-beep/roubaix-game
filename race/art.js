@@ -1,3 +1,13 @@
+import pave from './maps/pave.js';
+import relief from './maps/relief.js';
+import grass from './maps/grass.js';
+import wall from './maps/wall.js';
+import roof from './maps/roof.js';
+import bark from './maps/bark.js';
+import depth from './maps/depth.js';
+import tarmac from './maps/tarmac.js';
+import sky from './maps/sky.js';
+import earth from './maps/earth.js';
 import * as T from 'three';
 export function rng(seed){
  let x=seed|0;
@@ -19,33 +29,30 @@ function paint(w,h,draw,grain=0){
  t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;return t;
 }
 const rect=(g,c,...args)=>{g.fillStyle=c;g.fillRect(...args)};
+
+// Decode once. The same image sources back every stage and are bundled for offline use.
+const source={pave,relief,grass,wall,roof,bark,depth,tarmac,sky,earth};
+const photos={};
+await Promise.all(Object.entries(source).map(async ([name,url])=>{
+ const im=new Image();im.src=url;await im.decode();photos[name]=im;
+}));
+function scan(name){
+ const t=new T.Texture(photos[name]);
+ if(!['relief','depth'].includes(name))t.colorSpace=T.SRGBColorSpace;
+ t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=6;t.needsUpdate=true;
+ return t;
+}
 export function art(){
- const road=paint(512,512,g=>{
-  rect(g,'#787777',0,0,512,512);
-  for(let i=0;i<800;i++)rect(g,'#37393909',rand()*512,rand()*512,rand()*18,rand()*85);
-  for(let x of [51,453])rect(g,'#eeeada',x,0,6,512);
-  rect(g,'#f8f6df',252,0,8,194);
- },50);
- const pave=paint(1024,1024,g=>{
-  rect(g,'#4b4539',0,0,1024,1024);
-  for(let j=0;j<26;j++){
-   let x=-rand()*53;
-   while(x<1024){
-    let w=38+rand()*39,h=39-rand()*6,y=j*1024/26+rand()*4;
-    g.save();g.translate(x+w/2,y+h/2);g.rotate((rand()-.5)*.16);
-    const v=36+rand()*32;
-    const gradient=g.createLinearGradient(0,-h/2,0,h/2);
-    for(const [t,l] of [[0,v+16],[.14,v],[.8,v-3],[1,v-24]])gradient.addColorStop(t,'hsl('+(26+rand()*22)+' 9% '+l+'%)');
-    g.fillStyle=gradient;g.shadowColor='#252119';g.shadowBlur=0;g.shadowOffsetY=3;
-    g.beginPath();g.roundRect(-w/2,-h/2,w-2,h,4+rand()*8);g.fill();g.restore();x+=w;
-   }
-  }
-  for(let x of [65,850,457])for(let i=0;i<7000;i++)rect(g,'#65593448',x+rand()*119,rand()*1024,rand()*5,rand()*10);
- },62);
+ const road=paint(1024,1024,(g,w,h)=>{
+  g.drawImage(photos.tarmac,0,0,w,h);
+  for(const x of [51,962])rect(g,'#f3efe0bb',x,0,12,h);
+  rect(g,'#fdf7e4c9',504,0,16,392);
+  for(let n=0;n<8000;n++)rect(g,'#34302c30',rand()*w,rand()*h,rand()*4,rand()*7);
+ });
  const turf=paint(512,512,g=>{
-  rect(g,'#b3b58a',0,0,512,512);
-  for(let i=0;i<35000;i++)rect(g,rand()<.5?'#373e1e43':'#f9fac53a',rand()*512,rand()*512,2,rand()*18);
- },46);
+  g.drawImage(photos.grass,0,0);
+  g.globalCompositeOperation='screen';g.globalAlpha=.48;g.drawImage(photos.earth,0,0);
+ });
  const concrete=paint(512,512,g=>{
   rect(g,'#cabbaa',0,0,512,512);rect(g,'#75ceef',0,0,36,512);
   for(const [x,c] of [[54,'#262522'],[119,'#b63226'],[370,'#487abd']])rect(g,c,x,0,3,512);
@@ -99,15 +106,7 @@ export function art(){
  const shadow=paint(128,128,g=>{
   const a=g.createRadialGradient(64,64,2,64,64,64);a.addColorStop(0,'#18120ddd');a.addColorStop(1,'#18120d00');rect(g,a,0,0,128,128);
  });
- const sky=paint(1024,512,(g,w,h)=>{
-  const a=g.createLinearGradient(0,0,0,290);a.addColorStop(0,'#447baa');a.addColorStop(.64,'#94bbd2');a.addColorStop(.92,'#f3eee1');a.addColorStop(1,'#d8dbcc');rect(g,a,0,0,w,h);
-  g.filter='none';
-  for(let i=0;i<95;i++){
-   let x=rand()*w,y=100+rand()*151;
-   for(let j=0;j<11;j++){g.fillStyle='#fffcf334';g.beginPath();g.ellipse(x+rand()*81,y+rand()*14,8+rand()*30,3+rand()*11,0,0,7);g.fill()}
-  }
- });
- return {road,pave,turf,tree,crowd,house,concrete,shadow,sky};
+ return {road,turf,tree,crowd,house,concrete,shadow,...Object.fromEntries(Object.keys(source).map(k=>[k,scan(k)]))};
 }
 export function label(text,bg='#123c72',fg='#ffffff'){
  return paint(1024,128,g=>{
