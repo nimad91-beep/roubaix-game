@@ -1,0 +1,116 @@
+import * as T from 'three';
+import {rng} from './art.js';
+
+const V=T.Vector3;
+const up=new V(0,1,0);
+// Bake coloured primitive parts once for instancing along the course.
+function batch(){
+ const xyz=[],rgb=[],idx=[],normal=[],q=new T.Quaternion(),tmp=new V(),v=new V();
+ function part(g,paint,a,b,x,z=x){
+  const first=xyz.length/3,colour=new T.Color(paint);
+  const mid=a.clone().lerp(b,.5),length=a.distanceTo(b);
+  q.setFromUnitVectors(up,tmp.subVectors(b,a).normalize());
+  for(let i=0;i<g.attributes.position.count;i++){
+   v.fromBufferAttribute(g.attributes.position,i).multiply(tmp.set(x,length,z)).applyQuaternion(q).add(mid);
+   xyz.push(v.x,v.y,v.z);
+   v.fromBufferAttribute(g.attributes.normal,i).applyQuaternion(q);
+   normal.push(v.x,v.y,v.z);rgb.push(colour.r,colour.g,colour.b);
+  }
+  for(const n of g.index.array)idx.push(first+n);
+ }
+ function finish(){
+  const g=new T.BufferGeometry();
+  for(const [name,arr] of [['position',xyz],['normal',normal],['color',rgb]])g.setAttribute(name,new T.Float32BufferAttribute(arr,3));
+  g.setIndex(idx);return g;
+ }
+ return {part,finish};
+}
+const simplified=new T.SphereGeometry(.5,4,3);
+const rod=new T.CylinderGeometry(.87,1,1,6,1,true),cube=new T.BoxGeometry(),round=new T.SphereGeometry(.5,7,5);
+export function spectators(seed,far=false){
+ const r=rng(seed),{part,finish}=batch();
+ const choose=a=>a[Math.floor(r()*a.length)];
+ const shirts=[0x272b31,0x214876,0x252326,0x364043,0x343038,0xa69b85,0xd4cdba,0xb03c2c,0x544d46,0x2d3f55,0xd8b122,0x151920];
+ for(let i=0;i<7;i++){
+  const scale=.86+.19*r(),x=(i-3)*.569+.08*r(),z=r()*.22,yaw=(r()-.5)*.81;
+  function point(a,b,c){return new V(x+scale*(a*Math.cos(yaw)-c*Math.sin(yaw)),b*scale,z+scale*(c*Math.cos(yaw)+a*Math.sin(yaw)))}
+  const coat=choose(shirts),jeans=choose([0x263346,0x2b2c2d,0x525666]),skin=choose([0xf1ba94,0x87523b,0xc28361,0xe2a684,0xd9a176]),hair=choose([0x271d19,0x4f3d2c,0x787777,0x33231f]),hat=r()<.53?choose(shirts):hair;
+  function shape(geo,col,x,y,z,w,h,d){
+   part(geo,col,point(x,y-h/2,z),point(x,y+h/2,z),w,d);
+  }
+  const leaning=r()*.17;
+  if(far){
+   shape(cube,jeans,0,.49,0,.332,1,.21);
+   shape(cube,coat,0,1.161,.043,.436,.71,.285);
+   shape(simplified,skin,0,1.608,.09,.241,.287,.244);
+   shape(simplified,hat,0,1.722,.061,.274,.197,.26);
+   if(r()<.3)part(rod,coat,point(.19,1.4,.05),point(.31,1.88,.16),.067);
+   continue;
+  }
+  part(rod,coat,point(0,.82,0),point(0,1.49,leaning),.229,.156);
+  shape(round,coat,0,1.43,leaning,.484,.248,.291);
+  shape(round,skin,0,1.632,leaning+.07,.206,.295,.221);
+  shape(round,hat,0,1.708,leaning+.029,.234,.205,.251);
+  if(!far){
+   if(r()<.42)shape(cube,0x28272a,0,1.64,leaning+.169,.163,.036,.023);
+   else for(const sign of [-1,1])shape(cube,hair,.039*sign,1.641,leaning+.168,.028,.012,.018);
+   shape(round,skin,0,1.608,leaning+.172,.041,.059,.046);
+   shape(cube,0x733e34,0,1.565,leaning+.16,.059,.011,.014);
+   if(r()<.32)shape(round,hair,0,1.55,leaning+.078,.198,.136,.182);
+   if(r()<.27)shape(cube,choose(shirts),0,1.484,leaning+.068,.298,.092,.244);
+   if(hat!==hair)shape(cube,hat,0,1.707,leaning+.15,.194,.019,.156);
+   shape(cube,0x151a20,0,1.217,.14+leaning*.6,.013,.539,.018);
+  }
+  const phone=r()<.29;
+  for(const k of [-1,1]){
+   const dx=k*.118;
+   if(!far){
+    part(rod,jeans,point(dx*1.29,.048,0),point(dx,.924,0),.095);
+    shape(cube,0x302d28,dx*1.26,.051,.056,.136,.102,.268);
+   }
+   const elbow=point(k*.255,1.15+r()*.12,.198+leaning);
+   const target=phone?point(k*.068,1.625,.394+leaning):r()<.21?point(k*.34,1.85,.29):point(k*.197,1.11,.425);
+   part(rod,coat,point(k*.189,1.451,leaning),elbow,.089);
+   part(rod,coat,elbow,target,.067);
+   if(!far){
+    part(round,skin,target,target.clone().add(new V(0,.12,0)),.09,.088);
+    if(k===1&&phone)shape(cube,0x191b1e,0,1.68,.414+leaning,.097,.171,.016);
+   }
+  }
+ }
+ return finish();
+}
+export function verge(seed,bloom=false){
+ const r=rng(seed),xyz=[],rgb=[],idx=[];
+ for(let i=0;i<(bloom?480:340);i++){
+  const x=r()-.5,z=r()-.5,h=.18+r()**2*.78;
+  const col=new T.Color().setHSL(.184+r()*.072,.32+r()*.3,.19+r()*.16);
+  const u=x+r()*.08-.04,v=z+r()*.036-.018;
+  let j=xyz.length/3;
+  xyz.push(x-.006,0,z,x+.006,0,z+.003,u,h,v);
+  for(let b of [.42,.59,1.7])rgb.push(col.r*b,col.g*b,col.b*b);
+  idx.push(j,j+1,j+2);
+  if(bloom){
+   j+=3;
+   xyz.push(u-.014,h,v,u+.014,h,v,u,h+.12,v+.012);
+   for(let b=0;b<3;b++)rgb.push(1,.58+r()*.29,.015);
+   idx.push(j,j+1,j+2);
+  }
+ }
+ const g=new T.BufferGeometry();
+ g.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+ g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));g.setIndex(idx);g.computeVertexNormals();return g;
+}
+export function branchwork(){
+ const {part,finish}=batch(),r=rng(98);
+ for(let i=0;i<11;i++){
+  const theta=i*2.39,y=.23+i*.049;
+  const b=new V(.31*Math.sin(theta),y+.21,.31*Math.cos(theta));
+  part(rod,0x544938,new V(0,y,0),b,.013);
+  for(let k of [-1,1]){
+   const end=new V(b.x*1.29+k*.095,b.y+.08+r()*.093,b.z*1.37);
+   part(rod,0x493d32,b,end,.006);
+  }
+ }
+ return finish();
+}
