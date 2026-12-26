@@ -115,19 +115,19 @@ export function createCyclist(kitColor, accentColor) {
   const pedalGeo = new THREE.BoxGeometry(0.08, 0.015, 0.04);
 
   const crankRight = new THREE.Mesh(crankArmGeo, metalMat);
-  crankRight.position.set(0.05, 0.085, 0);
+  crankRight.position.set(0.056, 0.085, 0);
   crankGroup.add(crankRight);
 
   const crankLeft = new THREE.Mesh(crankArmGeo, metalMat);
-  crankLeft.position.set(-0.05, -0.085, 0);
+  crankLeft.position.set(-0.056, -0.085, 0);
   crankGroup.add(crankLeft);
 
   const pedalRight = new THREE.Mesh(pedalGeo, darkMat);
-  pedalRight.position.set(0.05, 0.17, 0);
+  pedalRight.position.set(0.094, 0.17, 0);
   crankGroup.add(pedalRight);
 
   const pedalLeft = new THREE.Mesh(pedalGeo, darkMat);
-  pedalLeft.position.set(-0.05, -0.17, 0);
+  pedalLeft.position.set(-0.094, -0.17, 0);
   crankGroup.add(pedalLeft);
 
   // Cassette
@@ -135,6 +135,13 @@ export function createCyclist(kitColor, accentColor) {
   cassette.rotation.z = Math.PI / 2;
   cassette.position.set(0.04, 0.35, -0.52);
   group.add(cassette);
+  for(const sign of [-1,1]){
+    group.add(tube(new THREE.Vector3(.048,.35+sign*.048,-.52),new THREE.Vector3(.048,.28+sign*.096,-.05),.004,metalMat));
+    group.add(tube(new THREE.Vector3(.051*sign,.35,-.52),new THREE.Vector3(.017*sign,.65,-.208),.009,frameMat));
+  }
+  const rotor=new THREE.Mesh(new THREE.RingGeometry(.055,.078,24),new THREE.MeshStandardMaterial({color:0xb8b8b8,side:THREE.DoubleSide}));
+  rotor.rotation.y=Math.PI/2;rotor.position.x=-.04;
+  frontWheel.add(rotor);rearWheel.add(rotor.clone());
 
   // ─── Cockpit ───
   const stem = tube(HT, HT.clone().add(new THREE.Vector3(0, 0.02, 0.08)), 0.015, metalMat);
@@ -178,7 +185,7 @@ export function createCyclist(kitColor, accentColor) {
   const pelvisPos = ST.clone().add(new THREE.Vector3(0, 0.158, -0.012));
   const pelvis = new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 16), shortsMat);
   pelvis.position.copy(pelvisPos);
-  pelvis.scale.set(1.37, .98, 1.13);
+  pelvis.scale.set(1.29, .96, 1.07);
   pelvis.castShadow = true;
   rider.add(pelvis);
 
@@ -200,7 +207,7 @@ export function createCyclist(kitColor, accentColor) {
    o.position.set(...xyz);o.scale.set(...scale);parent.add(o);return o;
   }
   for(const k of [-1,1]){
-   oval(pelvis,shortsMat,[.037*k,0,-.01],[.06,.091,.088]);
+   oval(pelvis,shortsMat,[.037*k,0,-.01],[.055,.084,.085]);
    oval(rider,kitMat,[k*.171,1.132,.205],[.062,.07,.081]);
   }
   // Neck + Head
@@ -234,7 +241,7 @@ export function createCyclist(kitColor, accentColor) {
    const t=Math.abs(i);
    const v=oval(helmet,darkMat,[i*.033,.029-.007*t,-.14+.014*t*t],[.011,.052,.022]);
    v.rotation.x=.37;v.rotation.z=-i*.09;
-   oval(helmet,darkMat,[i*.03,.089-.007*t*t,-.017],[.009,.015,.082]);
+   oval(helmet,darkMat,[i*.03,.095-.005*t*t,-.017],[.008,.013,.077]);
   }
   // Sunglasses
   const glasses = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.03, 0.02), darkMat);
@@ -286,12 +293,15 @@ export function createCyclist(kitColor, accentColor) {
     const lowerLeg = new THREE.Mesh(form([[-.232,.008,.012],[-.19,.045,.045],[-.128,.05,.058],[-.082,.049,.054],[.007,.034,.04],[.13,.027,.029],[.205,.027,.027]]), skinMat);
     lowerLeg.castShadow = true;
     legGroup.add(lowerLeg);
-    const sock=new THREE.Mesh(new THREE.CylinderGeometry(.033,.028,.16,10),shoeMat);
-    sock.position.y=.132;lowerLeg.add(sock);
+    const sock=new THREE.Mesh(new THREE.CylinderGeometry(.032,.042,.177,16),shoeMat);
+    sock.position.y=.127;lowerLeg.add(sock);
 
     const foot = new THREE.Mesh(new THREE.SphereGeometry(.052,10,8), shoeMat);
     foot.scale.set(.84,.72,2.1);foot.castShadow = true;
     legGroup.add(foot);
+    const sole=oval(foot,darkMat,[0,-.038,0],[.052,.011,.05]);
+    oval(foot,metalMat,[0,.041,.002],[.042,.006,.007]);
+    oval(foot,metalMat,[0,.034,.02],[.04,.006,.005]);
 
     return { group: legGroup, upperLeg, lowerLeg, foot, hip: hip.clone(), side };
   }
@@ -347,6 +357,7 @@ export function createCyclist(kitColor, accentColor) {
   function update(crankAngle, speed, distance, sprint) {
     // Rotate crank
     crankGroup.rotation.x = crankAngle;
+    pedalRight.rotation.x = pedalLeft.rotation.x = -crankAngle;
 
     // Wheel rotation
     const wheelAngle = distance / .35;
@@ -355,12 +366,12 @@ export function createCyclist(kitColor, accentColor) {
 
     // Pedal positions in world space
     const pedalR = new THREE.Vector3(
-      0.05,
+      0.094,
       BB.y + Math.cos(crankAngle) * CRANK_RADIUS,
       BB.z + Math.sin(crankAngle) * CRANK_RADIUS
     );
     const pedalL = new THREE.Vector3(
-      -0.05,
+      -0.094,
       BB.y + Math.cos(crankAngle + Math.PI) * CRANK_RADIUS,
       BB.z + Math.sin(crankAngle + Math.PI) * CRANK_RADIUS
     );
