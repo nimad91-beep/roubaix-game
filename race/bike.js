@@ -177,7 +177,7 @@ export function createCyclist(kitColor, accentColor) {
   const pelvisPos = ST.clone().add(new THREE.Vector3(0, 0.18, 0.005));
   const pelvis = new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 16), shortsMat);
   pelvis.position.copy(pelvisPos);
-  pelvis.scale.set(1, 0.7, 1.2);
+  pelvis.scale.set(1.47, 1, 1.3);
   pelvis.castShadow = true;
   rider.add(pelvis);
 
@@ -189,11 +189,22 @@ export function createCyclist(kitColor, accentColor) {
   torso.position.copy(pelvisPos).add(shoulderPos).multiplyScalar(0.5);
   torso.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), torsoDir.normalize());
   torso.castShadow = true;
+  torso.scale.set(1.14,1,.91);
   rider.add(torso);
+  // Fabric side panels and lower hem follow the rider's back.
+  for(const sign of [-1,1]){
+    const panel=new THREE.Mesh(new THREE.CylinderGeometry(.019,.013,.32,8),accentMat);
+    panel.position.set(.131*sign,0,-.045);
+    torso.add(panel);
+  }
+  const hem=new THREE.Mesh(new THREE.CylinderGeometry(.136,.129,.072,20),shortsMat);
+  hem.position.y=-.192;
+  torso.add(hem);
 
   // Jersey accent stripe
   const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.141, 0.141, 0.06, 16), accentMat);
-  stripe.position.copy(torso.position);
+  stripe.scale.set(1.13,.49,.94);
+  stripe.position.copy(torso.position).addScaledVector(torsoDir,.116);
   stripe.quaternion.copy(torso.quaternion);
   rider.add(stripe);
 
@@ -216,14 +227,15 @@ export function createCyclist(kitColor, accentColor) {
     accentMat
   );
   helmet.position.copy(headPos).add(new THREE.Vector3(0, 0.02, -0.01));
-  helmet.scale.set(1, 0.9, 1.2);
+  helmet.scale.set(1, .95, 1.31);
   helmet.castShadow = true;
   rider.add(helmet);
 
   // Helmet vents
   for (let i = -1; i <= 1; i++) {
-    const vent = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.02, 0.08), darkMat);
-    vent.position.copy(headPos).add(new THREE.Vector3(i * 0.04, 0.08, 0));
+    const vent = new THREE.Mesh(new THREE.CapsuleGeometry(.009,.086,4,6), darkMat);
+    vent.position.copy(headPos).add(new THREE.Vector3(i * .042, .092-Math.abs(i)*.01,-.099));
+    vent.rotation.x=.91;
     rider.add(vent);
   }
 
@@ -272,9 +284,11 @@ export function createCyclist(kitColor, accentColor) {
     const lowerLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.025, LOWER_LEG, 8), skinMat);
     lowerLeg.castShadow = true;
     legGroup.add(lowerLeg);
+    const sock=new THREE.Mesh(new THREE.CylinderGeometry(.033,.028,.16,10),shoeMat);
+    sock.position.y=-.132;lowerLeg.add(sock);
 
-    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.04, 0.18), shoeMat);
-    foot.castShadow = true;
+    const foot = new THREE.Mesh(new THREE.SphereGeometry(.052,10,8), shoeMat);
+    foot.scale.set(.84,.72,2.1);foot.castShadow = true;
     legGroup.add(foot);
 
     return { group: legGroup, upperLeg, lowerLeg, foot, hip: hip.clone(), side };
@@ -356,6 +370,6 @@ export function createCyclist(kitColor, accentColor) {
     rider.position.y = bob;
   }
 
-  return { group, update };
+  return { group, update, torso };
 }
 
