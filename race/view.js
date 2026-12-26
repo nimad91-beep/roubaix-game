@@ -90,9 +90,9 @@ export function display(canvas){
    });
    garbage.forEach(o=>o.dispose());sun.shadow.dispose();
   }
-  course=c;scene=new T.Scene();scene.fog=new T.FogExp2(0xdce1db,.011);
-  scene.add(new T.HemisphereLight(0xfffaff,0xaaa18b,1.68));
-  sun=new T.DirectionalLight(0xffefd4,2.05);scene.add(sun,sun.target);
+  course=c;scene=new T.Scene();scene.fog=new T.FogExp2(0xc6ced1,.0085);
+  scene.add(new T.HemisphereLight(0xf6faff,0xa69b85,1.96));
+  sun=new T.DirectionalLight(0xfff2de,1.58);scene.add(sun,sun.target);
   sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);
   Object.assign(sun.shadow.camera,{left:-22,right:22,top:22,bottom:-22,near:.5,far:115});
   sun.shadow.normalBias=.019;sun.shadow.bias=-.00015;
