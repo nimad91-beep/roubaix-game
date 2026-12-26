@@ -113,6 +113,8 @@ export class Race{
     }
    }
    r.v=(x-r.x)/dt;
+   // Forward wheel travel and pedalling are independent when freewheeling.
+   r.crank=((r.crank??(r.x*.69+r.bib))+(pedal?Math.min(r.v*.96,r.sprint?12.4:9.55)*dt:0))%(2*Math.PI);
    const cost=(.14+(10-r.stamina)*.018+stars*.034+Math.max(0,hill)*4)*(1-draft*.85);
    const load=r.v/Math.max(1,base-stars*.5);
    r.energy=clamp(r.energy+dt*(!pedal?1.8:r.sprint?-1.25:.12+draft*.19-cost*load**3),0,100);
