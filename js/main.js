@@ -127,6 +127,34 @@ composer.addPass(smaaPass);
 const outputPass = new OutputPass();
 composer.addPass(outputPass);
 
+// ─── Speed Lines ───
+const SPEED_LINE_COUNT = 120;
+const speedLinePositions = new Float32Array(SPEED_LINE_COUNT * 6);
+const speedLineGeo = new THREE.BufferGeometry();
+speedLineGeo.setAttribute('position', new THREE.BufferAttribute(speedLinePositions, 3));
+const speedLineMat = new THREE.LineBasicMaterial({
+  color: 0xffffff,
+  transparent: true,
+  opacity: 0,
+  depthWrite: false,
+});
+const speedLines = new THREE.LineSegments(speedLineGeo, speedLineMat);
+speedLines.frustumCulled = false;
+scene.add(speedLines);
+
+const speedLineData = [];
+for (let i = 0; i < SPEED_LINE_COUNT; i++) {
+  const angle = Math.random() * Math.PI * 2;
+  const radius = 1.5 + Math.random() * 6;
+  speedLineData.push({
+    angle,
+    radius,
+    z: 3 + Math.random() * 25,
+    length: 0.5 + Math.random() * 2,
+    speed: 0.5 + Math.random() * 0.5,
+  });
+}
+
 // ─── Scene & Camera ───
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 3000);
@@ -663,6 +691,52 @@ function animate() {
   camera.position.y = riderElev + 3 + camShake;
   camera.position.z = race.worldZ - 8;
   camera.lookAt(race.laneX * 0.5, riderElev + 1, race.worldZ + 10);
+
+  // FOV kick — widens with speed, extra when sprinting
+  const speedRatio = race.speed / race.maxSpeed;
+  const targetFov = 55 + speedRatio * 8 + (race.sprinting ? 12 : 0);
+  camera.fov += (targetFov - camera.fov) * dt * 4;
+  camera.updateProjectionMatrix();
+
+  // Speed lines — streak past when moving fast
+  const lineIntensity = Math.max(0, (race.speed - 30) / 40) * (race.sprinting ? 1 : 0.4);
+  speedLineMat.opacity = lineIntensity * 0.6;
+
+  if (lineIntensity > 0.01) {
+    const camPos = camera.position;
+    const camDir = new THREE.Vector3();
+    camera.getWorldDirection(camDir);
+    const camRight = new THREE.Vector3().crossVectors(camDir, new THREE.Vector3(0, 1, 0)).normalize();
+    const camUp = new THREE.Vector3().crossVectors(camRight, camDir).normalize();
+
+    for (let i = 0; i < SPEED_LINE_COUNT; i++) {
+      const d = speedLineData[i];
+      d.z -= race.speed * dt * d.speed * 0.5;
+      if (d.z < 2) {
+        d.z = 25 + Math.random() * 10;
+        d.angle = Math.random() * Math.PI * 2;
+        d.radius = 1.5 + Math.random() * 6;
+      }
+
+      const px = camPos.x + camRight.x * Math.cos(d.angle) * d.radius + camUp.x * Math.sin(d.angle) * d.radius + camDir.x * d.z;
+      const py = camPos.y + camRight.y * Math.cos(d.angle) * d.radius + camUp.y * Math.sin(d.angle) * d.radius + camDir.y * d.z;
+      const pz = camPos.z + camRight.z * Math.cos(d.angle) * d.radius + camUp.z * Math.sin(d.angle) * d.radius + camDir.z * d.z;
+
+      const trailZ = d.z + d.length * (1 + race.speed * 0.05);
+      const tx = camPos.x + camRight.x * Math.cos(d.angle) * d.radius + camUp.x * Math.sin(d.angle) * d.radius + camDir.x * trailZ;
+      const ty = camPos.y + camRight.y * Math.cos(d.angle) * d.radius + camUp.y * Math.sin(d.angle) * d.radius + camDir.y * trailZ;
+      const tz = camPos.z + camRight.z * Math.cos(d.angle) * d.radius + camUp.z * Math.sin(d.angle) * d.radius + camDir.z * trailZ;
+
+      const idx = i * 6;
+      speedLinePositions[idx] = px;
+      speedLinePositions[idx + 1] = py;
+      speedLinePositions[idx + 2] = pz;
+      speedLinePositions[idx + 3] = tx;
+      speedLinePositions[idx + 4] = ty;
+      speedLinePositions[idx + 5] = tz;
+    }
+    speedLineGeo.attributes.position.needsUpdate = true;
+  }
 
   // Cyclist animation (pedaling, wheels)
   const cadence = Math.max(0, race.speed) * 0.15 + (pedaling ? 1 : 0);
