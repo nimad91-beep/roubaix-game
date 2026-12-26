@@ -1,6 +1,5 @@
-import {field} from './field.js';
-import {finish,track,sector,width,SECTORS} from './course.js';
-import {slope} from './profile.js';
+import {paris,ronde} from './events.js';
+const {finish}=paris;
 
 export const modes=[
  ['Arenberg challenge',164100,167000,1],
@@ -8,17 +7,22 @@ export const modes=[
  ['Carrefour to Roubaix',242200,finish,6],
  ['Mons-en-Pévèle',210900,214300,1],
  ['Full route · express',0,finish,38],
- ['Full route · real distance',0,finish,1]
+ ['Full route · real distance',0,finish,1],
+ ['Flanders · final climbs',251800,258000,2,ronde],
+ ['Flanders · Koppenberg',225450,226400,1,ronde],
+ ['Flanders · full express',0,270800,38,ronde]
 ];
 export const clamp=(v,l,h)=>Math.max(l,Math.min(v,h));
 export class Course {
- constructor([title,start,end,scale]){
+ constructor([title,start,end,scale,event=paris]){
+  this.event=event;
+  const {features:SECTORS,sector,track,finish}=event;
   Object.assign(this,{title,start,end,scale});
   // Physical gaps stay in metres even in express races. Ease off the
   // compression for pavé and restore real distance inside the stadium.
   this.parts=[];
   let x=0;
-  const cuts=[0,...SECTORS.flatMap(s=>[s.start,s.end]),track,finish];
+  const cuts=[0,...SECTORS.flatMap(s=>[s.start,s.end]),...(isFinite(track)?[track]:[]),finish];
   for(let i=1;i<cuts.length;i++){
    let m=cuts[i-1],k=m>=track?1:sector(m)?Math.max(1,scale/2):scale;
    this.parts.push({m,x,k});
@@ -36,6 +40,7 @@ export class Race{
  constructor(mode,bib,assist=true){
   const c=this.course=new Course(mode);
   this.assist=assist;this.time=0;this.results=[];
+  const {field}=c.event;
   const starters=field.filter(r=>r.bib!==bib).sort((a,b)=>b.stones+b.stamina-a.stones-a.stamina);
   starters.splice(8,0,field.find(r=>r.bib===bib));
   this.pack=starters.map((r,i)=>{
@@ -47,6 +52,7 @@ export class Race{
  tick(dt,input){
   const {player,pack,course:c}=this;
   if(player.done)return;
+  const {sector,width,slope}=c.event;
   this.time+=dt;
   for(let i=0;i<pack.length;i++){
    const r=pack[i],me=r===player;
@@ -92,7 +98,8 @@ export class Race{
    if(r.sprint)speed+=.32*(r.kick-7);
    if(!pedal)speed=0;
    if(r.energy<20)speed*=.74+.013*r.energy;
-   if(r.m>164290&&r.m<164400)speed=Math.min(speed,7.6);
+   if(pedal)speed=Math.max(2.4,speed);
+   if(c.event===paris&&r.m>164290&&r.m<164400)speed=Math.min(speed,7.6);
    if(me&&input.brake)speed=0;
    r.v+=clamp(speed-r.v,-(me&&input.brake?5:pedal?2.3:.85)*dt,(r.sprint?2.3:1.05)*dt);
    r.v=Math.max(0,r.v);
