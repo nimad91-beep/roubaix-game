@@ -8,7 +8,20 @@ function bunch(scene,world){
  const model=createCyclist(kit,trim),parts=[];
  const shadow=new T.Mesh(new T.PlaneGeometry(1.23,2.58),new T.MeshBasicMaterial({map:world.images.shadow,transparent:true,depthWrite:false,opacity:.73}));
  shadow.rotation.x=-Math.PI/2;shadow.position.y=.013;model.group.add(shadow);
- const meshes=new Map();
+ const meshes=new Map(),plates=new Map();
+ function number(r){
+  if(plates.has(r.bib))return plates.get(r.bib);
+  const c=document.createElement('canvas');c.width=192;c.height=124;
+  const g=c.getContext('2d');
+  g.fillStyle='#fffcf2';g.fillRect(0,0,192,124);
+  g.fillStyle='#113867';g.fillRect(0,0,192,27);
+  g.textAlign='center';g.fillStyle='white';g.font='bold 20px Arial';g.fillText('ROUBAIX',96,21);
+  g.fillStyle='#10141d';g.font='900 96px Arial';g.fillText(r.bib,96,111,182);
+  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;
+  const plate=new T.Mesh(new T.PlaneGeometry(.17,.13),new T.MeshStandardMaterial({map}));
+  plate.matrixAutoUpdate=false;scene.add(plate);plates.set(r.bib,plate);return plate;
+ }
+ const local=new T.Matrix4().makeRotationY(Math.PI).setPosition(0,-.055,-.141);
  model.group.traverse(o=>{
   if(!o.isMesh)return;
   const key=JSON.stringify(o.geometry.parameters)+o.geometry.type+o.material.id;
@@ -24,6 +37,7 @@ function bunch(scene,world){
  const col=new T.Color();
  return function draw(race,preview){
   for(const inst of meshes.values())inst.count=0;
+  for(const p of plates.values())p.visible=false;
   let count=0;
   for(const r of [race.player,...race.pack.filter(r=>r!==race.player).reverse()]){
    const gap=r.x-race.player.x;
@@ -34,6 +48,10 @@ function bunch(scene,world){
    model.group.position.copy(pos);
    model.group.rotation.set(-Math.atan2(world.at(r.x+1,r.lane).pos.y-pos.y,1),a,-Math.atan(bank)+Math.sin(angle)*(r.sprint?.082:.023),'YXZ');
    model.update(angle,r.v);model.group.updateMatrixWorld(true);
+   if(gap<22){
+    const plate=number(r);plate.visible=true;
+    plate.matrix.multiplyMatrices(model.torso.matrixWorld,local);plate.matrixWorldNeedsUpdate=true;
+   }
    for(const {o,inst,channel} of parts){
     const j=inst.count++;
     if(j>=inst.instanceMatrix.count){
@@ -54,9 +72,11 @@ export function display(canvas){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
  renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.55));
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+ let lastRace,lastView;
  const camera=new T.PerspectiveCamera(54,1,.09,500);
  function resize(){
   camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);
+  if(lastRace)render(lastRace,lastView);
  }
  resize();addEventListener('resize',resize);
  let scene,world,draw,sun,course;
@@ -78,11 +98,12 @@ export function display(canvas){
   sun.shadow.normalBias=.019;sun.shadow.bias=-.00015;
   world=landscape(scene,c);draw=bunch(scene,world);
  }
- return function render(race,view=0){
+ function render(race,view=0){
+  lastRace=race;lastView=view;
   if(course!==race.course)setup(race.course);
   const p=race.player,s=p.x,l=p.lane,preview=view===-1;
   const shake=sector(p.m)&&p.v>3?.018*Math.sin(race.time*72):0;
-  const [back,height,look,aim]=preview?[4.3,1.43,1,1.02]:view===1?[.34,1.46,12,1.1]:view===2?[7,4.6,6,.45]:[3.95,1.96,4.3,.86];
+  const [back,height,look,aim]=preview?[4.3,1.43,1,1.02]:view===1?[-.52,1.39,12,1.06]:view===2?[7,4.6,6,.45]:[3.95,1.96,4.3,.86];
   camera.position.copy(world.at(s-back,preview?-1.33:l*.92,height+shake).pos);
   camera.lookAt(world.at(s+look,preview?-.76:l*.66,aim).pos);
   camera.fov=preview?31:view===1?73:54;camera.updateProjectionMatrix();
@@ -90,5 +111,6 @@ export function display(canvas){
   sun.target.position.copy(focus);sun.position.copy(focus).add(new T.Vector3(-24,36,16));
   world.update(s,camera);draw(race,preview);
   renderer.render(scene,camera);
- };
+ }
+ return render;
 }
