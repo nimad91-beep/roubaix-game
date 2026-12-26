@@ -1,3 +1,4 @@
+import {spectators,verge,branchwork} from './roadside.js';
 import * as T from 'three';
 import {paris} from './events.js';
 import {clamp} from './sim.js';
@@ -26,7 +27,7 @@ export function path(c){
   }
   let bend=0;
   if(c.event===paris&&m>164300&&m<164400) bend=.57*Math.sin(tau*(m-164300)/100);
-  if(m>164400&&m<166700)bend=0;
+  
   const ang=a+bend;
   pts.push([x,y,z,ang]);
   x+=Math.sin(ang);y+=h;z+=Math.cos(ang);
@@ -35,7 +36,7 @@ export function path(c){
   const t=clamp(s-start,0,pts.length-1.001),i=Math.floor(t),u=t-i,p=pts[i],q=pts[i+1];
   const a=mix(p[3],q[3],u),d=s-ring;
   const bank=d<0?0:Math.min(1,d/22)*(.05+.22*clamp((75-Math.abs(d%250-120))/26,0,1));
-  return {a,bank,pos:new V(mix(p[0],q[0],u)-Math.cos(a)*l,mix(p[1],q[1],u)+up+(l+3.5)*bank,mix(p[2],q[2],u)+Math.sin(a)*l)};
+  return {a,bank,pos:new V(mix(p[0],q[0],u)-Math.cos(a)*l,mix(p[1],q[1],u)+up+clamp(l+3.5,0,7)*bank,mix(p[2],q[2],u)+Math.sin(a)*l)};
  };
 }
 export function landscape(scene,c){
@@ -45,10 +46,18 @@ export function landscape(scene,c){
   return mats[id]??=new T.MeshStandardMaterial({color,map:map||null,side:T.DoubleSide,...extra});
  }
  images.sky.repeat.x=-1;
+ images.wall.repeat.set(4.5,4.7);images.roof.repeat.set(2.6,2.1);
+ images.bark.repeat.set(.92,3.8);
  const sky=new T.Mesh(new T.SphereGeometry(390,40,24),new T.MeshBasicMaterial({map:images.sky,side:T.BackSide,fog:false}));
+ sky.material.onBeforeCompile=shader=>{
+  shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+   #include <map_fragment>
+   diffuseColor.rgb=mix(vec3(.57,.615,.64),diffuseColor.rgb,smoothstep(.494,.545,vMapUv.y));
+  `);
+ };
  scene.add(sky);
  const banner=t=>mats[t]||mat(t,0xffffff,label(t));
- const stone=mat('stone',0xfffafa,images.pave,{normalMap:images.relief,normalScale:new T.Vector2(.82,.82),roughness:.79});
+ const stone=mat('stone',0xfffefb,images.pave,{normalMap:images.relief,normalScale:new T.Vector2(.82,.82),roughness:.79});
  // Keep tracks pale and dirty the margins. Sample in road space to avoid
  // repeating the same colour variation at each texture seam.
  stone.onBeforeCompile=shader=>{
@@ -60,8 +69,8 @@ export function landscape(scene,c){
    float x=abs(st.x-1.0);
    vec3 mud=texture2D(dirt,st*vec2(.55,.28)).rgb;
    float edge=smoothstep(.72,1.06,x+.075*sin(st.y*3.1));
-   float dust=.065+.16*smoothstep(.21,.5,x)-.15*smoothstep(.65,.83,x);
-   diffuseColor.rgb*=vec3(1.05,1.09,1.18)*(.68+mud.g*1.15);
+   float dust=.095+.06*smoothstep(.21,.5,x)-.055*smoothstep(.65,.83,x);
+   diffuseColor.rgb*=vec3(1.05,1.09,1.18)*(.92+mud.g*.86);
    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.62,.56,.47),dust*(1.-gap));
    diffuseColor.rgb=mix(diffuseColor.rgb,mud,clamp(.65*gap*gap+edge*.85,0.,1.));
   `);
@@ -70,9 +79,25 @@ export function landscape(scene,c){
  const trackMat=mat('track',0xffffff,images.concrete);
  const rail=mat('rail',0x999b97),white=mat('white',0xfffdf1),black=mat('black',0x202428);
  const trees=mat('tree',0xffffff,images.tree,{alphaTest:.41});
- const people=mat('crowd',0xffffff,images.crowd,{alphaTest:.46});
- const brick=mat('brick',0xffffff,images.house);
- const field=color=>mat('grass'+color,new T.Color(color).multiplyScalar(2.55),images.turf);
+ const crowds=[3,46,850,993].map(seed=>spectators(seed));
+ const background=spectators(223,true);
+ const people=mat('people',0xffffff,null,{vertexColors:true,side:T.FrontSide});
+ const branch=branchwork(),trunk=new T.CylinderGeometry(.61,1,1,8);
+ const foliage=mat('crown',0xb6cf93,images.crown,{alphaTest:.47});
+ const leaves=mat('leaves',0xb4cd8a,images.crown,{alphaTest:.38});
+ const wood=mat('wood',0x948e87,images.bark);
+ const grass=verge(13),rape=verge(83,true);
+ const blade=new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true});
+ const brick=mat('brick',0xffffff,images.wall);
+ const slab=mat('slab',0xa19888),glass=mat('glass',0x3c4651),cream=mat('cream',0xf3ecd2);
+ const roof=mat('roof',0x8e8380,images.roof);
+ const slate=mat('slate',0x4c5560);
+ const plinth=mat('plinth',0x726556);
+ const hedge=mat('hedge',0x50602c,images.grass);
+ const pole=mat('pole',0x635746);
+ const tower=new T.CylinderGeometry(.76,1,1,22);
+ const cone=new T.ConeGeometry(1,1,20);
+ const field=color=>mat('grass'+color,new T.Color(color).multiplyScalar(2.4),images.turf);
  const shoulder=mat('earth',0xe8dfce,images.earth);
  function make(n){
   const begin=n*40,end=begin+40,r=rng(n+895),group=new T.Group(),batches=new Map(),ribbons=new Map();
@@ -80,6 +105,58 @@ export function landscape(scene,c){
    const {pos,a}=at(s,l,h),key=geo.id+'_'+m.id;
    if(!batches.has(key))batches.set(key,{geo,m,ms:[]});
    batches.get(key).ms.push(new T.Matrix4().compose(pos,new T.Quaternion().setFromEuler(new T.Euler(0,a+angle,tilt,'YXZ')),new V(w,height,depth)));
+  }
+  function fansAt(s,l,k,y,grand=false){
+   const geo=grand?background:crowds[Math.floor(r()*crowds.length)];
+   obj(geo,people,s,l,y,.99,.96+r()*.13,1,k*Math.PI/2);
+  }
+  function oak(s,l,h){
+   const w=.43*h;
+   obj(trunk,wood,s,l,h*.34-.4,h*.018,h*.69,h*.018,r()*3,.04*(r()-.5));
+   obj(branch,people,s,l,-.28,w,h,w,r()*6);
+   for(let axis=0;axis<3;axis++){
+    const angle=r()*.4+axis*1.04;
+    obj(plane,axis===0?leaves:foliage,s+r()*1.7-1,l+r()*2-1,h*(.62+r()*.19),w*1.69,h*.57,1,angle);
+   }
+  }
+  function building(s,k,l,height,style,pub=false){
+   const half=pub?4.65:3.37,front=l-half;
+   const face=style===0?cream:style===1?mat('red',0xc58a7a,images.wall):brick;
+   const cap=style%2?roof:slate;
+   if(style===1||pub){
+    for(const k2 of [-1,1]){
+     obj(box,brick,s+k2*2.51,k*(front+.94),height+.41,1.92,1.49,1.88);
+     obj(box,cream,s+k2*2.51,k*(front-.06),height+.51,.097,1.24,1.15);
+     obj(box,glass,s+k2*2.51,k*(front-.13),height+.51,.073,1.09,.92);
+     obj(box,slate,s+k2*2.51,k*(front+.89),height+1.23,2.38,.21,2.26);
+    }
+   }
+   obj(box,face,s,k*l,height*.5-.23,half*2,height+.38,7.94);
+   obj(box,plinth,s,k*front,.29,.15,.65,7.98);
+   obj(box,cream,s,k*front,height-.24,.29,.18,8);
+   for(const side of [-1,1]){
+    obj(box,cap,s,k*(l+side*half*.5),height+.92,Math.hypot(half,2)+.45,.17,8.14,0,k*side*Math.atan(2/half));
+   }
+   for(let i=0;i<8;i++)obj(box,face,s,k*l,height+i*.245,half*(2-i*.25),.26,7.92);
+   obj(box,face,s-2.7,k*(l+.56),height+1.97,.78,1.71,.78);
+   obj(box,plinth,s-2.7,k*(l+.56),height+2.84,.93,.14,.93);
+   obj(box,slate,s-3.85,k*(front-.1),height/2,.095,height,.1);
+   const count=height>7.5?3:2;
+   for(let j=0;j<count;j++){
+    for(let i=-1;i<=1;i++){
+     const d=s+i*2.52,door=i===0&&j===0;
+     const y=door?1.29:1.75+j*(height-3.25)/(count-1),h=door?2.54:1.52;
+     obj(box,cream,d,k*(front-.036),y,.135,h+.23,1.43);
+     obj(box,door?mat('door',0x293f3c):glass,d,k*(front-.114),y,.079,h,1.19);
+     obj(box,cream,d,k*(front-.156),y+.26,.069,.057,1.25);
+     if(!door){
+      obj(box,cream,d,k*(front-.154),y,.071,h,.057);
+      obj(box,slab,d,k*(front-.155),y-h/2-.078,.34,.118,1.52);
+      if(style%2===0)for(let sign of [-1,1])obj(box,slate,d+sign*.94,k*(front-.15),y,.084,h,.4);
+     }
+    }
+   }
+   if(pub)obj(plane,banner("L’ARBRE     •     RESTAURANT"),s,k*(front-.23),3.12,6.5,.78,1,k*Math.PI/2);
   }
   function strip(m,s,t,left,right,u,v,repeat=5,low=0,high=0,from=0,to=Math.max(1,Math.abs(right-left)/repeat)){
    if(!ribbons.has(m))ribbons.set(m,{p:[],uv:[],i:[]});
@@ -92,7 +169,14 @@ export function landscape(scene,c){
   }
   function arch(s,title,w){
    for(let k of [-1,1])obj(box,black,s,k*w/2,2,.22,4,.32);
-   obj(plane,banner(title),s,0,4,w+.3,1);
+   obj(plane,banner(title),s,0,4,w+.3,1,1,Math.PI);
+   if(title.includes('ROUBAIX')){
+    for(const k of [-1,1]){
+     obj(box,white,s,k*w/2,1.89,.5,3.78,.53);
+     obj(box,slate,s,k*w/2,4.94,.76,.76,.56,0,.785);
+     for(const y of [.53,1.65,2.77])obj(box,mat('navy',0x16385f),s,k*w/2,y,.51,.5,.56);
+    }
+   }
   }
   const cuts=[begin,end,...SECTORS.flatMap(s=>[c.at(s.start),c.at(s.end)]),c.at(track)].filter(s=>s>=begin&&s<=end);
   for(let i=begin+2;i<end;i+=2)cuts.push(i);
@@ -138,37 +222,93 @@ export function landscape(scene,c){
       for(let y of [.23,1.08])obj(box,rail,s,l,y,.05,.06,4.15);
       for(let i=-2;i<2;i+=.29)obj(box,rail,s+i,l,.62,.026,.92,.026);
      }else obj(plane,banner('ROUBAIX    ◆    HAUTS-DE-FRANCE'),s,l,.52,4.1,1,1,Math.PI/2);
-     if(s%8===0){
-      obj(plane,people,s,l+k*.66,.93,8.35,2.04,1,Math.PI/2);
-      if(stadium)obj(plane,people,s,l+1.5,1.64,8.3,2.2,1,Math.PI/2);
-     }
+     fansAt(s,l+k*.54,k,-.08);
+     if(stadium||forest||r()<.32)fansAt(s+.21,l+k*1.19,k,stadium?.52:.075,true);
      if(r()<.105){
       obj(box,black,s,l+k*.93,1.75,.035,3.8,.035);
       const colors=c.event===paris&&r()<.5?[0x173b87,0xffffff,0xdf2836]:[0x181818,0xffd433,0xdf2836];
       colors.forEach((v,i)=>obj(plane,mat('flag'+v,v),s,l+k*(1.15+i*.39),3.37,.405,.78,1,.22,.07));
      }
     }
-    if(!stadium&&city&&s%8===0){
-     const height=5.9+r()*2;
-     obj(box,brick,s,k*10,height/2-.2,7,height,7.86);
-     obj(box,black,s,k*10,height,7.5,.46,8);
-     obj(box,brick,s+2,k*9,height+.66,.65,1.45,.64);
-    }else if(!stadium&&(forest||r()<.12)){
-     const count=forest?3:1;
-     for(let q=0;q<count;q++){
-      const l=k*(forest?5+q*5+r()*3:7+r()*28),h=9+r()*10;
-      obj(plane,trees,s+r()*3,l,h/2-.45,h*.95,h,1,(r()-.5)*1.6);
+    if(city&&!stadium){
+     obj(box,slab,s,k*(edge+1.55),-.08,3.05,.34,4.14);
+     if(s%8===0){
+      const formal=m<390&&c.event===paris;
+      building(s,k,9.94,formal?9.3:5.72+Math.floor(r()*3)*1.5,formal?0:Math.floor(r()*5));
+     }
+     if(s%32===0){
+      obj(box,black,s,k*5.45,2.7,.095,5.43,.095);
+      obj(box,black,s,k*4.86,5.4,1.21,.084,.093);
+      obj(box,cream,s,k*4.14,5.33,.75,.13,.36);
+     }
+    }else if(!stadium){
+     obj(grass,blade,s,k*(edge+.68),-.079,1.14,.12+r()*.27,4.02);
+     if(forest){
+      oak(s+r()*1.6,k*(4.4+r()*2),13+r()*8);
+      obj(plane,leaves,s,k*(6+r()*3),1+r()*.86,8,3+r()*2.2,1,1.25+r()*.7);
+      obj(plane,trees,s,k*(10+r()*6),6,16,15,1,r()*2);
+      obj(plane,trees,s,k*(18+r()*6),6,22,18,1,Math.PI/2);
+      if(r()<.6)obj(plane,foliage,s,k*(12+r()*6),4+r()*2,10,7,1,Math.PI/2+r());
+      obj(plane,trees,s,k*23,6,16,15,1,r()*2);
+     }else{
+      const gold=m>242000&&m<244800?k<0:Math.sin(m*.003+k*7)>.49;
+      if(gold&&!(m>244510&&m<244605)){
+       obj(rape,blade,s,k*8,-.25,4.1,.98,4.08);
+       obj(box,mat('crop',0xdfc435),s,k*14,.03,8,.35,4.27);
+      }
+      if(Math.sin(m*.013+k*14)>.69&&!gold){
+       obj(plane,leaves,s,k*5,.48,6.5,2.43,1,Math.PI/2);
+       obj(plane,foliage,s,k*5,.59,3.1,2.2,1,.56);
+      }
+      if(r()<.1&&!(m>244515&&m<244613)&&!(m>226610&&m<226700))oak(s,k*(11+r()*20),8+r()*8);
+      if(s%40===0&&k===1){
+       obj(box,pole,s,5.6,3.42,.155,7.07,.15);
+       obj(box,slate,s,5.6,6.42,1.29,.108,.13);
+      }
+     }
+     if(s%8===0){
+      if(!forest){
+       obj(plane,leaves,s,k*(38+r()*3),.95,12,4+r()*2,1,Math.PI/2);
+       if(s%112===0){
+        const off=k*(27+r()*7);
+        obj(box,brick,s,off,1.9,10,4.35,15);
+        for(const slope of [-1,1])obj(box,roof,s,off+slope*2.52,5,5.83,.21,15.6,0,slope*.39);
+        obj(box,glass,s-7.55,off,1.68,3.8,3.45,.12);
+       }
+      }
+      const height=8+r()*12;
+      obj(plane,trees,s,k*(46+r()*22),height/2-2,height,height,1,Math.PI/2);
      }
     }
-    if(!city&&!stadium&&s%8===0){
-     const height=9+r()*10;
-     obj(plane,trees,s,k*(54+r()*43),height/2-2,height,height,1,Math.PI/2);
-    }
    }
-   if(stadium&&s%8===0){
-    obj(box,mat('stands',0x435467),s,8,.35,5,1,8.3);
-    obj(plane,people,s,7,1.82,8.4,2.4,1,Math.PI/2);
-    obj(plane,trees,s,17,3+r()*2,16,9+r()*5,1,Math.PI/2);
+   if(stadium){
+    // Repeat the same infield furniture on both passages of the finishing straight.
+    const lap=(s-c.at(track)+200)%500;
+    if(lap<44||lap>451){
+     obj(box,slab,s,-9.6,-.15,12,.28,4.07);
+     obj(plane,banner('PARIS   •   ROUBAIX'),s,-5.56,.52,4.06,.96,1,-Math.PI/2);
+     if(s%8===0){
+      obj(box,cream,s,-13.1,1.23,5.6,2.5,7.97);
+      obj(box,white,s,-13.1,2.85,6.6,.27,8.05,0,.16);
+      obj(box,glass,s,-10.25,1.69,.13,1.14,7.3);
+      fansAt(s,-7.4,-1,0);
+     }
+     for(const k of [10.5,15]){
+      obj(box,slate,s,k,4.25,.148,7.7,.148);
+     }
+     obj(box,slate,s,12,8.14,10.48,.33,4.16,0,.065);
+     obj(box,mat('navy',0x16385f),s,6.94,8.44,.15,.61,4.18);
+     fansAt(s,9.3,1,2.1,true);fansAt(s,10.34,1,2.59,true);
+    }
+    if(lap%124<4){
+     obj(trunk,rail,s,12,8,.206,16,.21);
+     obj(box,slate,s,12,16,2.4,1.34,.4);
+     for(let i=-1;i<2;i++)obj(box,white,s-.24,12+i*.72,16,.61,1.16,.09);
+    }
+    obj(box,slate,s,7,.35,4.8,1,4.2);
+    fansAt(s,6.9,1,1.12,true);
+    fansAt(s,7.8,1,1.66,true);
+    if(s%8===0)obj(plane,trees,s,17,3+r()*2,16,9+r()*5,1,Math.PI/2);
    }
   }
   for(const sec of SECTORS){
@@ -183,17 +323,53 @@ export function landscape(scene,c){
     obj(plane,yellow,sign,-2.8,1.84,2.4,.47,1,-.15);
    }
   }else{
-   const mill=c.at(226650);
-   if(mill>=begin&&mill<end){
-    obj(box,brick,mill,14,4.5,6,9,6);
-    obj(box,black,mill,14,9.3,6.6,.7,6.6);
-    for(const a of [.55,.55+Math.PI/2]){
-     obj(box,white,mill-3.3,14,8,.56,13,.12,0,a);
-     obj(box,black,mill-3.4,14,8,.13,13,.12,0,a);
+   const onChunk=m=>c.at(m)>=begin&&c.at(m)<end;
+   if(onChunk(164690)){
+    const d=c.at(164690);
+    for(const k of [-1,1]){
+     obj(box,plinth,d,k*4.97,2.27,2.29,5.1,4.23);
+     obj(box,brick,d,k*7,1.94,3.4,4.44,6.7);
+     obj(box,wood,d,k*7,4.61,4,.32,5.63);
+    }
+    obj(box,slate,d,0,4.89,14,.62,3.74);
+    for(let i=-6;i<=6;i+=.3)obj(box,rail,d-1.87,i,5.8,.052,1.38,.05);
+    for(const y of [5.26,6.43])obj(box,rail,d-1.87,0,y,12.6,.076,.08);
+    for(let i of [-4,0,4])obj(background,people,d,i,5.22,1,1,1,Math.PI);
+   }
+   if(onChunk(226656)){
+    const d=c.at(226656);
+    obj(tower,brick,d,15,4.74,3.44,10.5,3.44);
+    obj(cone,slate,d,15,11.24,3.41,3.62,3.41);
+    obj(box,glass,d-2.95,15,4.62,.73,1.24,.15);
+    for(let i=0;i<4;i++){
+     const a=.54+i*Math.PI/2;
+     const sail=(radius,dx,w,h,m)=>obj(box,m,d-3.74,15+Math.sin(a)*radius-Math.cos(a)*dx,9.87+Math.cos(a)*radius+Math.sin(a)*dx,w,h,.095,0,a);
+     sail(3.75,0,.19,7.67,black);sail(4.72,.59,.092,5.5,black);
+     for(let j=2;j<7.6;j+=.36)sail(j,.31,.8,.059,black);
+    }
+   }
+   if(onChunk(244564)){
+    const d=c.at(244564);
+    building(d,1,9.69,5.94,1,true);
+    obj(plane,banner("L’ARBRE"),d-4.1,9.69,3.64,6,.86,1,Math.PI);
+    for(const k of [-1,1]){
+     obj(box,cream,d-4.08,9.69+k*2.7,1.58,1.87,2.03,.12);
+     obj(box,glass,d-4.16,9.69+k*2.7,1.58,1.64,1.88,.09);
+    }
+    obj(box,mat('red',0xc58a7a,images.wall),d-7.5,10.35,1.74,6.45,3.76,6.92);
+    obj(box,slate,d-7.5,10.35,3.7,6.73,.26,7.12);
+    obj(box,black,d-11.04,10.35,1.41,2.31,2.87,.13);
+    obj(plane,banner("CARREFOUR DE L’ARBRE"),d-11.16,10.35,3.08,6.18,.66,1,Math.PI);
+   }
+   if(onChunk(212235)){
+    const d=c.at(212235);
+    for(const k of [-1,1]){
+     obj(box,cream,d,k*2.9,.45,1.02,1.13,5.8);
+     obj(plane,banner('PÉVÈLE'),d,k*2.36,.51,4,.59,1,k*Math.PI/2);
     }
    }
   }
-  if(begin<=0&&end>0)arch(0,c.event===paris?'COMPIÈGNE   /   DÉPART':'ANTWERPEN   /   START',8);
+  if(begin<=0&&end>0)arch(0,c.event===paris?'PARIS–ROUBAIX    DÉPART    COMPIÈGNE':'ANTWERPEN   /   START',8);
   if(c.end===259700&&c.goal-500>=begin&&c.goal-500<end){
    arch(c.goal-500,'ROUBAIX     /     CLOCHE',8);
    obj(box,white,c.goal-500,0,.03,7,.035,.28,0,-at(c.goal-500).bank);
@@ -210,14 +386,25 @@ export function landscape(scene,c){
   }
   for(const {geo,m,ms} of batches.values()){
    const mesh=new T.InstancedMesh(geo,m,ms.length);ms.forEach((a,i)=>mesh.setMatrixAt(i,a));
-   mesh.castShadow=m===trees||m===brick||m===people;group.add(mesh);
+   mesh.castShadow=m===trees||m===brick||m===people||m===wood||m===foliage||m===roof||m===slate;mesh.receiveShadow=m!==blade;
+   mesh.userData.source=geo;mesh.userData.shadow=mesh.castShadow;group.add(mesh);
   }
   scene.add(group);chunks.set(n,group);
  }
  function update(s,cam){
-  sky.position.copy(cam.position);sky.position.y-=8;sky.rotation.y=.72;
+  sky.position.copy(cam.position);sky.position.y-=2;sky.rotation.y=.72;
   const n=Math.floor(s/40);
   for(let j=n-1;j<=n+6;j++)if(!chunks.has(j))make(j);
+  for(const [j,g] of chunks){
+   const distance=j*40-s;
+   for(const mesh of g.children){
+    const src=mesh.userData.source;
+    if(!src)continue;
+    mesh.castShadow=mesh.userData.shadow&&distance<36;
+    if(crowds.includes(src))mesh.geometry=distance>32?background:src;
+    mesh.visible=distance<150&&(!(src===grass||src===rape||src===branch)||distance<74);
+   }
+  }
   for(const [j,g] of chunks)if(j<n-1||j>n+6){
    scene.remove(g);g.children.forEach(o=>o.isInstancedMesh?o.dispose():o.geometry.dispose());chunks.delete(j);
   }
