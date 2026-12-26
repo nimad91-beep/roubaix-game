@@ -145,6 +145,10 @@ export function landscape(scene,c){
    if(s>=begin&&s<end)arch(s,'N° '+sec.num+'    '+sec.name.toUpperCase()+'    '+'★'.repeat(sec.stars),6.4);
   }
   if(begin<=0&&end>0)arch(0,'COMPIÈGNE   /   DÉPART',8);
+  if(c.end===259700&&c.goal-500>=begin&&c.goal-500<end){
+   arch(c.goal-500,'ROUBAIX     /     CLOCHE',8);
+   obj(box,white,c.goal-500,0,.03,7,.035,.28,0,-at(c.goal-500).bank);
+  }
   const line=c.goal;
   if(line>=begin&&line<end){
    arch(line,c.end===259700?'ROUBAIX     /     ARRIVÉE':'FIN DU SECTEUR',8);
