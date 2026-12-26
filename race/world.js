@@ -44,18 +44,36 @@ export function landscape(scene,c){
  function mat(id,color,map,extra={}){
   return mats[id]??=new T.MeshStandardMaterial({color,map:map||null,side:T.DoubleSide,...extra});
  }
- images.sky.wrapS=T.ClampToEdgeWrapping;
+ images.sky.repeat.x=-1;
  const sky=new T.Mesh(new T.SphereGeometry(390,40,24),new T.MeshBasicMaterial({map:images.sky,side:T.BackSide,fog:false}));
  scene.add(sky);
  const banner=t=>mats[t]||mat(t,0xffffff,label(t));
- const stone=mat('stone',0xffffff,images.pave,{bumpMap:images.pave,bumpScale:.38,roughness:.87});
- const road=mat('road',0xffffff,images.road);
+ const stone=mat('stone',0xfffafa,images.pave,{normalMap:images.relief,normalScale:new T.Vector2(.82,.82),roughness:.79});
+ // Keep tracks pale and dirty the margins. Sample in road space to avoid
+ // repeating the same colour variation at each texture seam.
+ stone.onBeforeCompile=shader=>{
+  shader.uniforms.seams={value:images.depth};shader.uniforms.dirt={value:images.earth};
+  shader.fragmentShader='uniform sampler2D seams; uniform sampler2D dirt;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+   #include <map_fragment>
+   vec2 st=vMapUv;
+   float gap=1.-texture2D(seams,st).r;
+   float x=abs(st.x-1.0);
+   vec3 mud=texture2D(dirt,st*vec2(.55,.28)).rgb;
+   float edge=smoothstep(.72,1.06,x+.075*sin(st.y*3.1));
+   float dust=.065+.16*smoothstep(.21,.5,x)-.15*smoothstep(.65,.83,x);
+   diffuseColor.rgb*=vec3(1.05,1.09,1.18)*(.68+mud.g*1.15);
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.62,.56,.47),dust*(1.-gap));
+   diffuseColor.rgb=mix(diffuseColor.rgb,mud,clamp(.65*gap*gap+edge*.85,0.,1.));
+  `);
+ };
+ const road=mat('road',0xfffdfa,images.road,{bumpMap:images.tarmac,bumpScale:.022});
  const trackMat=mat('track',0xffffff,images.concrete);
  const rail=mat('rail',0x999b97),white=mat('white',0xfffdf1),black=mat('black',0x202428);
  const trees=mat('tree',0xffffff,images.tree,{alphaTest:.41});
  const people=mat('crowd',0xffffff,images.crowd,{alphaTest:.46});
  const brick=mat('brick',0xffffff,images.house);
- const field=(color)=>mat('grass'+color,color,images.turf);
+ const field=color=>mat('grass'+color,new T.Color(color).multiplyScalar(2.55),images.turf);
+ const shoulder=mat('earth',0xe8dfce,images.earth);
  function make(n){
   const begin=n*40,end=begin+40,r=rng(n+895),group=new T.Group(),batches=new Map(),ribbons=new Map();
   function obj(geo,m,s,l,h,w,height,depth=1,angle=0,tilt=0){
@@ -63,12 +81,12 @@ export function landscape(scene,c){
    if(!batches.has(key))batches.set(key,{geo,m,ms:[]});
    batches.get(key).ms.push(new T.Matrix4().compose(pos,new T.Quaternion().setFromEuler(new T.Euler(0,a+angle,tilt,'YXZ')),new V(w,height,depth)));
   }
-  function strip(m,s,t,left,right,u,v,repeat=5,low=0,high=0){
+  function strip(m,s,t,left,right,u,v,repeat=5,low=0,high=0,from=0,to=Math.max(1,Math.abs(right-left)/repeat)){
    if(!ribbons.has(m))ribbons.set(m,{p:[],uv:[],i:[]});
    const {p,uv,i}=ribbons.get(m),j=p.length/3;
    for(let [d,l,b] of [[s,left,right],[t,u,v]]){
     p.push(...at(d,l,low).pos.toArray(),...at(d,b,high).pos.toArray());
-    uv.push(0,d/repeat,1,d/repeat);
+    uv.push(from,d/repeat,to,d/repeat);
    }
    i.push(j,j+1,j+2,j+2,j+1,j+3);
   }
@@ -83,16 +101,21 @@ export function landscape(scene,c){
    const s=cuts[j-1],t=cuts[j];if(t-s<.0001)continue;
    const m=c.metres((s+t)/2),sec=sector(m),stadium=m>=track;
    const a=width(c.metres(s))/2,b=width(c.metres(t))/2;
-   strip(stadium?trackMat:sec?.stars?stone:road,s,t,-a,a,-b,b,sec?4:9);
+   if(!stadium&&sec?.stars){
+    for(let i=0;i<8;i++){
+     const x=i/4-1,y=x+.25;
+     strip(stone,s,t,x*a,y*a,x*b,y*b,1.48,-.045*x*x,-.045*y*y,i/4,i/4+.25);
+    }
+   }else strip(stadium?trackMat:road,s,t,-a,a,-b,b,9);
    for(let k of [-1,1]){
-    strip(field(0xb7af78),s,t,k*a,k*(a+.44),k*b,k*(b+.44),3,-.005,-.05);
+    strip(shoulder,s,t,k*a,k*(a+.44),k*b,k*(b+.44),2,sec?.stars?-.045:0,-.05,0,.24);
     const edge=stadium?12:9;
     strip(field(stadium?0x719454:0x86a143),s,t,k*(a+.44),k*edge,k*(b+.44),k*edge,7,-.05,-.28);
     if(stadium&&k<0){
      strip(field(0x77975a),s,t,-12,-62,-12,-62,9,-.28,-.35);
     }
     if(!stadium){
-     const shade=[0xb4be52,0xa7bf4b,0xfada36,0x927752,0x85ac4e][Math.abs(Math.floor(m/320)+k*17)%5];
+     const shade=[0xb8c656,0xacc562,0xffe128,0xad8157,0x90b766][Math.abs(Math.floor(m/320)+k*17)%5];
      strip(field(shade),s,t,k*edge,k*115,k*edge,k*115,16,-.28,-2.3);
     }
    }
@@ -192,7 +215,7 @@ export function landscape(scene,c){
   scene.add(group);chunks.set(n,group);
  }
  function update(s,cam){
-  sky.position.copy(cam.position);sky.rotation.y=0;
+  sky.position.copy(cam.position);sky.position.y-=8;sky.rotation.y=.72;
   const n=Math.floor(s/40);
   for(let j=n-1;j<=n+6;j++)if(!chunks.has(j))make(j);
   for(const [j,g] of chunks)if(j<n-1||j>n+6){
