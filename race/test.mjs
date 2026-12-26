@@ -11,9 +11,9 @@ assert.equal(shelter(2,0),1);
 assert.equal(shelter(2,1),0);
 for(const mode of modes){
  const c=new Course(mode);
- for(let m=0;m<=finish;m+=100)assert.ok(Math.abs(c.metres(c.at(m))-m)<.00001);
+ for(let m=0;m<=c.event.finish;m+=100)assert.ok(Math.abs(c.metres(c.at(m))-m)<.00001);
  if(mode[0].includes('real')&&!process.env.LONG)continue;
- const race=new Race(mode,21);
+ const race=new Race(mode,mode[4]?131:21);
  while(!race.player.done&&race.time<30000)
   race.tick(.05,{sprint:c.goal-race.player.x<180});
  assert.ok(race.player.done);
