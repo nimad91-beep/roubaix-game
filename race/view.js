@@ -1,9 +1,9 @@
 import * as T from 'three';
 import {createCyclist} from './bike.js';
 import {landscape} from './world.js';
-import {sector} from './course.js';
 
-function bunch(scene,world){
+
+function bunch(scene,world,course){
  const kit=0x2299ff,trim=0xff9933;
  const model=createCyclist(kit,trim),parts=[];
  const shadow=new T.Mesh(new T.PlaneGeometry(1.23,2.58),new T.MeshBasicMaterial({map:world.images.shadow,transparent:true,depthWrite:false,opacity:.73}));
@@ -15,7 +15,7 @@ function bunch(scene,world){
   const g=c.getContext('2d');
   g.fillStyle='#fffcf2';g.fillRect(0,0,192,124);
   g.fillStyle='#113867';g.fillRect(0,0,192,27);
-  g.textAlign='center';g.fillStyle='white';g.font='bold 20px Arial';g.fillText('ROUBAIX',96,21);
+  g.textAlign='center';g.fillStyle='white';g.font='bold 20px Arial';g.fillText(course.event.finish===259700?'ROUBAIX':'RONDE',96,21);
   g.fillStyle='#10141d';g.font='900 96px Arial';g.fillText(r.bib,96,111,182);
   const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;
   const plate=new T.Mesh(new T.PlaneGeometry(.17,.13),new T.MeshStandardMaterial({map}));
@@ -96,13 +96,13 @@ export function display(canvas){
   sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);
   Object.assign(sun.shadow.camera,{left:-22,right:22,top:22,bottom:-22,near:.5,far:115});
   sun.shadow.normalBias=.019;sun.shadow.bias=-.00015;
-  world=landscape(scene,c);draw=bunch(scene,world);
+  world=landscape(scene,c);draw=bunch(scene,world,c);
  }
  function render(race,view=0){
   lastRace=race;lastView=view;
   if(course!==race.course)setup(race.course);
   const p=race.player,s=p.x,l=p.lane,preview=view===-1;
-  const shake=sector(p.m)&&p.v>3?.018*Math.sin(race.time*72):0;
+  const shake=course.event.sector(p.m)?.stars&&p.v>3?.018*Math.sin(race.time*72):0;
   const [back,height,look,aim]=preview?[4.3,1.43,1,1.02]:view===1?[-.52,1.39,12,1.06]:view===2?[7,4.6,6,.45]:[3.95,1.96,4.3,.86];
   camera.position.copy(world.at(s-back,preview?-1.33:l*.92,height+shake).pos);
   camera.lookAt(world.at(s+look,preview?-.76:l*.66,aim).pos);
