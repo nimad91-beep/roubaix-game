@@ -21,3 +21,14 @@ for(const mode of modes){
  assert.ok(race.pack.every(r=>isFinite(r.x)&&r.energy>=0&&r.energy<=100));
  console.log(c.title,Math.round(race.time),'s, place',race.place);
 }
+
+// A freewheel must allow the bike to travel without dragging the pedals around.
+const coast=new Race(modes[1],21,false);
+coast.tick(.04,{steer:0,pedal:true});
+const {x,crank}=coast.player;
+coast.tick(.04,{steer:0,pedal:false});
+assert(coast.player.x>x);
+assert.equal(coast.player.crank,crank);
+coast.tick(.04,{steer:0,sprint:true});
+assert.notEqual(coast.player.crank,crank);
+assert(coast.player.kickLeft<100);
