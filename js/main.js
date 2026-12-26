@@ -163,7 +163,7 @@ for (let i = 0; i < SPEED_LINE_COUNT; i++) {
 
 // ─── Sky ───
 const sky = new Sky();
-sky.scale.setScalar(450000);
+sky.scale.setScalar(2000);
 scene.add(sky);
 
 const skyUniforms = sky.material.uniforms;
@@ -182,7 +182,8 @@ skyUniforms['sunPosition'].value.copy(sunAngle);
 // Environment map from sky for PBR reflections
 const pmremGenerator = new THREE.PMREMGenerator(renderer);
 const sceneEnv = new THREE.Scene();
-sceneEnv.add(sky);
+const skyEnv = sky.clone();
+sceneEnv.add(skyEnv);
 const renderTarget = pmremGenerator.fromScene(sceneEnv);
 scene.environment = renderTarget.texture;
 
@@ -891,6 +892,7 @@ function animate() {
   camera.position.y = riderElev + 3 + camShake;
   camera.position.z = race.worldZ - 8;
   camera.lookAt(race.laneX * 0.5, riderElev + 1, race.worldZ + 10);
+  sky.position.copy(camera.position);
 
   // FOV kick — widens with speed, extra when sprinting
   const speedRatio = race.speed / race.maxSpeed;
