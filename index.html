@@ -55,21 +55,22 @@ meter{width:100%}.bar{height:6px;background:#ffffff30;overflow:hidden;border-rad
 <body>
 <canvas></canvas>
 <section id="menu"><main>
-<small class="gold">Paris–Roubaix &nbsp; / &nbsp; 07 April 2024</small>
-<h1>ROUBAIX</h1>
-<p>Compiègne to Roubaix &nbsp; · &nbsp; 259.7 km &nbsp; · &nbsp; 29 sectors</p>
+<small id="edition" class="gold">Paris–Roubaix &nbsp; / &nbsp; 07 April 2024</small>
+<h1 id="title">ROUBAIX</h1>
+<p id="routeName">Compiègne to Roubaix &nbsp; · &nbsp; 259.7 km &nbsp; · &nbsp; 29 sectors</p>
 <label for="mode">Choose your race</label><select id="mode"></select>
 <label for="team">Team</label><select id="team"></select>
 <label for="rider">Rider</label><select id="rider"></select>
 <div id="ratings"></div>
 <label id="assistLabel"><input type="checkbox" id="assist" checked> Help me pedal and follow wheels</label>
 <button id="start" class="primary">Start race <span>→</span></button>
+<button id="continue" hidden style="margin-top:8px;width:100%"></button>
 <p id="note">Loading the course…</p>
 </main><div id="caption"><small class="gold">Sector 19 &nbsp; / &nbsp; ★★★★★</small>Trouée d’Arenberg</div></section>
 <section id="hud" hidden>
 <div class="top">
 <div id="metrics" class="panel">
-<div class="row between"><div><small>km/h</small><b class="big" id="speed"></b></div><div><small>Place / 172</small><b class="big gold" id="place"></b></div></div>
+<div class="row between"><div><small>km/h</small><b class="big" id="speed"></b></div><div><small id="count">Place / 172</small><b class="big gold" id="place"></b></div></div>
 <small>Energy</small><div class="bar"><i id="energy"></i></div>
 <small>Sprint</small><div class="bar"><i id="kick"></i></div>
 <small class="gold" id="draft"></small>
