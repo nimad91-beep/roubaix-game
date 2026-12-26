@@ -199,8 +199,12 @@ export function landscape(scene,c){
      strip(field(0x77975a),s,t,-12,-62,-12,-62,9,-.28,-.35);
     }
     if(!stadium){
+     
      const shade=[0xb8c656,0xacc562,0xffe128,0xad8157,0x90b766][Math.abs(Math.floor(m/320)+k*17)%5];
-     strip(field(shade),s,t,k*edge,k*115,k*edge,k*115,16,-.28,-2.3);
+     // Do not let the far edge of a strip fold back through a tight bend.
+     const reach=d=>Math.abs(at(d+12).a-at(d-12).a)>.25?18:115;
+     const near=reach(s),far=reach(t);
+     strip(field(shade),s,t,k*edge,k*near,k*edge,k*far,16,-.28,-1.6,0,3.8);
     }
    }
   }
@@ -254,7 +258,7 @@ export function landscape(scene,c){
       const gold=m>242000&&m<244800?k<0:Math.sin(m*.003+k*7)>.49;
       if(gold&&!(m>244510&&m<244605)){
        obj(rape,blade,s,k*8,-.25,4.1,.98,4.08);
-       obj(box,mat('crop',0xdfc435),s,k*14,.03,8,.35,4.27);
+       obj(box,mat('crop',0xdfc435),s,k*14,-.024,8,.35,4.64);
       }
       if(Math.sin(m*.013+k*14)>.69&&!gold){
        obj(plane,leaves,s,k*5,.48,6.5,2.43,1,Math.PI/2);
@@ -361,8 +365,8 @@ export function landscape(scene,c){
     obj(box,black,d-11.04,10.35,1.41,2.31,2.87,.13);
     obj(plane,banner("CARREFOUR DE L’ARBRE"),d-11.16,10.35,3.08,6.18,.66,1,Math.PI);
    }
-   if(onChunk(212235)){
-    const d=c.at(212235);
+   if(onChunk(212177)){
+    const d=c.at(212177);
     for(const k of [-1,1]){
      obj(box,cream,d,k*2.9,.45,1.02,1.13,5.8);
      obj(plane,banner('PÉVÈLE'),d,k*2.36,.51,4,.59,1,k*Math.PI/2);
