@@ -808,6 +808,11 @@ function animate() {
   const onCobbles = currentSector !== null;
   const cobbleStars = currentSector?.stars || 0;
 
+  // Elevation at current position
+  const riderElev = elevationAt(race.distance);
+  const riderGrade = gradeAt(race.distance);
+  const gradePct = riderGrade * 100;
+
   // Poll gamepad
   pollGamepad();
 
@@ -834,7 +839,6 @@ function animate() {
       targetSpeed *= race.cobbleFactor * (1 - cobbleStars * 0.04);
     }
     // Elevation effect: uphill slows, downhill speeds up
-    const gradePct = riderGrade * 100;
     targetSpeed *= (1 - gradePct * 0.8);
     targetSpeed = Math.max(5, targetSpeed);
     if (race.bonked) {
@@ -847,7 +851,6 @@ function animate() {
   race.speed = Math.max(0, race.speed);
 
   // Energy model
-  const gradePct = riderGrade * 100;
   if (race.sprinting && race.speed > 30) {
     race.energy -= ENERGY.sprintDrain * dt * (1 + Math.max(0, gradePct) * 0.1);
   } else if (pedaling && race.speed > 10) {
@@ -873,8 +876,6 @@ function animate() {
 
   // World position
   race.worldZ = kmToWorldPos(race.distance);
-  const riderElev = elevationAt(race.distance);
-  const riderGrade = gradeAt(race.distance);
   cyclist.position.z = race.worldZ;
   cyclist.position.y = riderElev;
   cyclist.rotation.x = -Math.atan(riderGrade);
@@ -1000,7 +1001,6 @@ function animate() {
   hudSpeed.textContent = race.speed.toFixed(0);
   const elevM = (riderElev / 0.15) + 30; // convert back to meters
   hudElevation.textContent = elevM.toFixed(0);
-  const gradePct = riderGrade * 100;
   hudGrade.textContent = Math.abs(gradePct) > 0.5 ? `(${gradePct > 0 ? '+' : ''}${gradePct.toFixed(1)}%)` : '';
   hudGrade.style.color = gradePct > 0.5 ? '#ff6666' : gradePct < -0.5 ? '#66ff66' : '#888';
   hudEnergy.textContent = race.energy.toFixed(0);
