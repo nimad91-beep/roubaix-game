@@ -267,14 +267,87 @@ function makeCobbleTexture(stars) {
   return tex;
 }
 
-// ─── Ground ───
-const groundGeo = new THREE.PlaneGeometry(800, WORLD_LENGTH + 200);
-const groundMat = new THREE.MeshStandardMaterial({ color: 0x5a8a4a, roughness: 1 });
-const ground = new THREE.Mesh(groundGeo, groundMat);
-ground.rotation.x = -Math.PI / 2;
-ground.position.z = WORLD_LENGTH / 2;
-ground.receiveShadow = true;
-scene.add(ground);
+// ─── Terrain ───
+// Rolling northern French landscape with the road corridor flattened
+
+function terrainNoise(x, z) {
+  return (
+    Math.sin(x * 0.005) * Math.cos(z * 0.004) * 15 +
+    Math.sin(x * 0.015 + 1.5) * Math.cos(z * 0.012 + 0.5) * 8 +
+    Math.sin(x * 0.04 + 3) * Math.cos(z * 0.035 + 2) * 3 +
+    Math.sin(x * 0.1 + 5) * Math.cos(z * 0.08 + 4) * 1
+  );
+}
+
+function terrainHeight(x, z) {
+  // Match road elevation near the corridor
+  const km = Math.max(0, Math.min(1, z / WORLD_LENGTH)) * RACE.totalDistance;
+  const roadElev = elevationAt(km);
+  const distFromRoad = Math.abs(x);
+
+  // Full road elevation within 6 units (covers road + shoulder),
+  // blend to noise from 6 to 25 units
+  let blend;
+  if (distFromRoad <= 6) {
+    blend = 1;
+  } else if (distFromRoad >= 25) {
+    blend = 0;
+  } else {
+    const t = (distFromRoad - 6) / 19;
+    blend = 1 - t * t * (3 - 2 * t); // smoothstep 1→0
+  }
+
+  const noise = terrainNoise(x, z);
+  return roadElev * blend + noise * (1 - blend);
+}
+
+const TERRAIN_WIDTH = 600;
+const TERRAIN_LENGTH = WORLD_LENGTH + 400;
+const TERRAIN_SEG_X = 120;
+const TERRAIN_SEG_Z = 200;
+
+const terrainGeo = new THREE.PlaneGeometry(TERRAIN_WIDTH, TERRAIN_LENGTH, TERRAIN_SEG_X, TERRAIN_SEG_Z);
+const terrainPos = terrainGeo.attributes.position;
+const terrainColors = [];
+
+const fieldColors = [
+  new THREE.Color(0x6a9a4a), // green field
+  new THREE.Color(0xa89a5a), // wheat/straw
+  new THREE.Color(0x4a7a2a), // dark lush
+  new THREE.Color(0x8a6a3a), // plowed brown
+  new THREE.Color(0x7a9a5a), // light green
+  new THREE.Color(0x9a8a4a), // dry grass
+];
+
+for (let i = 0; i < terrainPos.count; i++) {
+  const x = terrainPos.getX(i);
+  const z = terrainPos.getY(i) + TERRAIN_LENGTH / 2 - 100;
+  const h = terrainHeight(x, z);
+  terrainPos.setZ(i, h);
+
+  // Large field patches — grid-based with some randomness
+  const fieldGridX = Math.floor((x + 300) / 60);
+  const fieldGridZ = Math.floor((z + 100) / 80);
+  const hash = Math.abs(Math.sin(fieldGridX * 12.9898 + fieldGridZ * 78.233) * 43758.5453) % 1;
+  const fieldIndex = Math.floor(hash * fieldColors.length);
+  const baseColor = fieldColors[fieldIndex];
+  const shade = 0.9 + Math.random() * 0.2;
+  terrainColors.push(baseColor.r * shade, baseColor.g * shade, baseColor.b * shade);
+}
+
+terrainGeo.setAttribute('color', new THREE.Float32BufferAttribute(terrainColors, 3));
+terrainGeo.computeVertexNormals();
+
+const terrainMat = new THREE.MeshStandardMaterial({
+  vertexColors: true,
+  roughness: 1,
+  metalness: 0,
+});
+const terrain = new THREE.Mesh(terrainGeo, terrainMat);
+terrain.rotation.x = -Math.PI / 2;
+terrain.position.z = TERRAIN_LENGTH / 2 - 100;
+terrain.receiveShadow = true;
+scene.add(terrain);
 
 // ─── Elevated Road ───
 function buildRoadGeometry(width, length, segments) {
@@ -413,7 +486,7 @@ function createTree(x, z, scale = 1) {
   foliage.castShadow = true;
   group.add(foliage);
 
-  group.position.set(x, 0, z);
+  group.position.set(x, terrainHeight(x, z), z);
   return group;
 }
 
@@ -429,6 +502,29 @@ for (let z = 20; z < WORLD_LENGTH; z += 15 + Math.random() * 20) {
   }
 }
 scene.add(treeGroup);
+
+// ─── Forest Clusters ───
+const forestGroup = new THREE.Group();
+const forestCenters = [];
+for (let i = 0; i < 12; i++) {
+  const side = Math.random() > 0.5 ? 1 : -1;
+  const x = side * (25 + Math.random() * 80);
+  const z = Math.random() * WORLD_LENGTH;
+  forestCenters.push({ x, z, radius: 15 + Math.random() * 20 });
+}
+
+for (const fc of forestCenters) {
+  const treeCount = 30 + Math.floor(Math.random() * 40);
+  for (let i = 0; i < treeCount; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const dist = Math.random() * fc.radius;
+    const tx = fc.x + Math.cos(angle) * dist;
+    const tz = fc.z + Math.sin(angle) * dist;
+    const scale = 1 + Math.random() * 0.8;
+    forestGroup.add(createTree(tx, tz, scale));
+  }
+}
+scene.add(forestGroup);
 
 // ─── Guardrails (segmented to follow elevation) ───
 const guardrailGroup = new THREE.Group();
@@ -506,7 +602,9 @@ for (const side of [-1, 1]) {
     const h = 0.8 + Math.random() * 0.4;
     const hedgeGeo = new THREE.BoxGeometry(1.2, h, segLen * 1.05);
     const hedge = new THREE.Mesh(hedgeGeo, hedgeMat);
-    hedge.position.set(side * 9, (y1 + y2) / 2 + h / 2, (z1 + z2) / 2);
+    const hedgeX = side * 9;
+    const hedgeY = terrainHeight(hedgeX, (z1 + z2) / 2);
+    hedge.position.set(hedgeX, hedgeY + h / 2, (z1 + z2) / 2);
     hedge.castShadow = true;
     hedge.receiveShadow = true;
     hedgeGroup.add(hedge);
@@ -564,7 +662,7 @@ function createSpectator(x, z, scale = 1) {
   head.castShadow = true;
   group.add(head);
 
-  group.position.set(x, 0, z);
+  group.position.set(x, terrainHeight(x, z), z);
   group.scale.setScalar(scale);
   return group;
 }
