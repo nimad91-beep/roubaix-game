@@ -1,138 +1,91 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Roubaix — Paris-Roubaix Cycling Game</title>
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
-        #canvas-container { width: 100vw; height: 100vh; }
-
-        /* ── HUD ── */
-        #hud {
-            position: fixed; top: 20px; left: 20px; color: white;
-            background: rgba(0,0,0,0.7); padding: 15px 20px; border-radius: 8px;
-            font-size: 14px; pointer-events: none; min-width: 280px; display: none;
-        }
-        #hud h1 { font-size: 18px; margin-bottom: 8px; }
-        #hud .stat { margin: 4px 0; }
-        .energy-bar-container {
-            width: 100%; height: 8px; background: rgba(255,255,255,0.2);
-            border-radius: 4px; margin: 6px 0; overflow: hidden;
-        }
-        #energy-bar { height: 100%; width: 100%; background: #4ade80; transition: width 0.1s; }
-        #status { margin-top: 8px; font-weight: bold; font-size: 13px; }
-        #controls { margin-top: 10px; font-size: 11px; opacity: 0.6; line-height: 1.6; }
-        #rider-info { margin-top: 8px; font-size: 12px; opacity: 0.8; }
-
-        /* ── Menu ── */
-        #menu {
-            position: fixed; inset: 0; background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
-            display: flex; flex-direction: column; align-items: center; justify-content: center;
-            color: white; z-index: 100; overflow-y: auto; padding: 40px 20px;
-        }
-        #menu h1 { font-size: 42px; margin-bottom: 8px; text-align: center; }
-        #menu .subtitle { font-size: 16px; opacity: 0.7; margin-bottom: 30px; text-align: center; }
-        #menu h2 { font-size: 22px; margin: 20px 0 16px; }
-
-        .team-grid {
-            display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-            gap: 12px; max-width: 900px; width: 100%;
-        }
-        .team-card {
-            background: rgba(255,255,255,0.08); border: 2px solid transparent;
-            border-radius: 10px; padding: 14px; cursor: pointer; transition: all 0.2s;
-            display: flex; align-items: center; gap: 12px;
-        }
-        .team-card:hover { background: rgba(255,255,255,0.15); transform: translateY(-2px); }
-        .team-card.selected { border-color: #4ade80; background: rgba(74,222,128,0.15); }
-        .team-color { width: 32px; height: 32px; border-radius: 6px; flex-shrink: 0; border: 2px solid rgba(255,255,255,0.3); }
-        .team-name { font-size: 14px; font-weight: 600; }
-
-        .rider-list { display: flex; flex-direction: column; gap: 10px; max-width: 600px; width: 100%; }
-        .rider-card {
-            background: rgba(255,255,255,0.08); border: 2px solid transparent;
-            border-radius: 10px; padding: 16px; cursor: pointer; transition: all 0.2s;
-        }
-        .rider-card:hover { background: rgba(255,255,255,0.15); }
-        .rider-card.selected { border-color: #4ade80; background: rgba(74,222,128,0.15); }
-        .rider-name { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
-        .rider-country { font-size: 13px; opacity: 0.6; margin-bottom: 10px; }
-        .rider-stats { display: flex; gap: 20px; font-size: 13px; }
-        .rider-stat { display: flex; align-items: center; gap: 6px; }
-        .stat-bar { display: flex; gap: 2px; }
-        .stat-dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,0.2); }
-        .stat-dot.filled { background: #4ade80; }
-
-        .btn {
-            background: #4ade80; color: #1a1a2e; border: none; padding: 14px 40px;
-            font-size: 18px; font-weight: 700; border-radius: 8px; cursor: pointer;
-            margin-top: 30px; transition: all 0.2s;
-        }
-        .btn:hover { background: #22c55e; transform: scale(1.05); }
-        .btn:disabled { background: #555; cursor: not-allowed; transform: none; }
-        .btn-back {
-            background: transparent; color: #888; border: 1px solid #555;
-            padding: 8px 20px; font-size: 14px; margin-top: 10px;
-        }
-        .btn-back:hover { background: rgba(255,255,255,0.1); transform: none; }
-
-        #loading {
-            position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%);
-            color: white; font-size: 24px; text-align: center; z-index: 200;
-        }
-        .hidden { display: none !important; }
-    </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Roubaix / The Hell of the North</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111719;color:#fff;font:15px Arial,sans-serif;overflow:hidden;user-select:none;overscroll-behavior:none}
+canvas,#menu,#hud,#overlay{position:fixed;inset:0}canvas{width:100%;height:100%}
+[hidden]{display:none!important}
+#menu{background:linear-gradient(90deg,rgba(8,15,20,.96),rgba(8,15,20,.85) 29%,transparent 77%);overflow:auto;padding:5vh 5vw;display:flex;align-items:safe center}
+main{width:min(410px,90vw);text-shadow:0 1px 5px #0006}
+small,label,.meta{display:block;text-transform:uppercase;letter-spacing:1.75px;font-weight:800;font-size:11px;color:#c4cbd0}
+em,.gold{color:#ffdc48;font-style:normal}
+h1{font-size:clamp(62px,7vw,100px);letter-spacing:-.073em;margin:8px 0 0;line-height:.96;font-weight:1000;font-style:italic}
+h2{font-size:30px;margin:9px 0}
+p{line-height:1.5;margin:8px 0 14px;color:#dfe3e3}
+button,select{font:bold 16px Arial;color:white;cursor:pointer;border:none;border-radius:8px;padding:12px 14px;background:#1a2229ec}
+select{display:block;width:100%;border:1px solid #ffffff36;margin:6px 0 14px}
+option{background:#161c23}button:active,.on{transform:scale(.97);background:#ffdb45;color:#111}
+.primary{width:100%;background:#ffdb45;color:#101619;font-weight:900;padding:16px;display:flex;justify-content:space-between;font-size:18px}
+#ratings{display:flex;gap:14px;font-size:13px;font-weight:600}
+#assistLabel{display:flex;align-items:center;gap:9px;text-transform:none;font-size:14px;letter-spacing:0;margin:16px 0;color:white}
+input{width:19px;height:19px;accent-color:#ffdc48;margin:0}
+#caption{position:fixed;bottom:5vh;right:4vw;text-align:right;text-shadow:0 1px 7px black;font-weight:bold}
+#hud{touch-action:none;pointer-events:none;padding:calc(12px + env(safe-area-inset-top)) 2vw}
+#hud button{pointer-events:auto;touch-action:none}
+.top,.row,.pad{display:flex;align-items:center;gap:7px}.top{justify-content:space-between;align-items:start}
+.panel,#overlay>div{background:#0d141bf0;border-radius:12px;padding:14px 18px;font-variant-numeric:tabular-nums}
+b{font-weight:900}.big{font-size:32px;letter-spacing:-1.6px;font-weight:900}.panel small{font-size:10px}
+#metrics{width:215px}.between{justify-content:space-between}
+meter{width:100%}.bar{height:6px;background:#ffffff30;overflow:hidden;border-radius:4px;margin:5px 0 9px}
+.bar i{display:block;height:100%;background:#ffdb45}.bar i#kick{background:#52d4f5}
+#road{position:absolute;left:50%;transform:translateX(-50%);width:min(39vw,425px);text-align:center}
+#road .bar{margin:10px 0 0;height:4px}
+#zone{font-size:17px;margin-top:5px}
+#pads{position:absolute;bottom:calc(17px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;left:2vw;right:2vw}
+.pad button{min-width:64px;height:64px;box-shadow:0 2px 6px #0002;background:#101920dc;border:1px solid #ffffff50}
+.pad button.on{color:#121820;background:#ffdc48}
+.pad .arrow{font-size:25px}#hint{position:absolute;left:50%;transform:translateX(-50%);bottom:105px;background:#0d141be8;border-radius:12px;padding:10px 14px;text-align:center;font-size:14px}
+#overlay{background:#060d16aa;display:grid;place-items:center;overflow:auto}#overlay>div{width:min(420px,92vw);padding:26px}
+#overlay button{margin-top:12px;width:100%}
+#map{display:block;width:100%;height:100px;margin:auto}#error{position:fixed;bottom:0;background:#933;padding:12px}
+@media(max-width:740px),(max-height:520px){
+ #menu{background:#08101796}#caption{display:none}.panel{padding:9px}.big{font-size:23px}
+ #metrics{width:142px}.panel small{font-size:8px;letter-spacing:.5px}#zone{font-size:13px}
+ button{padding:9px 10px;font-size:13px}.pad button{min-width:45px;height:50px}.pad{gap:4px}
+ #hint{bottom:79px;width:75%;font-size:12px}
+}
+@media(max-width:550px){
+ #road{top:155px;width:96vw}#hint{width:92%}#pads{bottom:20px}.pad button{padding:6px 10px}#menu main{width:100%}
+}
+</style>
 </head>
 <body>
-    <div id="canvas-container"></div>
-
-    <!-- ── Team/Rider Selection Menu ── -->
-    <div id="menu">
-        <h1>Paris–Roubaix</h1>
-        <div class="subtitle">259.7 km · 29 cobblestone sectors · 55.7 km of pavé</div>
-
-        <div id="team-select">
-            <h2>Choose your team</h2>
-            <div class="team-grid" id="team-grid"></div>
-        </div>
-
-        <div id="rider-select" class="hidden">
-            <h2 id="rider-team-name">Choose your rider</h2>
-            <div class="rider-list" id="rider-list"></div>
-            <button class="btn" id="start-btn" disabled>Start Race</button>
-            <br>
-            <button class="btn btn-back" id="back-btn">← Back to teams</button>
-        </div>
-    </div>
-
-    <!-- ── HUD ── -->
-    <div id="hud">
-        <h1>Paris–Roubaix</h1>
-        <div id="rider-info"></div>
-        <div class="stat">Distance: <span id="distance">0</span> / 259.7 km</div>
-        <div class="stat">Speed: <span id="speed">0</span> km/h</div>
-        <div class="stat">Elevation: <span id="elevation">0</span> m <span id="grade"></span></div>
-        <div class="stat">Energy: <span id="energy">100</span>%</div>
-        <div class="energy-bar-container"><div id="energy-bar"></div></div>
-        <div id="status"></div>
-        <div id="controls">
-            W/↑ pedal &nbsp;·&nbsp; Shift sprint &nbsp;·&nbsp; A/D steer<br>
-            Release W to coast &amp; recover energy<br>
-            <span id="gamepad-status" style="color:#4ade80"></span>
-        </div>
-    </div>
-
-    <div id="loading" class="hidden">Loading…</div>
-
-    <script type="importmap">
-    {
-        "imports": {
-            "three": "./vendor/three/build/three.module.js",
-            "three/addons/": "./vendor/three/examples/jsm/"
-        }
-    }
-    </script>    <script type="module" src="js/main.js"></script>
-</body>
-</html>
+<canvas></canvas>
+<section id="menu"><main>
+<small class="gold">Paris–Roubaix &nbsp; / &nbsp; 07 April 2024</small>
+<h1>ROUBAIX</h1>
+<p>Compiègne to Roubaix &nbsp; · &nbsp; 259.7 km &nbsp; · &nbsp; 29 sectors</p>
+<label for="mode">Choose your race</label><select id="mode"></select>
+<label for="team">Team</label><select id="team"></select>
+<label for="rider">Rider</label><select id="rider"></select>
+<div id="ratings"></div>
+<label id="assistLabel"><input type="checkbox" id="assist" checked> Help me pedal and follow wheels</label>
+<button id="start" class="primary">Start race <span>→</span></button>
+<p id="note">Loading the course…</p>
+</main><div id="caption"><small class="gold">Sector 19 &nbsp; / &nbsp; ★★★★★</small>Trouée d’Arenberg</div></section>
+<section id="hud" hidden>
+<div class="top">
+<div id="metrics" class="panel">
+<div class="row between"><div><small>km/h</small><b class="big" id="speed"></b></div><div><small>Place / 172</small><b class="big gold" id="place"></b></div></div>
+<small>Energy</small><div class="bar"><i id="energy"></i></div>
+<small>Sprint</small><div class="bar"><i id="kick"></i></div>
+<small class="gold" id="draft"></small>
+</div>
+<div class="panel" id="road"><small id="distance"></small><div id="zone"></div><div class="bar"><i id="progress"></i></div></div>
+<div class="row"><button id="camera">View</button><button id="pause">Pause</button></div></div>
+<div id="hint"></div>
+<div id="pads"><div class="pad"><button class="arrow" data-key="ArrowLeft">←</button><button class="arrow" data-key="ArrowRight">→</button></div>
+<div class="pad"><button data-key="ArrowDown">Brake</button><button data-key="ArrowUp">Ride</button><button class="gold" data-key="ShiftLeft">Sprint</button></div></div>
+</section>
+<section id="overlay" hidden><div>
+<small class="gold" id="tag"></small><h2 id="heading"></h2><p id="detail"></p>
+<svg id="map" viewBox="-25 -20 550 1420"><polyline id="trace" fill="none" stroke="#90a5b4" stroke-width="16"/><circle id="dot" r="44" fill="#ffdb45"/></svg>
+<button class="primary" id="resume">Resume <span>→</span></button><button id="restart">Race again</button><button id="quit">Choose another race</button>
+</div></section>
+<div id="error" hidden></div>
+<script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js"}}</script>
+<script type="module" src="race/play.js"></script>
+</body></html>
