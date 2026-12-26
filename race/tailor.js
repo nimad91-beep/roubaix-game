@@ -1,0 +1,56 @@
+import * as T from 'three';
+
+// Rings describe an elliptical section normal to a limb's long axis.
+// Each row holds axial position, half-width, depth, and fore/aft offset.
+export function form(rings,n=16){
+ const g=new T.BufferGeometry(),positions=[],uv=[],faces=[];
+ for(let j=0;j<rings.length;j++){
+  const [y,w,d,z=0]=rings[j];
+  for(let i=0;i<=n;i++){
+   const a=(i/n-.5)*Math.PI*2;
+   positions.push(-w*Math.sin(a),y,z-d*Math.cos(a));
+   uv.push(i/n,(y-rings[0][0])/(rings.at(-1)[0]-rings[0][0]));
+   if(j&&i){
+    const t=j*(n+1)+i;
+    faces.push(t-n-2,t-n-1,t,t-n-2,t,t-1);
+   }
+  }
+ }
+ g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+ g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(faces);g.computeVertexNormals();
+ return g;
+}
+export function jersey(r,ronde){
+ const c=document.createElement('canvas');c.width=384;c.height=256;
+ const g=c.getContext('2d');g.scale(.5,.5);
+ function rect(color,...p){g.fillStyle=color;g.fillRect(...p)}
+ function print(text,size,x,y,w,color){
+  g.fillStyle=color;g.font='italic 1000 '+size+'px Arial';g.textAlign='center';g.fillText(text,x,y,w);
+ }
+ const champ=r.bib===1,base=champ?'#faf8f3':r.team.color,trim=r.team.accent;
+ const ink=new T.Color(base).getHSL({}).l>.68?'#171822':'#fff';
+ rect(base,0,0,768,512);
+ for(const x of [133,558]){
+  rect(trim,x,0,78,512);rect('#10141b',x+31,0,18,512);
+ }
+ if(champ)['#1986c9','#de2426','#151516','#ffcc15','#1e9d52'].forEach((col,i)=>rect(col,0,166+i*19,768,19));
+ else{
+  rect(trim,0,180,768,19);rect(ink,0,204,768,4);
+ }
+ rect('#121622',0,424,768,88);
+ rect('#15152440',217,241,334,156);
+ for(const x of [225,330,438,542])rect('#ffffff60',x,239,2,160);
+ for(const x of [239,390]){
+  rect('#faf9ee',x,257,137,123);rect('#134575',x,257,137,26);
+  print(ronde?'RONDE':'ROUBAIX',19,x+68,277,125,'white');
+  print(r.bib,87,x+68,365,128,'#111720');
+ }
+ print(r.team.name.split('–')[0].toUpperCase(),55,384,146,265,ink);
+ print(r.team.name.split('–').slice(1).join(' ').toUpperCase(),21,384,172,226,ink);
+ print('R A C I N G',15,384,80,170,ink);
+ const grad=g.createLinearGradient(0,0,768,0);
+ for(let i=0;i<=80;i++)grad.addColorStop(i/80,'rgba(16,21,30,'+(.055+.05*Math.sin(i*1.67))+')');
+ rect(grad,0,0,768,512);
+ for(let i=0;i<512;i+=4)rect('#131a2912',0,i,768,1);
+ const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;return map;
+}
