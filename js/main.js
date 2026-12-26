@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Sky } from 'three/addons/objects/Sky.js';
 import { RACE, SECTORS, WORLD_LENGTH, kmToWorldPos, getSectorAt, getNextSector } from './route.js';
 import { TEAMS } from './teams.js';
 
@@ -28,7 +29,6 @@ function statDots(value, max = 10) {
   return html;
 }
 
-// Build team grid
 for (const team of TEAMS) {
   const card = document.createElement('div');
   card.className = 'team-card';
@@ -44,14 +44,11 @@ function selectTeam(team, card) {
   selectedTeam = team;
   selectedRider = null;
   startBtn.disabled = true;
-
   document.querySelectorAll('.team-card').forEach(c => c.classList.remove('selected'));
   card.classList.add('selected');
-
   teamSelect.classList.add('hidden');
   riderSelect.classList.remove('hidden');
   riderTeamName.textContent = `${team.name} — choose your rider`;
-
   riderList.innerHTML = '';
   for (const rider of team.riders) {
     const card = document.createElement('div');
@@ -84,38 +81,120 @@ backBtn.addEventListener('click', () => {
   selectedRider = null;
 });
 
-// ─── Three.js Setup ───
+// ─── Renderer ───
 const container = document.getElementById('canvas-container');
-
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x87CEEB);
-scene.fog = new THREE.Fog(0x87CEEB, 50, 250);
-
-const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 2000);
-camera.position.set(0, 3, -8);
-camera.lookAt(0, 1, 10);
-
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.5;
 container.appendChild(renderer.domElement);
 
-// Lighting
-const sun = new THREE.DirectionalLight(0xfff5e0, 2.5);
-sun.position.set(50, 80, 30);
-sun.castShadow = true;
-sun.shadow.mapSize.width = 2048;
-sun.shadow.mapSize.height = 2048;
-sun.shadow.camera.left = -60;
-sun.shadow.camera.right = 60;
-sun.shadow.camera.top = 60;
-sun.shadow.camera.bottom = -60;
-scene.add(sun);
+// ─── Scene & Camera ───
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 3000);
+camera.position.set(0, 3, -8);
 
-scene.add(new THREE.AmbientLight(0x404060, 0.6));
+// ─── Sky ───
+const sky = new Sky();
+sky.scale.setScalar(450000);
+scene.add(sky);
 
-// Ground
+const skyUniforms = sky.material.uniforms;
+skyUniforms['turbidity'].value = 8;
+skyUniforms['rayleigh'].value = 2;
+skyUniforms['mieCoefficient'].value = 0.005;
+skyUniforms['mieDirectionalG'].value = 0.8;
+
+// Late afternoon sun in northern France (spring)
+const sunAngle = new THREE.Vector3();
+const phi = THREE.MathUtils.degToRad(90 - 25); // elevation: 25°
+const theta = THREE.MathUtils.degToRad(180);    // azimuth
+sunAngle.setFromSphericalCoords(1, phi, theta);
+skyUniforms['sunPosition'].value.copy(sunAngle);
+
+// Environment map from sky for PBR reflections
+const pmremGenerator = new THREE.PMREMGenerator(renderer);
+const sceneEnv = new THREE.Scene();
+sceneEnv.add(sky);
+const renderTarget = pmremGenerator.fromScene(sceneEnv);
+scene.environment = renderTarget.texture;
+
+// ─── Lighting ───
+const sunLight = new THREE.DirectionalLight(0xffeedd, 3);
+sunLight.position.copy(sunAngle).multiplyScalar(100);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.width = 4096;
+sunLight.shadow.mapSize.height = 4096;
+sunLight.shadow.camera.left = -80;
+sunLight.shadow.camera.right = 80;
+sunLight.shadow.camera.top = 80;
+sunLight.shadow.camera.bottom = -80;
+sunLight.shadow.camera.near = 1;
+sunLight.shadow.camera.far = 300;
+sunLight.shadow.bias = -0.0001;
+scene.add(sunLight);
+scene.add(sunLight.target);
+
+const hemiLight = new THREE.HemisphereLight(0x87CEEB, 0x4a7c3a, 0.4);
+scene.add(hemiLight);
+
+// ─── Procedural Textures ───
+function makeAsphaltTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#3a3a3a';
+  ctx.fillRect(0, 0, 512, 512);
+  // Noise
+  const imgData = ctx.getImageData(0, 0, 512, 512);
+  for (let i = 0; i < imgData.data.length; i += 4) {
+    const noise = (Math.random() - 0.5) * 30;
+    imgData.data[i] = Math.max(0, Math.min(255, imgData.data[i] + noise));
+    imgData.data[i + 1] = Math.max(0, Math.min(255, imgData.data[i + 1] + noise));
+    imgData.data[i + 2] = Math.max(0, Math.min(255, imgData.data[i + 2] + noise));
+  }
+  ctx.putImageData(imgData, 0, 0);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(4, 200);
+  return tex;
+}
+
+function makeCobbleTexture(stars) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  const baseColors = { 1: '#8a8a7a', 2: '#7a7a6a', 3: '#6a6a5a', 4: '#5a5a4a', 5: '#4a4a3a' };
+  ctx.fillStyle = baseColors[stars] || '#6a6a5a';
+  ctx.fillRect(0, 0, 256, 256);
+  // Draw cobblestone pattern
+  const stoneSize = 32;
+  for (let y = 0; y < 256; y += stoneSize) {
+    for (let x = 0; x < 256; x += stoneSize) {
+      const offset = (y / stoneSize) % 2 === 0 ? 0 : stoneSize / 2;
+      const sx = (x + offset) % 256;
+      const shade = 0.7 + Math.random() * 0.3;
+      const c = parseInt(baseColors[stars].slice(1), 16);
+      const r = Math.floor(((c >> 16) & 255) * shade);
+      const g = Math.floor(((c >> 8) & 255) * shade);
+      const b = Math.floor((c & 255) * shade);
+      ctx.fillStyle = `rgb(${r},${g},${b})`;
+      ctx.fillRect(sx + 1, y + 1, stoneSize - 2, stoneSize - 2);
+      ctx.strokeStyle = 'rgba(0,0,0,0.4)';
+      ctx.strokeRect(sx + 1, y + 1, stoneSize - 2, stoneSize - 2);
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+// ─── Ground ───
 const groundGeo = new THREE.PlaneGeometry(800, WORLD_LENGTH + 200);
 const groundMat = new THREE.MeshStandardMaterial({ color: 0x5a8a4a, roughness: 1 });
 const ground = new THREE.Mesh(groundGeo, groundMat);
@@ -124,25 +203,31 @@ ground.position.z = WORLD_LENGTH / 2;
 ground.receiveShadow = true;
 scene.add(ground);
 
-// Road
+// ─── Road with asphalt texture ───
+const asphaltTex = makeAsphaltTexture();
 const roadGeo = new THREE.PlaneGeometry(8, WORLD_LENGTH + 100);
-const roadMat = new THREE.MeshStandardMaterial({ color: 0x3a3a3a, roughness: 0.9 });
+const roadMat = new THREE.MeshStandardMaterial({
+  map: asphaltTex,
+  color: 0xffffff,
+  roughness: 0.85,
+  metalness: 0.05,
+});
 const road = new THREE.Mesh(roadGeo, roadMat);
 road.rotation.x = -Math.PI / 2;
 road.position.set(0, 0.01, WORLD_LENGTH / 2);
 road.receiveShadow = true;
 scene.add(road);
 
-// Road center line
+// Center line
 const lineGeo = new THREE.PlaneGeometry(0.15, WORLD_LENGTH + 100);
-const lineMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+const lineMat = new THREE.MeshStandardMaterial({ color: 0xffffee, roughness: 0.6 });
 const centerLine = new THREE.Mesh(lineGeo, lineMat);
 centerLine.rotation.x = -Math.PI / 2;
 centerLine.position.set(0, 0.02, WORLD_LENGTH / 2);
 scene.add(centerLine);
 
 // Lane markings
-const laneMat = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.3 });
+const laneMat = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.4 });
 for (const x of [-2, 2]) {
   const laneGeo = new THREE.PlaneGeometry(0.1, WORLD_LENGTH + 100);
   const lane = new THREE.Mesh(laneGeo, laneMat);
@@ -151,11 +236,9 @@ for (const x of [-2, 2]) {
   scene.add(lane);
 }
 
-// Cobblestone sectors
+// ─── Cobblestone sectors with textures ───
 const cobbleGroup = new THREE.Group();
 scene.add(cobbleGroup);
-
-const cobbleColors = { 1: 0x8a8a7a, 2: 0x7a7a6a, 3: 0x6a6a5a, 4: 0x5a5a4a, 5: 0x4a4a3a };
 
 for (const sector of SECTORS) {
   const startZ = kmToWorldPos(sector.km);
@@ -163,11 +246,16 @@ for (const sector of SECTORS) {
   const length = endZ - startZ;
   const centerZ = (startZ + endZ) / 2;
 
+  const cobbleTex = makeCobbleTexture(sector.stars);
+  cobbleTex.repeat.set(4, Math.max(1, length / 2));
+
   const cobbleGeo = new THREE.PlaneGeometry(8, length);
   const cobbleMat = new THREE.MeshStandardMaterial({
-    color: cobbleColors[sector.stars],
-    roughness: 1,
-    metalness: 0.1,
+    map: cobbleTex,
+    roughness: 0.95,
+    metalness: 0.02,
+    bumpMap: cobbleTex,
+    bumpScale: 0.05 * sector.stars,
   });
   const cobble = new THREE.Mesh(cobbleGeo, cobbleMat);
   cobble.rotation.x = -Math.PI / 2;
@@ -175,7 +263,8 @@ for (const sector of SECTORS) {
   cobble.receiveShadow = true;
   cobbleGroup.add(cobble);
 
-  const postMat = new THREE.MeshStandardMaterial({ color: 0xff0000 });
+  // Sector marker posts
+  const postMat = new THREE.MeshStandardMaterial({ color: 0xcc0000, roughness: 0.6 });
   const postGeo = new THREE.CylinderGeometry(0.05, 0.05, 1.5, 8);
 
   const postStart = new THREE.Mesh(postGeo, postMat);
@@ -189,24 +278,67 @@ for (const sector of SECTORS) {
   cobbleGroup.add(postEnd);
 }
 
-// ─── Cyclist (colors applied on race start) ───
+// ─── Trees along the route ───
+function createTree(x, z, scale = 1) {
+  const group = new THREE.Group();
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3020, roughness: 1 });
+  const leafMat = new THREE.MeshStandardMaterial({ color: 0x2d5a1e, roughness: 0.9 });
+
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.15 * scale, 0.2 * scale, 2 * scale, 8), trunkMat);
+  trunk.position.y = 1 * scale;
+  trunk.castShadow = true;
+  group.add(trunk);
+
+  const foliage = new THREE.Mesh(new THREE.SphereGeometry(1.2 * scale, 8, 8), leafMat);
+  foliage.position.y = 2.5 * scale;
+  foliage.scale.y = 1.3;
+  foliage.castShadow = true;
+  group.add(foliage);
+
+  group.position.set(x, 0, z);
+  return group;
+}
+
+// Scatter trees along both sides of the road
+const treeGroup = new THREE.Group();
+for (let z = 20; z < WORLD_LENGTH; z += 15 + Math.random() * 20) {
+  for (const side of [-1, 1]) {
+    if (Math.random() > 0.3) {
+      const x = side * (8 + Math.random() * 15);
+      const scale = 0.8 + Math.random() * 0.6;
+      treeGroup.add(createTree(x, z + Math.random() * 10, scale));
+    }
+  }
+}
+scene.add(treeGroup);
+
+// ─── Cyclist ───
 let cyclist = null;
-let cyclistParts = {};
 
 function createCyclist(kitColor, accentColor) {
   const group = new THREE.Group();
   const skinColor = 0xffdbac;
   const bikeColor = 0x1a1a2e;
 
-  const frameMat = new THREE.MeshStandardMaterial({ color: bikeColor, roughness: 0.4, metalness: 0.3 });
-  const wheelMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.8 });
+  const frameMat = new THREE.MeshStandardMaterial({ color: bikeColor, roughness: 0.3, metalness: 0.6 });
+  const wheelMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.9 });
+  const tireMat = new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 0.95 });
 
-  const wheelGeo = new THREE.TorusGeometry(0.35, 0.04, 8, 24);
+  // Wheels with tires
+  const wheelGeo = new THREE.TorusGeometry(0.35, 0.035, 12, 32);
+  const tireGeo = new THREE.TorusGeometry(0.35, 0.045, 12, 32);
+
   const frontWheel = new THREE.Mesh(wheelGeo, wheelMat);
   frontWheel.position.set(0, 0.35, 0.55);
   frontWheel.rotation.y = Math.PI / 2;
   frontWheel.castShadow = true;
   group.add(frontWheel);
+
+  const frontTire = new THREE.Mesh(tireGeo, tireMat);
+  frontTire.position.copy(frontWheel.position);
+  frontTire.rotation.y = Math.PI / 2;
+  frontTire.castShadow = true;
+  group.add(frontTire);
 
   const rearWheel = new THREE.Mesh(wheelGeo, wheelMat);
   rearWheel.position.set(0, 0.35, -0.55);
@@ -214,77 +346,115 @@ function createCyclist(kitColor, accentColor) {
   rearWheel.castShadow = true;
   group.add(rearWheel);
 
-  const tubeGeo = new THREE.CylinderGeometry(0.025, 0.025, 1.0, 8);
+  const rearTire = new THREE.Mesh(tireGeo, tireMat);
+  rearTire.position.copy(rearWheel.position);
+  rearTire.rotation.y = Math.PI / 2;
+  rearTire.castShadow = true;
+  group.add(rearTire);
+
+  // Frame
+  const tubeGeo = new THREE.CylinderGeometry(0.022, 0.022, 1.0, 12);
   const seatTube = new THREE.Mesh(tubeGeo, frameMat);
   seatTube.position.set(0, 0.55, -0.3);
   seatTube.rotation.x = 0.3;
   seatTube.castShadow = true;
   group.add(seatTube);
 
-  const topTube = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.7, 8), frameMat);
+  const topTube = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.7, 12), frameMat);
   topTube.position.set(0, 0.75, 0);
   topTube.rotation.x = Math.PI / 2;
   topTube.castShadow = true;
   group.add(topTube);
 
-  const bodyMat = new THREE.MeshStandardMaterial({ color: kitColor, roughness: 0.7 });
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.4, 4, 8), bodyMat);
+  const downTube = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.6, 12), frameMat);
+  downTube.position.set(0, 0.5, 0.2);
+  downTube.rotation.x = -0.5;
+  downTube.castShadow = true;
+  group.add(downTube);
+
+  // Handlebar
+  const barMat = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.4, metalness: 0.5 });
+  const handlebar = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.4, 8), barMat);
+  handlebar.position.set(0, 0.85, 0.5);
+  handlebar.rotation.z = Math.PI / 2;
+  handlebar.castShadow = true;
+  group.add(handlebar);
+
+  // Rider body
+  const bodyMat = new THREE.MeshStandardMaterial({ color: kitColor, roughness: 0.8 });
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.35, 8, 16), bodyMat);
   torso.position.set(0, 1.05, -0.1);
   torso.rotation.x = 0.5;
   torso.castShadow = true;
   group.add(torso);
 
-  // Accent stripe on torso
-  const stripeMat = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.5 });
-  const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.185, 0.1, 8), stripeMat);
+  // Accent stripe
+  const stripeMat = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.6 });
+  const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.165, 0.08, 16), stripeMat);
   stripe.position.set(0, 1.05, -0.1);
   stripe.rotation.x = 0.5;
   group.add(stripe);
 
-  const headMat = new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.6 });
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 16), headMat);
-  head.position.set(0, 1.35, 0.15);
+  // Head
+  const headMat = new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.7 });
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 24, 24), headMat);
+  head.position.set(0, 1.32, 0.15);
   head.castShadow = true;
   group.add(head);
 
-  const helmetMat = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.3 });
+  // Helmet
+  const helmetMat = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.2, metalness: 0.1 });
   const helmet = new THREE.Mesh(
-    new THREE.SphereGeometry(0.14, 16, 16, 0, Math.PI * 2, 0, Math.PI / 2),
+    new THREE.SphereGeometry(0.13, 24, 24, 0, Math.PI * 2, 0, Math.PI / 2),
     helmetMat
   );
-  helmet.position.set(0, 1.38, 0.15);
+  helmet.position.set(0, 1.35, 0.15);
   helmet.castShadow = true;
   group.add(helmet);
 
-  const armGeo = new THREE.CylinderGeometry(0.04, 0.04, 0.5, 8);
-  const armMat = new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.6 });
+  // Arms
+  const armGeo = new THREE.CylinderGeometry(0.035, 0.035, 0.45, 12);
+  const armMat = new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.7 });
   const leftArm = new THREE.Mesh(armGeo, armMat);
-  leftArm.position.set(-0.15, 1.0, 0.25);
-  leftArm.rotation.x = 1.2;
-  leftArm.rotation.z = 0.3;
+  leftArm.position.set(-0.14, 1.0, 0.3);
+  leftArm.rotation.x = 1.3;
+  leftArm.rotation.z = 0.25;
   leftArm.castShadow = true;
   group.add(leftArm);
 
   const rightArm = new THREE.Mesh(armGeo, armMat);
-  rightArm.position.set(0.15, 1.0, 0.25);
-  rightArm.rotation.x = 1.2;
-  rightArm.rotation.z = -0.3;
+  rightArm.position.set(0.14, 1.0, 0.3);
+  rightArm.rotation.x = 1.3;
+  rightArm.rotation.z = -0.25;
   rightArm.castShadow = true;
   group.add(rightArm);
 
-  const legGeo = new THREE.CylinderGeometry(0.06, 0.05, 0.5, 8);
-  const legMat = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.8 });
+  // Legs
+  const legGeo = new THREE.CylinderGeometry(0.055, 0.045, 0.45, 12);
+  const legMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.9 });
   const leftLeg = new THREE.Mesh(legGeo, legMat);
-  leftLeg.position.set(-0.1, 0.55, -0.2);
+  leftLeg.position.set(-0.09, 0.55, -0.2);
   leftLeg.rotation.x = 0.5;
   leftLeg.castShadow = true;
   group.add(leftLeg);
 
   const rightLeg = new THREE.Mesh(legGeo, legMat);
-  rightLeg.position.set(0.1, 0.55, -0.2);
+  rightLeg.position.set(0.09, 0.55, -0.2);
   rightLeg.rotation.x = -0.5;
   rightLeg.castShadow = true;
   group.add(rightLeg);
+
+  // Shoes
+  const shoeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 });
+  const leftShoe = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.15), shoeMat);
+  leftShoe.position.set(-0.09, 0.35, -0.1);
+  leftShoe.castShadow = true;
+  group.add(leftShoe);
+
+  const rightShoe = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.15), shoeMat);
+  rightShoe.position.set(0.09, 0.35, -0.1);
+  rightShoe.castShadow = true;
+  group.add(rightShoe);
 
   return group;
 }
@@ -302,7 +472,6 @@ const race = {
   bonked: false,
   sprinting: false,
   running: false,
-  // Rider stats (set on race start)
   punch: 5,
   endurance: 5,
   cobbles: 5,
@@ -344,34 +513,28 @@ window.addEventListener('resize', () => {
 startBtn.addEventListener('click', () => {
   if (!selectedTeam || !selectedRider) return;
 
-  // Apply rider stats to gameplay
   race.punch = selectedRider.punch;
   race.endurance = selectedRider.endurance;
   race.cobbles = selectedRider.cobbles;
 
-  // Scale gameplay params by stats
-  race.sprintSpeed = 65 + race.punch * 1.5;           // 65-80 km/h based on punch
-  race.maxSpeed = 50 + race.endurance * 0.5;          // 50-55 km/h cruise
-  race.cobbleFactor = 0.45 + race.cobbles * 0.02;     // 0.45-0.65 on cobbles
+  race.sprintSpeed = 65 + race.punch * 1.5;
+  race.maxSpeed = 50 + race.endurance * 0.5;
+  race.cobbleFactor = 0.45 + race.cobbles * 0.02;
 
-  // Energy drain reduced by endurance
-  ENERGY.cruiseDrain = 1.5 - race.endurance * 0.03;   // 1.2-1.5 → lower is better
+  ENERGY.cruiseDrain = 1.5 - race.endurance * 0.03;
   ENERGY.sprintDrain = 14 - race.punch * 0.2;
 
-  // Create cyclist with team colors
   if (cyclist) scene.remove(cyclist);
   cyclist = createCyclist(selectedTeam.color, selectedTeam.accent);
   cyclist.position.set(0, 0, 0);
   scene.add(cyclist);
 
-  // Update HUD rider info
   hudRiderInfo.innerHTML = `<strong>${selectedRider.name}</strong> · ${selectedTeam.name}`;
-
-  // Hide menu, show HUD
   menu.classList.add('hidden');
   hud.style.display = 'block';
 
   race.running = true;
+  lastFrame = performance.now();
   animate();
 });
 
@@ -444,6 +607,10 @@ function animate() {
   // World position
   race.worldZ = kmToWorldPos(race.distance);
   cyclist.position.z = race.worldZ;
+
+  // Sun target follows rider for shadow coverage
+  sunLight.target.position.set(0, 0, race.worldZ);
+  sunLight.position.copy(sunAngle).multiplyScalar(100).add(new THREE.Vector3(0, 0, race.worldZ));
 
   // Camera
   const camShake = onCobbles ? Math.sin(time * 40) * 0.03 * cobbleStars : 0;
