@@ -68,3 +68,59 @@ export function getNextSector(km) {
   const upcoming = SECTORS.filter(s => s.km > km).sort((a, b) => a.km - b.km);
   return upcoming[0] || null;
 }
+
+// ─── Elevation profile ───
+// Simplified Paris-Roubaix 2024 elevation (meters above sea level)
+// Key points: Compiègne ~60m, gradual descent, Mons-en-Pévèle climb at km 211,
+// Carrefour de l'Arbre slight rise at km 242, Roubaix velodrome ~30m
+
+const ELEVATION_POINTS = [
+  { km: 0,    elev: 60 },   // Compiègne start
+  { km: 20,   elev: 55 },
+  { km: 40,   elev: 50 },
+  { km: 60,   elev: 46 },
+  { km: 80,   elev: 43 },
+  { km: 96,   elev: 41 },   // First cobbles
+  { km: 120,  elev: 39 },
+  { km: 140,  elev: 37 },
+  { km: 160,  elev: 36 },   // Arenberg
+  { km: 180,  elev: 35 },
+  { km: 200,  elev: 34 },
+  { km: 208,  elev: 34 },   // Mons-en-Pévèle climb base
+  { km: 211,  elev: 36 },
+  { km: 214,  elev: 48 },   // Mons-en-Pévèle summit (+12m over sector)
+  { km: 220,  elev: 44 },
+  { km: 230,  elev: 41 },
+  { km: 240,  elev: 40 },
+  { km: 242,  elev: 42 },   // Carrefour de l'Arbre slight rise
+  { km: 245,  elev: 41 },
+  { km: 250,  elev: 38 },
+  { km: 255,  elev: 34 },
+  { km: 259.7, elev: 30 },  // Roubaix velodrome
+];
+
+export const ELEVATION_SCALE = 0.15; // world units per meter of elevation
+const BASE_ELEVATION = 30; // Roubaix velodrome elevation — offset so min = 0
+
+export function elevationAt(km) {
+  // Find surrounding points
+  for (let i = 0; i < ELEVATION_POINTS.length - 1; i++) {
+    const p1 = ELEVATION_POINTS[i];
+    const p2 = ELEVATION_POINTS[i + 1];
+    if (km >= p1.km && km <= p2.km) {
+      const t = (km - p1.km) / (p2.km - p1.km);
+      const elev = p1.elev + (p2.elev - p1.elev) * t;
+      return (elev - BASE_ELEVATION) * ELEVATION_SCALE;
+    }
+  }
+  return (ELEVATION_POINTS[ELEVATION_POINTS.length - 1].elev - BASE_ELEVATION) * ELEVATION_SCALE;
+}
+
+export function gradeAt(km) {
+  const delta = 0.5; // km
+  const e1 = elevationAt(Math.max(0, km - delta));
+  const e2 = elevationAt(Math.min(RACE.totalDistance, km + delta));
+  const distWorld = ((Math.min(RACE.totalDistance, km + delta) - Math.max(0, km - delta)) / RACE.totalDistance) * WORLD_LENGTH;
+  if (distWorld <= 0) return 0;
+  return (e2 - e1) / distWorld; // rise over run
+}

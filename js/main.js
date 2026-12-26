@@ -6,7 +6,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { SSAOPass } from 'three/addons/postprocessing/SSAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
-import { RACE, SECTORS, WORLD_LENGTH, kmToWorldPos, getSectorAt, getNextSector } from './route.js';
+import { RACE, SECTORS, WORLD_LENGTH, kmToWorldPos, getSectorAt, getNextSector, elevationAt, gradeAt } from './route.js';
 import { TEAMS } from './teams.js';
 import { createCyclist } from './cyclist.js';
 
@@ -238,38 +238,75 @@ ground.position.z = WORLD_LENGTH / 2;
 ground.receiveShadow = true;
 scene.add(ground);
 
-// ─── Road with asphalt texture ───
+// ─── Elevated Road ───
+function buildRoadGeometry(width, length, segments) {
+  const positions = [];
+  const uvs = [];
+  const indices = [];
+
+  for (let i = 0; i <= segments; i++) {
+    const t = i / segments;
+    const z = t * length;
+    const km = t * RACE.totalDistance;
+    const y = elevationAt(km);
+    positions.push(-width / 2, y, z);
+    positions.push(width / 2, y, z);
+    uvs.push(0, t * 80);
+    uvs.push(1, t * 80);
+  }
+
+  for (let i = 0; i < segments; i++) {
+    const a = i * 2;
+    const b = i * 2 + 1;
+    const c = (i + 1) * 2;
+    const d = (i + 1) * 2 + 1;
+    indices.push(a, c, b, b, c, d);
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
 const asphaltTex = makeAsphaltTexture();
-const roadGeo = new THREE.PlaneGeometry(8, WORLD_LENGTH + 100);
+const roadGeo = buildRoadGeometry(8, WORLD_LENGTH + 100, 400);
 const roadMat = new THREE.MeshStandardMaterial({
   map: asphaltTex,
   color: 0xffffff,
   roughness: 0.85,
   metalness: 0.05,
+  side: THREE.DoubleSide,
 });
 const road = new THREE.Mesh(roadGeo, roadMat);
-road.rotation.x = -Math.PI / 2;
-road.position.set(0, 0.01, WORLD_LENGTH / 2);
 road.receiveShadow = true;
 scene.add(road);
 
-// Center line
-const lineGeo = new THREE.PlaneGeometry(0.15, WORLD_LENGTH + 100);
-const lineMat = new THREE.MeshStandardMaterial({ color: 0xffffee, roughness: 0.6 });
-const centerLine = new THREE.Mesh(lineGeo, lineMat);
-centerLine.rotation.x = -Math.PI / 2;
-centerLine.position.set(0, 0.02, WORLD_LENGTH / 2);
-scene.add(centerLine);
-
-// Lane markings
-const laneMat = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.4 });
-for (const x of [-2, 2]) {
-  const laneGeo = new THREE.PlaneGeometry(0.1, WORLD_LENGTH + 100);
-  const lane = new THREE.Mesh(laneGeo, laneMat);
-  lane.rotation.x = -Math.PI / 2;
-  lane.position.set(x, 0.02, WORLD_LENGTH / 2);
-  scene.add(lane);
+// Center line (elevated)
+const linePositions = [];
+const lineIndices = [];
+const lineSegments = 400;
+for (let i = 0; i <= lineSegments; i++) {
+  const t = i / lineSegments;
+  const z = t * (WORLD_LENGTH + 100);
+  const km = t * RACE.totalDistance;
+  const y = elevationAt(km) + 0.01;
+  linePositions.push(-0.075, y, z);
+  linePositions.push(0.075, y, z);
 }
+for (let i = 0; i < lineSegments; i++) {
+  const a = i * 2, b = i * 2 + 1, c = (i + 1) * 2, d = (i + 1) * 2 + 1;
+  lineIndices.push(a, c, b, b, c, d);
+}
+const lineGeo = new THREE.BufferGeometry();
+lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(linePositions, 3));
+lineGeo.setIndex(lineIndices);
+lineGeo.computeVertexNormals();
+const lineMat = new THREE.MeshStandardMaterial({ color: 0xffffee, roughness: 0.6, side: THREE.DoubleSide });
+const centerLine = new THREE.Mesh(lineGeo, lineMat);
+scene.add(centerLine);
 
 // ─── Cobblestone sectors with textures ───
 const cobbleGroup = new THREE.Group();
@@ -281,6 +318,12 @@ for (const sector of SECTORS) {
   const length = endZ - startZ;
   const centerZ = (startZ + endZ) / 2;
 
+  // Elevation at sector start/end
+  const startElev = elevationAt(sector.km);
+  const endElev = elevationAt(sector.km + sector.len);
+  const centerElev = (startElev + endElev) / 2;
+  const grade = (endElev - startElev) / length;
+
   const cobbleTex = makeCobbleTexture(sector.stars);
   cobbleTex.repeat.set(4, Math.max(1, length / 2));
 
@@ -291,10 +334,12 @@ for (const sector of SECTORS) {
     metalness: 0.02,
     bumpMap: cobbleTex,
     bumpScale: 0.05 * sector.stars,
+    side: THREE.DoubleSide,
   });
   const cobble = new THREE.Mesh(cobbleGeo, cobbleMat);
   cobble.rotation.x = -Math.PI / 2;
-  cobble.position.set(0, 0.03, centerZ);
+  cobble.rotation.z = Math.atan(grade);
+  cobble.position.set(0, centerElev + 0.02, centerZ);
   cobble.receiveShadow = true;
   cobbleGroup.add(cobble);
 
@@ -303,12 +348,12 @@ for (const sector of SECTORS) {
   const postGeo = new THREE.CylinderGeometry(0.05, 0.05, 1.5, 8);
 
   const postStart = new THREE.Mesh(postGeo, postMat);
-  postStart.position.set(5, 0.75, startZ);
+  postStart.position.set(5, startElev + 0.75, startZ);
   postStart.castShadow = true;
   cobbleGroup.add(postStart);
 
   const postEnd = new THREE.Mesh(postGeo, postMat);
-  postEnd.position.set(5, 0.75, endZ);
+  postEnd.position.set(5, endElev + 0.75, endZ);
   postEnd.castShadow = true;
   cobbleGroup.add(postEnd);
 }
@@ -347,26 +392,40 @@ for (let z = 20; z < WORLD_LENGTH; z += 15 + Math.random() * 20) {
 }
 scene.add(treeGroup);
 
-// ─── Guardrails ───
+// ─── Guardrails (segmented to follow elevation) ───
 const guardrailGroup = new THREE.Group();
 const railMat = new THREE.MeshStandardMaterial({ color: 0x888888, roughness: 0.4, metalness: 0.7 });
 const postMat2 = new THREE.MeshStandardMaterial({ color: 0x666666, roughness: 0.6, metalness: 0.5 });
 
+const railSegments = 200;
 for (const side of [-1, 1]) {
   const x = side * 5;
-  // Continuous rail
-  const railGeo = new THREE.BoxGeometry(0.05, 0.25, WORLD_LENGTH + 100);
-  const rail = new THREE.Mesh(railGeo, railMat);
-  rail.position.set(x, 0.6, WORLD_LENGTH / 2);
-  rail.castShadow = true;
-  rail.receiveShadow = true;
-  guardrailGroup.add(rail);
+  for (let i = 0; i < railSegments; i++) {
+    const t1 = i / railSegments;
+    const t2 = (i + 1) / railSegments;
+    const z1 = t1 * (WORLD_LENGTH + 100);
+    const z2 = t2 * (WORLD_LENGTH + 100);
+    const y1 = elevationAt(t1 * RACE.totalDistance) + 0.6;
+    const y2 = elevationAt(t2 * RACE.totalDistance) + 0.6;
+    const segLen = z2 - z1;
+    const segGrade = (y2 - y1) / segLen;
 
-  // Support posts every 4 units
+    const railGeo = new THREE.BoxGeometry(0.05, 0.25, segLen);
+    const rail = new THREE.Mesh(railGeo, railMat);
+    rail.position.set(x, (y1 + y2) / 2, (z1 + z2) / 2);
+    rail.rotation.x = -Math.atan(segGrade);
+    rail.castShadow = true;
+    rail.receiveShadow = true;
+    guardrailGroup.add(rail);
+  }
+
+  // Support posts every ~6 units
   const postGeo = new THREE.BoxGeometry(0.08, 0.6, 0.08);
-  for (let z = 0; z < WORLD_LENGTH; z += 4) {
+  for (let z = 0; z < WORLD_LENGTH; z += 6) {
+    const t = z / WORLD_LENGTH;
+    const y = elevationAt(t * RACE.totalDistance);
     const post = new THREE.Mesh(postGeo, postMat2);
-    post.position.set(x, 0.3, z);
+    post.position.set(x, y + 0.3, z);
     post.castShadow = true;
     guardrailGroup.add(post);
   }
@@ -414,9 +473,10 @@ function makeSectorSign(sector) {
 
 for (const sector of SECTORS) {
   const startZ = kmToWorldPos(sector.km);
+  const signElev = elevationAt(sector.km);
   const sign = makeSectorSign(sector);
-  sign.position.set(6, 2, startZ - 2);
-  sign.lookAt(0, 2, startZ - 12);
+  sign.position.set(6, signElev + 2, startZ - 2);
+  sign.lookAt(0, signElev + 2, startZ - 12);
   scene.add(sign);
 }
 
@@ -463,6 +523,8 @@ window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 const hud = document.getElementById('hud');
 const hudDistance = document.getElementById('distance');
 const hudSpeed = document.getElementById('speed');
+const hudElevation = document.getElementById('elevation');
+const hudGrade = document.getElementById('grade');
 const hudEnergy = document.getElementById('energy');
 const hudEnergyBar = document.getElementById('energy-bar');
 const hudSector = document.getElementById('status');
@@ -545,6 +607,10 @@ function animate() {
     if (onCobbles) {
       targetSpeed *= race.cobbleFactor * (1 - cobbleStars * 0.04);
     }
+    // Elevation effect: uphill slows, downhill speeds up
+    const gradePct = riderGrade * 100;
+    targetSpeed *= (1 - gradePct * 0.8);
+    targetSpeed = Math.max(5, targetSpeed);
     if (race.bonked) {
       targetSpeed = Math.min(targetSpeed, ENERGY.bonkSpeedCap);
     }
@@ -555,11 +621,14 @@ function animate() {
   race.speed = Math.max(0, race.speed);
 
   // Energy model
+  const gradePct = riderGrade * 100;
   if (race.sprinting && race.speed > 30) {
-    race.energy -= ENERGY.sprintDrain * dt;
+    race.energy -= ENERGY.sprintDrain * dt * (1 + Math.max(0, gradePct) * 0.1);
   } else if (pedaling && race.speed > 10) {
     let drain = ENERGY.cruiseDrain * (race.speed / race.maxSpeed);
     if (onCobbles) drain *= ENERGY.cobbleDrainMult * (1 + cobbleStars * 0.15);
+    // Uphill costs more energy, downhill costs less
+    drain *= (1 + gradePct * 0.15);
     race.energy -= drain * dt;
   } else {
     const recovery = race.bonked ? ENERGY.bonkRecovery : ENERGY.recoveryRate;
@@ -578,18 +647,22 @@ function animate() {
 
   // World position
   race.worldZ = kmToWorldPos(race.distance);
+  const riderElev = elevationAt(race.distance);
+  const riderGrade = gradeAt(race.distance);
   cyclist.position.z = race.worldZ;
+  cyclist.position.y = riderElev;
+  cyclist.rotation.x = -Math.atan(riderGrade);
 
   // Sun target follows rider for shadow coverage
-  sunLight.target.position.set(0, 0, race.worldZ);
-  sunLight.position.copy(sunAngle).multiplyScalar(100).add(new THREE.Vector3(0, 0, race.worldZ));
+  sunLight.target.position.set(0, riderElev, race.worldZ);
+  sunLight.position.copy(sunAngle).multiplyScalar(100).add(new THREE.Vector3(0, riderElev, race.worldZ));
 
   // Camera
   const camShake = onCobbles ? Math.sin(time * 40) * 0.03 * cobbleStars : 0;
   camera.position.x = race.laneX * 0.5;
-  camera.position.y = 3 + camShake;
+  camera.position.y = riderElev + 3 + camShake;
   camera.position.z = race.worldZ - 8;
-  camera.lookAt(race.laneX * 0.5, 1, race.worldZ + 10);
+  camera.lookAt(race.laneX * 0.5, riderElev + 1, race.worldZ + 10);
 
   // Cyclist animation (pedaling, wheels)
   const cadence = Math.max(0, race.speed) * 0.15 + (pedaling ? 1 : 0);
@@ -598,10 +671,10 @@ function animate() {
 
   if (onCobbles && race.speed > 5) {
     const vibration = cobbleStars * 0.02;
-    cyclist.position.y = Math.abs(Math.sin(time * 40)) * vibration;
+    cyclist.position.y = riderElev + Math.abs(Math.sin(time * 40)) * vibration;
     cyclist.rotation.z = Math.sin(time * 35) * vibration * 0.5;
   } else {
-    cyclist.position.y = 0;
+    cyclist.position.y = riderElev;
     cyclist.rotation.z = 0;
   }
 
@@ -611,6 +684,11 @@ function animate() {
   // HUD
   hudDistance.textContent = race.distance.toFixed(1);
   hudSpeed.textContent = race.speed.toFixed(0);
+  const elevM = (riderElev / 0.15) + 30; // convert back to meters
+  hudElevation.textContent = elevM.toFixed(0);
+  const gradePct = riderGrade * 100;
+  hudGrade.textContent = Math.abs(gradePct) > 0.5 ? `(${gradePct > 0 ? '+' : ''}${gradePct.toFixed(1)}%)` : '';
+  hudGrade.style.color = gradePct > 0.5 ? '#ff6666' : gradePct < -0.5 ? '#66ff66' : '#888';
   hudEnergy.textContent = race.energy.toFixed(0);
   hudEnergyBar.style.width = `${race.energy}%`;
   hudEnergyBar.style.background = race.energy > 50 ? '#4ade80' : race.energy > 20 ? '#fbbf24' : '#ef4444';
