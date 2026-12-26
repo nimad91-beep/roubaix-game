@@ -30,13 +30,13 @@ function bunch(scene,world,course){
   parts.push({o,inst,channel});
  });
  const col=new T.Color();
- return function draw(race,preview){
+ return function draw(race,preview,photo){
   for(const inst of meshes.values())inst.count=0;
   for(const p of plates.values())p.visible=false;
   let count=0;
   for(const r of [race.player,...race.pack.filter(r=>r!==race.player).reverse()]){
    const gap=r.x-race.player.x;
-   if(gap<(preview?-1.2:-1.6)||gap>100||count>=35||r.done&&r!==race.player)continue;
+   if(gap<(photo?-19:preview?-1.2:-1.6)||gap>100||count>=35||r.done&&r!==race.player)continue;
    count++;
    const {pos,a,bank}=world.at(r.x,r.lane);
    const angle=r.crank??(r.x*.69+r.bib);
@@ -106,9 +106,18 @@ export function display(canvas){
   camera.position.copy(world.at(s-back,preview?-1.33:l*.92,height+shake).pos);
   camera.lookAt(world.at(s+look,preview?-.76:l*.66,aim).pos);
   camera.fov=preview?31:view===1?73:54;camera.updateProjectionMatrix();
+  if(typeof view==='object'){
+   const {angle,radius,eye}=view;
+   const laneLimit=course.event.width(p.m)/2+.21;
+   const side=Math.max(-laneLimit,Math.min(laneLimit,l+radius*Math.sin(angle)));
+   const along=Math.cos(angle)*radius;
+   camera.position.copy(world.at(s-along,side,eye).pos);
+   camera.lookAt(world.at(s,l,.889).pos);
+   camera.fov=Math.min(84,46/Math.min(1,camera.aspect));camera.updateProjectionMatrix();
+  }
   const focus=world.at(s+7).pos;
   sun.target.position.copy(focus);sun.position.copy(focus).add(new T.Vector3(-24,36,16));
-  world.update(s,camera);draw(race,preview);
+  world.update(s,camera);draw(race,preview,typeof view==='object');
   renderer.render(scene,camera);
  }
  return render;
