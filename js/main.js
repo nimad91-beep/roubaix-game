@@ -99,6 +99,11 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.5;
 container.appendChild(renderer.domElement);
 
+// ─── Scene & Camera ───
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 3000);
+camera.position.set(0, 3, -8);
+
 // ─── Post-Processing ───
 const composer = new EffectComposer(renderer);
 composer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -155,10 +160,6 @@ for (let i = 0; i < SPEED_LINE_COUNT; i++) {
   });
 }
 
-// ─── Scene & Camera ───
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 3000);
-camera.position.set(0, 3, -8);
 
 // ─── Sky ───
 const sky = new Sky();
