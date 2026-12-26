@@ -50,6 +50,11 @@ meter{width:100%}.bar{height:6px;background:#ffffff30;overflow:hidden;border-rad
 @media(max-width:550px){
  #road{top:155px;width:96vw}#hint{width:92%}#pads{bottom:20px}.pad button{padding:6px 10px}#menu main{width:100%}
 }
+canvas{touch-action:none}
+#photo{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom));width:100%;text-align:center}
+#photo small{color:#fff;text-shadow:0 1px 5px #000;margin-bottom:10px}
+#photo button{margin:2px}
+#overlay>div{max-height:92dvh;overflow:auto}
 </style>
 </head>
 <body>
@@ -84,8 +89,12 @@ meter{width:100%}.bar{height:6px;background:#ffffff30;overflow:hidden;border-rad
 <section id="overlay" hidden><div>
 <small class="gold" id="tag"></small><h2 id="heading"></h2><p id="detail"></p>
 <svg id="map" viewBox="-25 -20 550 1420"><polyline id="trace" fill="none" stroke="#90a5b4" stroke-width="16"/><circle id="dot" r="44" fill="#ffdb45"/></svg>
-<button class="primary" id="resume">Resume <span>→</span></button><button id="restart">Race again</button><button id="quit">Choose another race</button>
+<button class="primary" id="resume">Resume <span>→</span></button><button id="openPhoto">Photo mode</button><button id="restart">Race again</button><button id="quit">Choose another race</button>
 </div></section>
+<div id="photo" hidden>
+<small>Drag to rotate and change height</small>
+<button id="angle">Angle</button><button id="zoom">Zoom</button><button id="savePhoto" class="gold">Save photo</button><button id="closePhoto">Back</button>
+</div>
 <div id="error" hidden></div>
 <script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js"}}</script>
 <script type="module" src="race/play.js"></script>
