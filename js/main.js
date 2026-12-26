@@ -9,6 +9,7 @@ import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { RACE, SECTORS, WORLD_LENGTH, kmToWorldPos, getSectorAt, getNextSector, elevationAt, gradeAt } from './route.js';
 import { TEAMS } from './teams.js';
 import { createCyclist } from './cyclist.js';
+import { createPelotonRider, animatePelotonRider } from './peloton.js';
 
 // ─── Menu UI ───
 const menu = document.getElementById('menu');
@@ -682,6 +683,69 @@ const race = {
   cobbles: 5,
 };
 
+// ─── Peloton ───
+const peloton = [];
+let pelotonCrankOffset = 0;
+
+function createPeloton(playerTeam) {
+  // Clear existing
+  for (const r of peloton) scene.remove(r.group);
+  peloton.length = 0;
+
+  // Build a colorful peloton from all teams (excluding player's team for variety)
+  const allRiders = [];
+  for (const team of TEAMS) {
+    for (const rider of team.riders) {
+      allRiders.push({ team, rider });
+    }
+  }
+  // Shuffle and pick ~20
+  for (let i = allRiders.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [allRiders[i], allRiders[j]] = [allRiders[j], allRiders[i]];
+  }
+  const selected = allRiders.slice(0, 20);
+
+  // Formation: staggered grid behind and beside the player
+  // Lane positions across the road (-3 to 3)
+  const lanes = [-2.5, -1.2, 0, 1.2, 2.5];
+  // Row offsets (z behind player)
+  const rows = [0, -1.8, -3.6, -5.4, -7.2];
+
+  let idx = 0;
+  for (let row = 0; row < rows.length && idx < selected.length; row++) {
+    const rowCount = row === 0 ? 2 : Math.min(lanes.length, selected.length - idx);
+    const rowLanes = row === 0 ? [-1.5, 1.5] : lanes;
+    for (let l = 0; l < rowCount && idx < selected.length; l++) {
+      const { team, rider } = selected[idx];
+      const g = createPelotonRider(team.color, team.accent);
+      const laneX = rowLanes[l % rowLanes.length] + (Math.random() - 0.5) * 0.3;
+      const rowZ = rows[row] + (Math.random() - 0.5) * 0.4;
+      g.position.set(laneX, 0, rowZ);
+      g.userData.phase = Math.random() * Math.PI * 2;
+      g.userData.baseX = laneX;
+      g.userData.baseZ = rowZ;
+      scene.add(g);
+      peloton.push({ group: g, team, rider, laneX, rowZ, phase: g.userData.phase });
+      idx++;
+    }
+  }
+}
+
+function updatePeloton(dt, time, riderElev, riderGrade) {
+  const crankAngle = time * 6 + pelotonCrankOffset;
+  for (const p of peloton) {
+    // Position relative to player
+    p.group.position.x = race.laneX + p.laneX;
+    p.group.position.z = race.worldZ + p.rowZ;
+    p.group.position.y = riderElev;
+    p.group.rotation.x = -Math.atan(riderGrade);
+
+    // Animate
+    animatePelotonRider(p.group, crankAngle + p.phase, race.speed);
+  }
+}
+
 const ENERGY = {
   cruiseDrain: 1.2,
   sprintDrain: 12,
@@ -784,6 +848,9 @@ startBtn.addEventListener('click', () => {
   cyclistUpdate = c.update;
   cyclist.position.set(0, 0, 0);
   scene.add(cyclist);
+
+  // Create peloton
+  createPeloton(selectedTeam);
 
   hudRiderInfo.innerHTML = `<strong>${selectedRider.name}</strong> · ${selectedTeam.name}`;
   menu.classList.add('hidden');
@@ -986,6 +1053,9 @@ function animate() {
   const cadence = Math.max(0, race.speed) * 0.15 + (pedaling ? 1 : 0);
   crankAngle += cadence * dt * 2;
   if (cyclistUpdate) cyclistUpdate(crankAngle, race.speed);
+
+  // Update peloton
+  updatePeloton(dt, time, riderElev, riderGrade);
 
   if (onCobbles && race.speed > 5) {
     const vibration = cobbleStars * 0.02;
