@@ -718,7 +718,8 @@ function createPeloton(playerTeam) {
     const rowLanes = row === 0 ? [-1.5, 1.5] : lanes;
     for (let l = 0; l < rowCount && idx < selected.length; l++) {
       const { team, rider } = selected[idx];
-      const g = createPelotonRider(team.color, team.accent);
+      const raceNumber = 1 + idx * 7 + Math.floor(Math.random() * 5);
+      const g = createPelotonRider(team.color, team.accent, raceNumber);
       const laneX = rowLanes[l % rowLanes.length] + (Math.random() - 0.5) * 0.3;
       const rowZ = rows[row] + (Math.random() - 0.5) * 0.4;
       g.position.set(laneX, 0, rowZ);
@@ -726,7 +727,15 @@ function createPeloton(playerTeam) {
       g.userData.baseX = laneX;
       g.userData.baseZ = rowZ;
       scene.add(g);
-      peloton.push({ group: g, team, rider, laneX, rowZ, phase: g.userData.phase });
+      peloton.push({
+        group: g, team, rider, raceNumber,
+        laneX, rowZ, phase: g.userData.phase,
+        // AI state
+        role: Math.random() < 0.15 ? 'attacker' : 'peloton',
+        offsetX: 0, offsetZ: 0,
+        targetOffsetX: 0, targetOffsetZ: 0,
+        aiTimer: Math.random() * 10,
+      });
       idx++;
     }
   }
@@ -734,12 +743,58 @@ function createPeloton(playerTeam) {
 
 function updatePeloton(dt, time, riderElev, riderGrade) {
   const crankAngle = time * 6 + pelotonCrankOffset;
+
   for (const p of peloton) {
-    // Position relative to player
-    p.group.position.x = race.laneX + p.laneX;
-    p.group.position.z = race.worldZ + p.rowZ;
+    // ─── AI behaviour ───
+    p.aiTimer -= dt;
+
+    if (p.role === 'attacker') {
+      if (p.aiTimer <= 0) {
+        // Attack! Surge forward
+        p.targetOffsetZ = -3 - Math.random() * 5;  // move ahead
+        p.targetOffsetX = (Math.random() - 0.5) * 2;
+        p.aiTimer = 8 + Math.random() * 10;
+        p.role = 'attacking';
+      }
+    } else if (p.role === 'attacking') {
+      // Hold the attack for a while
+      if (p.aiTimer <= 0) {
+        // Get reeled back in
+        p.targetOffsetZ = 0;
+        p.targetOffsetX = 0;
+        p.aiTimer = 5 + Math.random() * 5;
+        p.role = 'peloton';
+      }
+    } else {
+      // Peloton rider — small organic drift
+      if (p.aiTimer <= 0) {
+        p.targetOffsetX = (Math.random() - 0.5) * 0.8;
+        p.targetOffsetZ = (Math.random() - 0.5) * 0.6;
+        p.aiTimer = 2 + Math.random() * 4;
+      }
+    }
+
+    // Smoothly move toward target offset
+    p.offsetX += (p.targetOffsetX - p.offsetX) * dt * 0.5;
+    p.offsetZ += (p.targetOffsetZ - p.offsetZ) * dt * 0.5;
+
+    // Respond to player sprint: nearby riders match pace
+    if (race.sprinting) {
+      const distToPlayer = Math.abs(p.rowZ) + Math.abs(p.laneX - race.laneX);
+      if (distToPlayer < 4 && p.role === 'peloton') {
+        p.targetOffsetZ = -1.5; // move up to respond
+      }
+    }
+
+    // ─── Position ───
+    p.group.position.x = race.laneX + p.laneX + p.offsetX;
+    p.group.position.z = race.worldZ + p.rowZ + p.offsetZ;
     p.group.position.y = riderElev;
     p.group.rotation.x = -Math.atan(riderGrade);
+
+    // Lean into lateral movement
+    const lateralVel = p.targetOffsetX - p.offsetX;
+    p.group.rotation.y = lateralVel * 0.3;
 
     // Animate
     animatePelotonRider(p.group, crankAngle + p.phase, race.speed);

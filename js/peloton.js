@@ -1,9 +1,26 @@
 import * as THREE from 'three';
 
 // Simplified cyclist for peloton riders — cheaper to render than the player model
-// but still recognizable: wheels, frame, rider body, team colors, pedaling animation
+// but still recognizable: wheels, frame, rider body, team colors, pedaling animation,
+// and race number on the back
 
-export function createPelotonRider(kitColor, accentColor) {
+function makeNumberTexture(number) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, 64, 64);
+  ctx.fillStyle = '#000000';
+  ctx.font = 'bold 36px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(String(number), 32, 34);
+  const tex = new THREE.CanvasTexture(canvas);
+  return tex;
+}
+
+export function createPelotonRider(kitColor, accentColor, raceNumber = 1) {
   const group = new THREE.Group();
 
   const skinColor = 0xffccaa;
@@ -61,6 +78,14 @@ export function createPelotonRider(kitColor, accentColor) {
   torso.rotation.x = 0.5;
   torso.castShadow = true;
   group.add(torso);
+
+  // Race number on the back
+  const numTex = makeNumberTexture(raceNumber);
+  const numMat = new THREE.MeshStandardMaterial({ map: numTex, roughness: 0.8 });
+  const numPlate = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.12), numMat);
+  numPlate.position.set(0, 1.05, -0.12);
+  numPlate.rotation.x = 0.5 + Math.PI;
+  group.add(numPlate);
 
   // Jersey accent
   const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.05, 8), accentMat);
