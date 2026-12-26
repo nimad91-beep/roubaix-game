@@ -197,7 +197,7 @@ export function createCyclist(kitColor, accentColor) {
     panel.position.set(.131*sign,0,-.045);
     torso.add(panel);
   }
-  const hem=new THREE.Mesh(new THREE.CylinderGeometry(.136,.129,.072,20),shortsMat);
+  const hem=new THREE.Mesh(new THREE.CylinderGeometry(.139,.134,.072,20),shortsMat);
   hem.position.y=-.192;
   torso.add(hem);
 
