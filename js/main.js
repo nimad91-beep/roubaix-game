@@ -166,10 +166,10 @@ sky.scale.setScalar(450000);
 scene.add(sky);
 
 const skyUniforms = sky.material.uniforms;
-skyUniforms['turbidity'].value = 8;
-skyUniforms['rayleigh'].value = 2;
-skyUniforms['mieCoefficient'].value = 0.005;
-skyUniforms['mieDirectionalG'].value = 0.8;
+skyUniforms['turbidity'].value = 12;
+skyUniforms['rayleigh'].value = 1.5;
+skyUniforms['mieCoefficient'].value = 0.008;
+skyUniforms['mieDirectionalG'].value = 0.85;
 
 // Late afternoon sun in northern France (spring)
 const sunAngle = new THREE.Vector3();
@@ -185,8 +185,8 @@ sceneEnv.add(sky);
 const renderTarget = pmremGenerator.fromScene(sceneEnv);
 scene.environment = renderTarget.texture;
 
-// ─── Lighting ───
-const sunLight = new THREE.DirectionalLight(0xffeedd, 3);
+// ─── Lighting (soft, diffuse — northern France spring) ───
+const sunLight = new THREE.DirectionalLight(0xfff4e0, 1.8);
 sunLight.position.copy(sunAngle).multiplyScalar(100);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.width = 4096;
@@ -201,8 +201,11 @@ sunLight.shadow.bias = -0.0001;
 scene.add(sunLight);
 scene.add(sunLight.target);
 
-const hemiLight = new THREE.HemisphereLight(0x87CEEB, 0x4a7c3a, 0.4);
+const hemiLight = new THREE.HemisphereLight(0xb0c4de, 0x4a7c3a, 0.8);
 scene.add(hemiLight);
+
+const ambientLight = new THREE.AmbientLight(0x404060, 0.3);
+scene.add(ambientLight);
 
 // ─── Procedural Textures ───
 function makeAsphaltTexture() {
@@ -232,24 +235,28 @@ function makeCobbleTexture(stars) {
   canvas.width = 256;
   canvas.height = 256;
   const ctx = canvas.getContext('2d');
-  const baseColors = { 1: '#8a8a7a', 2: '#7a7a6a', 3: '#6a6a5a', 4: '#5a5a4a', 5: '#4a4a3a' };
-  ctx.fillStyle = baseColors[stars] || '#6a6a5a';
+  // Lighter gray base — real pavé is gray, not dark
+  const baseColors = { 1: '#9a9a8a', 2: '#8a8a7a', 3: '#7a7a6a', 4: '#6a6a5a', 5: '#5a5a4a' };
+  ctx.fillStyle = baseColors[stars] || '#7a7a6a';
   ctx.fillRect(0, 0, 256, 256);
-  // Draw cobblestone pattern
-  const stoneSize = 32;
-  for (let y = 0; y < 256; y += stoneSize) {
-    for (let x = 0; x < 256; x += stoneSize) {
-      const offset = (y / stoneSize) % 2 === 0 ? 0 : stoneSize / 2;
-      const sx = (x + offset) % 256;
-      const shade = 0.7 + Math.random() * 0.3;
+  // Irregular cobblestone pattern — varied sizes and shades
+  const rowHeight = 28;
+  for (let y = 0; y < 256; y += rowHeight) {
+    let x = (y / rowHeight) % 2 === 0 ? 0 : -14;
+    while (x < 256) {
+      const w = 20 + Math.random() * 16;
+      const h = rowHeight - 2 - Math.random() * 4;
+      const shade = 0.75 + Math.random() * 0.35;
       const c = parseInt(baseColors[stars].slice(1), 16);
       const r = Math.floor(((c >> 16) & 255) * shade);
       const g = Math.floor(((c >> 8) & 255) * shade);
       const b = Math.floor((c & 255) * shade);
       ctx.fillStyle = `rgb(${r},${g},${b})`;
-      ctx.fillRect(sx + 1, y + 1, stoneSize - 2, stoneSize - 2);
-      ctx.strokeStyle = 'rgba(0,0,0,0.4)';
-      ctx.strokeRect(sx + 1, y + 1, stoneSize - 2, stoneSize - 2);
+      ctx.fillRect(x + 1, y + 1, w - 2, h);
+      ctx.strokeStyle = 'rgba(60,60,50,0.5)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x + 1, y + 1, w - 2, h);
+      x += w;
     }
   }
   const tex = new THREE.CanvasTexture(canvas);
@@ -460,6 +467,50 @@ for (const side of [-1, 1]) {
 }
 scene.add(guardrailGroup);
 
+// ─── Hedges & Grass Verges ───
+const hedgeGroup = new THREE.Group();
+const hedgeMat = new THREE.MeshStandardMaterial({ color: 0x2d5a1e, roughness: 1 });
+const grassMat = new THREE.MeshStandardMaterial({ color: 0x4a7c3a, roughness: 1 });
+
+for (const side of [-1, 1]) {
+  // Grass verge strip
+  const vergeGeo = new THREE.PlaneGeometry(3, WORLD_LENGTH + 100, 1, 200);
+  const vergePositions = vergeGeo.attributes.position;
+  for (let i = 0; i < vergePositions.count; i++) {
+    const z = vergePositions.getY(i) + WORLD_LENGTH / 2;
+    const t = z / WORLD_LENGTH;
+    const y = elevationAt(Math.min(t, 1) * RACE.totalDistance);
+    vergePositions.setZ(i, y + 0.005);
+  }
+  vergeGeo.computeVertexNormals();
+  const verge = new THREE.Mesh(vergeGeo, grassMat);
+  verge.rotation.x = -Math.PI / 2;
+  verge.position.set(side * 7, 0, WORLD_LENGTH / 2);
+  verge.receiveShadow = true;
+  hedgeGroup.add(verge);
+
+  // Hedge rows (segmented boxes)
+  const hedgeSegments = 100;
+  for (let i = 0; i < hedgeSegments; i++) {
+    const t1 = i / hedgeSegments;
+    const t2 = (i + 1) / hedgeSegments;
+    const z1 = t1 * (WORLD_LENGTH + 100);
+    const z2 = t2 * (WORLD_LENGTH + 100);
+    const y1 = elevationAt(t1 * RACE.totalDistance);
+    const y2 = elevationAt(t2 * RACE.totalDistance);
+    const segLen = z2 - z1;
+
+    const h = 0.8 + Math.random() * 0.4;
+    const hedgeGeo = new THREE.BoxGeometry(1.2, h, segLen * 1.05);
+    const hedge = new THREE.Mesh(hedgeGeo, hedgeMat);
+    hedge.position.set(side * 9, (y1 + y2) / 2 + h / 2, (z1 + z2) / 2);
+    hedge.castShadow = true;
+    hedge.receiveShadow = true;
+    hedgeGroup.add(hedge);
+  }
+}
+scene.add(hedgeGroup);
+
 // ─── Spectators ───
 const spectatorGroup = new THREE.Group();
 const shirtColors = [0xcc0000, 0x0055aa, 0xffdd00, 0x006633, 0xff6600, 0xffffff, 0xcc00cc, 0x00cccc];
@@ -516,18 +567,18 @@ function createSpectator(x, z, scale = 1) {
 }
 
 // Place spectators behind guardrails, denser near cobblestone sectors
-for (let z = 10; z < WORLD_LENGTH; z += 3 + Math.random() * 5) {
+for (let z = 10; z < WORLD_LENGTH; z += 1.5 + Math.random() * 2) {
   const km = (z / WORLD_LENGTH) * RACE.totalDistance;
   const nearSector = SECTORS.some(s => Math.abs(km - s.km) < 5 || (km > s.km && km < s.km + s.len + 3));
-  const density = nearSector ? 0.7 : 0.2;
+  const density = nearSector ? 0.9 : 0.4;
 
   for (const side of [-1, 1]) {
     if (Math.random() < density) {
-      const x = side * (6.5 + Math.random() * 4);
-      const count = nearSector ? 1 + Math.floor(Math.random() * 3) : 1;
+      const x = side * (6.5 + Math.random() * 3);
+      const count = nearSector ? 2 + Math.floor(Math.random() * 4) : 1 + Math.floor(Math.random() * 2);
       for (let i = 0; i < count; i++) {
-        const sx = x + (Math.random() - 0.5) * 2;
-        const sz = z + (Math.random() - 0.5) * 3;
+        const sx = x + (Math.random() - 0.5) * 2.5;
+        const sz = z + (Math.random() - 0.5) * 2;
         const scale = 0.9 + Math.random() * 0.2;
         spectatorGroup.add(createSpectator(sx, sz, scale));
       }
@@ -646,6 +697,49 @@ window.addEventListener('keydown', (e) => {
 });
 window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
+// ─── Gamepad (Xbox controller) ───
+const gamepadState = {
+  connected: false,
+  id: '',
+  pedal: 0,      // 0-1 analog trigger or stick
+  steer: 0,      // -1 to 1
+  sprint: false,
+  brake: false,
+};
+
+window.addEventListener('gamepadconnected', (e) => {
+  gamepadState.connected = true;
+  gamepadState.id = e.gamepad.id;
+  console.log('Gamepad connected:', e.gamepad.id);
+});
+
+window.addEventListener('gamepaddisconnected', () => {
+  gamepadState.connected = false;
+  gamepadState.id = '';
+});
+
+function pollGamepad() {
+  if (!gamepadState.connected) return;
+  const pads = navigator.getGamepads();
+  const pad = pads[0];
+  if (!pad) return;
+
+  // Left stick X for steering
+  const leftX = pad.axes[0] || 0;
+  gamepadState.steer = Math.abs(leftX) > 0.15 ? leftX : 0;
+
+  // Right trigger (button 7) or left stick Y for pedaling
+  const rt = pad.buttons[7]?.value || 0;
+  const leftY = pad.axes[1] || 0;
+  gamepadState.pedal = Math.max(rt, leftY < -0.2 ? -leftY : 0);
+
+  // A button (0) or left trigger (6) for sprint
+  gamepadState.sprint = pad.buttons[0]?.pressed || pad.buttons[6]?.pressed || false;
+
+  // B button (1) for brake
+  gamepadState.brake = pad.buttons[1]?.pressed || false;
+}
+
 // ─── HUD ───
 const hud = document.getElementById('hud');
 const hudDistance = document.getElementById('distance');
@@ -714,23 +808,28 @@ function animate() {
   const onCobbles = currentSector !== null;
   const cobbleStars = currentSector?.stars || 0;
 
-  // Steering
+  // Poll gamepad
+  pollGamepad();
+
+  // Steering — keyboard or gamepad left stick
   const steerSpeed = 4 * dt;
-  if (keys['KeyA'] || keys['ArrowLeft']) race.laneX -= steerSpeed;
-  if (keys['KeyD'] || keys['ArrowRight']) race.laneX += steerSpeed;
+  const steerInput = (keys['KeyA'] || keys['ArrowLeft'] ? -1 : 0) + (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) + gamepadState.steer;
+  race.laneX += steerInput * steerSpeed;
   race.laneX = Math.max(-3.2, Math.min(3.2, race.laneX));
   cyclist.position.x = race.laneX;
 
-  // Sprint
-  const wantSprint = (keys['ShiftLeft'] || keys['ShiftRight']) && race.energy > 5 && !race.bonked;
-  race.sprinting = wantSprint && (keys['KeyW'] || keys['ArrowUp']);
+  // Sprint — Shift key or gamepad A/ LT
+  const wantSprint = ((keys['ShiftLeft'] || keys['ShiftRight']) || gamepadState.sprint) && race.energy > 5 && !race.bonked;
+  const pedalingKey = keys['KeyW'] || keys['ArrowUp'];
+  race.sprinting = wantSprint && (pedalingKey || gamepadState.pedal > 0.3);
 
   // Target speed
-  const pedaling = keys['KeyW'] || keys['ArrowUp'];
+  const pedaling = pedalingKey || gamepadState.pedal > 0.2;
   let targetSpeed = 0;
 
   if (pedaling) {
-    targetSpeed = race.sprinting ? race.sprintSpeed : race.maxSpeed;
+    const pedalBoost = gamepadState.pedal > 0.2 ? gamepadState.pedal : 1;
+    targetSpeed = (race.sprinting ? race.sprintSpeed : race.maxSpeed) * pedalBoost;
     if (onCobbles) {
       targetSpeed *= race.cobbleFactor * (1 - cobbleStars * 0.04);
     }
@@ -893,7 +992,7 @@ function animate() {
     cyclist.rotation.z = 0;
   }
 
-  const leanTarget = (keys['KeyA'] || keys['ArrowLeft'] ? 0.1 : 0) + (keys['KeyD'] || keys['ArrowRight'] ? -0.1 : 0);
+  const leanTarget = -steerInput * 0.1;
   cyclist.rotation.y += (leanTarget - cyclist.rotation.y) * dt * 5;
 
   // HUD
@@ -907,6 +1006,13 @@ function animate() {
   hudEnergy.textContent = race.energy.toFixed(0);
   hudEnergyBar.style.width = `${race.energy}%`;
   hudEnergyBar.style.background = race.energy > 50 ? '#4ade80' : race.energy > 20 ? '#fbbf24' : '#ef4444';
+
+  const gpStatus = document.getElementById('gamepad-status');
+  if (gamepadState.connected) {
+    gpStatus.textContent = '🎮 Controller connected';
+  } else {
+    gpStatus.textContent = '';
+  }
 
   if (race.bonked) {
     hudSector.textContent = '🔋 BONKED — coast to recover!';
