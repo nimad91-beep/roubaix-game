@@ -1,6 +1,90 @@
 import * as THREE from 'three';
 import { RACE, SECTORS, WORLD_LENGTH, kmToWorldPos, getSectorAt, getNextSector } from './route.js';
+import { TEAMS } from './teams.js';
 
+// ─── Menu UI ───
+const menu = document.getElementById('menu');
+const teamGrid = document.getElementById('team-grid');
+const teamSelect = document.getElementById('team-select');
+const riderSelect = document.getElementById('rider-select');
+const riderList = document.getElementById('rider-list');
+const riderTeamName = document.getElementById('rider-team-name');
+const startBtn = document.getElementById('start-btn');
+const backBtn = document.getElementById('back-btn');
+
+let selectedTeam = null;
+let selectedRider = null;
+
+function colorToHex(color) {
+  return '#' + color.toString(16).padStart(6, '0');
+}
+
+function statDots(value, max = 10) {
+  let html = '<div class="stat-bar">';
+  for (let i = 0; i < max; i++) {
+    html += `<div class="stat-dot ${i < value ? 'filled' : ''}"></div>`;
+  }
+  html += '</div>';
+  return html;
+}
+
+// Build team grid
+for (const team of TEAMS) {
+  const card = document.createElement('div');
+  card.className = 'team-card';
+  card.innerHTML = `
+    <div class="team-color" style="background: ${colorToHex(team.color)}"></div>
+    <div class="team-name">${team.name}</div>
+  `;
+  card.addEventListener('click', () => selectTeam(team, card));
+  teamGrid.appendChild(card);
+}
+
+function selectTeam(team, card) {
+  selectedTeam = team;
+  selectedRider = null;
+  startBtn.disabled = true;
+
+  document.querySelectorAll('.team-card').forEach(c => c.classList.remove('selected'));
+  card.classList.add('selected');
+
+  teamSelect.classList.add('hidden');
+  riderSelect.classList.remove('hidden');
+  riderTeamName.textContent = `${team.name} — choose your rider`;
+
+  riderList.innerHTML = '';
+  for (const rider of team.riders) {
+    const card = document.createElement('div');
+    card.className = 'rider-card';
+    card.innerHTML = `
+      <div class="rider-name">${rider.name}</div>
+      <div class="rider-country">${rider.country}</div>
+      <div class="rider-stats">
+        <div class="rider-stat">Punch ${statDots(rider.punch)}</div>
+        <div class="rider-stat">Endurance ${statDots(rider.endurance)}</div>
+        <div class="rider-stat">Cobbles ${statDots(rider.cobbles)}</div>
+      </div>
+    `;
+    card.addEventListener('click', () => selectRider(rider, card));
+    riderList.appendChild(card);
+  }
+}
+
+function selectRider(rider, card) {
+  selectedRider = rider;
+  startBtn.disabled = false;
+  document.querySelectorAll('.rider-card').forEach(c => c.classList.remove('selected'));
+  card.classList.add('selected');
+}
+
+backBtn.addEventListener('click', () => {
+  riderSelect.classList.add('hidden');
+  teamSelect.classList.remove('hidden');
+  selectedTeam = null;
+  selectedRider = null;
+});
+
+// ─── Three.js Setup ───
 const container = document.getElementById('canvas-container');
 
 const scene = new THREE.Scene();
@@ -91,7 +175,6 @@ for (const sector of SECTORS) {
   cobble.receiveShadow = true;
   cobbleGroup.add(cobble);
 
-  // Sector marker posts
   const postMat = new THREE.MeshStandardMaterial({ color: 0xff0000 });
   const postGeo = new THREE.CylinderGeometry(0.05, 0.05, 1.5, 8);
 
@@ -106,11 +189,12 @@ for (const sector of SECTORS) {
   cobbleGroup.add(postEnd);
 }
 
-// Cyclist
-function createCyclist() {
-  const group = new THREE.Group();
+// ─── Cyclist (colors applied on race start) ───
+let cyclist = null;
+let cyclistParts = {};
 
-  const kitColor = 0xd4af37;
+function createCyclist(kitColor, accentColor) {
+  const group = new THREE.Group();
   const skinColor = 0xffdbac;
   const bikeColor = 0x1a1a2e;
 
@@ -150,13 +234,20 @@ function createCyclist() {
   torso.castShadow = true;
   group.add(torso);
 
+  // Accent stripe on torso
+  const stripeMat = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.5 });
+  const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.185, 0.1, 8), stripeMat);
+  stripe.position.set(0, 1.05, -0.1);
+  stripe.rotation.x = 0.5;
+  group.add(stripe);
+
   const headMat = new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.6 });
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 16), headMat);
   head.position.set(0, 1.35, 0.15);
   head.castShadow = true;
   group.add(head);
 
-  const helmetMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 });
+  const helmetMat = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.3 });
   const helmet = new THREE.Mesh(
     new THREE.SphereGeometry(0.14, 16, 16, 0, Math.PI * 2, 0, Math.PI / 2),
     helmetMat
@@ -198,32 +289,32 @@ function createCyclist() {
   return group;
 }
 
-const cyclist = createCyclist();
-cyclist.position.set(0, 0, 0);
-scene.add(cyclist);
-
 // ─── Race state ───
 const race = {
-  distance: 0,          // real km
-  speed: 0,             // km/h
-  energy: 100,          // %
+  distance: 0,
+  speed: 0,
+  energy: 100,
   worldZ: 0,
-  laneX: 0,             // -3 to 3 (road position)
-  maxSpeed: 55,         // km/h cruise on asphalt
-  sprintSpeed: 75,      // km/h sprint
-  cobbleFactor: 0.55,   // speed multiplier on cobbles
-  bonked: false,        // energy hit 0
+  laneX: 0,
+  maxSpeed: 55,
+  sprintSpeed: 75,
+  cobbleFactor: 0.55,
+  bonked: false,
   sprinting: false,
+  running: false,
+  // Rider stats (set on race start)
+  punch: 5,
+  endurance: 5,
+  cobbles: 5,
 };
 
-// Energy model constants
 const ENERGY = {
-  cruiseDrain: 1.2,       // %/sec at cruise speed
-  sprintDrain: 12,        // %/sec while sprinting
-  cobbleDrainMult: 1.8,   // extra drain on cobblestones
-  recoveryRate: 8,        // %/sec when coasting
-  bonkRecovery: 3,        // %/sec when bonked (slower recovery)
-  bonkSpeedCap: 20,       // km/h max when bonked
+  cruiseDrain: 1.2,
+  sprintDrain: 12,
+  cobbleDrainMult: 1.8,
+  recoveryRate: 8,
+  bonkRecovery: 3,
+  bonkSpeedCap: 20,
 };
 
 // ─── Controls ───
@@ -235,12 +326,13 @@ window.addEventListener('keydown', (e) => {
 window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
 // ─── HUD ───
+const hud = document.getElementById('hud');
 const hudDistance = document.getElementById('distance');
 const hudSpeed = document.getElementById('speed');
 const hudEnergy = document.getElementById('energy');
 const hudEnergyBar = document.getElementById('energy-bar');
-const hudSector = document.getElementById('sector');
-const hudStatus = document.getElementById('status');
+const hudSector = document.getElementById('status');
+const hudRiderInfo = document.getElementById('rider-info');
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
@@ -248,10 +340,46 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
+// ─── Start race ───
+startBtn.addEventListener('click', () => {
+  if (!selectedTeam || !selectedRider) return;
+
+  // Apply rider stats to gameplay
+  race.punch = selectedRider.punch;
+  race.endurance = selectedRider.endurance;
+  race.cobbles = selectedRider.cobbles;
+
+  // Scale gameplay params by stats
+  race.sprintSpeed = 65 + race.punch * 1.5;           // 65-80 km/h based on punch
+  race.maxSpeed = 50 + race.endurance * 0.5;          // 50-55 km/h cruise
+  race.cobbleFactor = 0.45 + race.cobbles * 0.02;     // 0.45-0.65 on cobbles
+
+  // Energy drain reduced by endurance
+  ENERGY.cruiseDrain = 1.5 - race.endurance * 0.03;   // 1.2-1.5 → lower is better
+  ENERGY.sprintDrain = 14 - race.punch * 0.2;
+
+  // Create cyclist with team colors
+  if (cyclist) scene.remove(cyclist);
+  cyclist = createCyclist(selectedTeam.color, selectedTeam.accent);
+  cyclist.position.set(0, 0, 0);
+  scene.add(cyclist);
+
+  // Update HUD rider info
+  hudRiderInfo.innerHTML = `<strong>${selectedRider.name}</strong> · ${selectedTeam.name}`;
+
+  // Hide menu, show HUD
+  menu.classList.add('hidden');
+  hud.style.display = 'block';
+
+  race.running = true;
+  animate();
+});
+
 let time = 0;
 let lastFrame = performance.now();
 
 function animate() {
+  if (!race.running) return;
   requestAnimationFrame(animate);
   const now = performance.now();
   const dt = Math.min((now - lastFrame) / 1000, 0.1);
@@ -262,27 +390,23 @@ function animate() {
   const onCobbles = currentSector !== null;
   const cobbleStars = currentSector?.stars || 0;
 
-  // ─── Steering ───
+  // Steering
   const steerSpeed = 4 * dt;
   if (keys['KeyA'] || keys['ArrowLeft']) race.laneX -= steerSpeed;
   if (keys['KeyD'] || keys['ArrowRight']) race.laneX += steerSpeed;
   race.laneX = Math.max(-3.2, Math.min(3.2, race.laneX));
   cyclist.position.x = race.laneX;
 
-  // ─── Sprint ───
+  // Sprint
   const wantSprint = (keys['ShiftLeft'] || keys['ShiftRight']) && race.energy > 5 && !race.bonked;
   race.sprinting = wantSprint && (keys['KeyW'] || keys['ArrowUp']);
 
-  // ─── Target speed ───
+  // Target speed
   const pedaling = keys['KeyW'] || keys['ArrowUp'];
   let targetSpeed = 0;
 
   if (pedaling) {
-    if (race.sprinting) {
-      targetSpeed = race.sprintSpeed;
-    } else {
-      targetSpeed = race.maxSpeed;
-    }
+    targetSpeed = race.sprinting ? race.sprintSpeed : race.maxSpeed;
     if (onCobbles) {
       targetSpeed *= race.cobbleFactor * (1 - cobbleStars * 0.04);
     }
@@ -291,12 +415,11 @@ function animate() {
     }
   }
 
-  // Acceleration
   const accelRate = race.sprinting ? 8 : 3;
   race.speed += (targetSpeed - race.speed) * dt * accelRate;
   race.speed = Math.max(0, race.speed);
 
-  // ─── Energy model ───
+  // Energy model
   if (race.sprinting && race.speed > 30) {
     race.energy -= ENERGY.sprintDrain * dt;
   } else if (pedaling && race.speed > 10) {
@@ -304,37 +427,32 @@ function animate() {
     if (onCobbles) drain *= ENERGY.cobbleDrainMult * (1 + cobbleStars * 0.15);
     race.energy -= drain * dt;
   } else {
-    // Coasting / recovering
     const recovery = race.bonked ? ENERGY.bonkRecovery : ENERGY.recoveryRate;
     race.energy += recovery * dt;
   }
 
   race.energy = Math.max(0, Math.min(100, race.energy));
 
-  // Bonk state
-  if (race.energy <= 0 && !race.bonked) {
-    race.bonked = true;
-  } else if (race.bonked && race.energy > 30) {
-    race.bonked = false;
-  }
+  if (race.energy <= 0 && !race.bonked) race.bonked = true;
+  else if (race.bonked && race.energy > 30) race.bonked = false;
 
-  // ─── Distance ───
-  const timeScale = 259.7 / (5 * 60); // finish in ~5 min at full speed
+  // Distance
+  const timeScale = 259.7 / (5 * 60);
   race.distance += (race.speed / 50) * timeScale * dt;
   race.distance = Math.min(race.distance, RACE.totalDistance);
 
-  // ─── World position ───
+  // World position
   race.worldZ = kmToWorldPos(race.distance);
   cyclist.position.z = race.worldZ;
 
-  // ─── Camera ───
+  // Camera
   const camShake = onCobbles ? Math.sin(time * 40) * 0.03 * cobbleStars : 0;
   camera.position.x = race.laneX * 0.5;
   camera.position.y = 3 + camShake;
   camera.position.z = race.worldZ - 8;
   camera.lookAt(race.laneX * 0.5, 1, race.worldZ + 10);
 
-  // ─── Animations ───
+  // Animations
   const pedalSpeed = race.speed / 15 + 0.5;
   const pedaling2 = Math.sin(time * 8 * pedalSpeed) * 0.3;
   cyclist.children.forEach(child => {
@@ -346,7 +464,6 @@ function animate() {
     }
   });
 
-  // Cobblestone vibration
   if (onCobbles && race.speed > 5) {
     const vibration = cobbleStars * 0.02;
     cyclist.position.y = Math.abs(Math.sin(time * 40)) * vibration;
@@ -356,11 +473,10 @@ function animate() {
     cyclist.rotation.z = 0;
   }
 
-  // Lean into turns
   const leanTarget = (keys['KeyA'] || keys['ArrowLeft'] ? 0.1 : 0) + (keys['KeyD'] || keys['ArrowRight'] ? -0.1 : 0);
   cyclist.rotation.y += (leanTarget - cyclist.rotation.y) * dt * 5;
 
-  // ─── HUD ───
+  // HUD
   hudDistance.textContent = race.distance.toFixed(1);
   hudSpeed.textContent = race.speed.toFixed(0);
   hudEnergy.textContent = race.energy.toFixed(0);
@@ -368,25 +484,21 @@ function animate() {
   hudEnergyBar.style.background = race.energy > 50 ? '#4ade80' : race.energy > 20 ? '#fbbf24' : '#ef4444';
 
   if (race.bonked) {
-    hudStatus.textContent = '🔋 BONKED — coast to recover!';
-    hudStatus.style.color = '#ef4444';
+    hudSector.textContent = '🔋 BONKED — coast to recover!';
+    hudSector.style.color = '#ef4444';
   } else if (race.sprinting) {
-    hudStatus.textContent = '⚡ SPRINTING!';
-    hudStatus.style.color = '#fbbf24';
+    hudSector.textContent = '⚡ SPRINTING!';
+    hudSector.style.color = '#fbbf24';
   } else if (onCobbles) {
-    hudStatus.textContent = `🪨 Sector #${currentSector.num} — ${'★'.repeat(cobbleStars)}`;
-    hudStatus.style.color = cobbleStars >= 4 ? '#ff6666' : '#ffcc66';
+    hudSector.textContent = `🪨 Sector #${currentSector.num} — ${'★'.repeat(cobbleStars)}`;
+    hudSector.style.color = cobbleStars >= 4 ? '#ff6666' : '#ffcc66';
   } else {
     const next = getNextSector(race.distance);
-    hudStatus.textContent = next
+    hudSector.textContent = next
       ? `Next: #${next.num} ${next.name} in ${(next.km - race.distance).toFixed(1)} km`
       : '🏁 Final stretch!';
-    hudStatus.style.color = '#88ff88';
+    hudSector.style.color = '#88ff88';
   }
 
   renderer.render(scene, camera);
 }
-
-document.getElementById('loading').style.display = 'none';
-document.getElementById('hud').style.display = 'block';
-animate();
