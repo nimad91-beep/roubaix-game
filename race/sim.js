@@ -39,8 +39,8 @@ export class Race{
   const starters=field.filter(r=>r.bib!==bib).sort((a,b)=>b.stones+b.stamina-a.stones-a.stamina);
   starters.splice(8,0,field.find(r=>r.bib===bib));
   this.pack=starters.map((r,i)=>{
-   const x=c.at(c.start)-Math.floor(i/3)*2.65;
-   return {...r,x,m:c.metres(x),lane:(i%3-1)*.92,v:11.5,energy:100,kickLeft:100,draft:0};
+   const x=c.at(c.start)-Math.floor(i/3)*3.1-(i*2.39%1)*1.03;
+   return {...r,x,m:c.metres(x),lane:((i+2)%3-1)*.94+Math.sin(i*81)*.115,v:11.5,energy:100,kickLeft:100,draft:0};
   });
   this.player=this.pack[8];this.place=9;
  }
