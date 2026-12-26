@@ -18,7 +18,7 @@ function checkpoint(){
    return;
   }
   const state={mode:$('mode').value,time:race.time,bib:race.player.bib,assist:race.assist,
-   pack:race.pack.map(({bib,x,lane,v,energy,kickLeft,done})=>({bib,x,lane,v,energy,kickLeft,done}))};
+   pack:race.pack.map(({bib,x,lane,v,energy,kickLeft,crank,done})=>({bib,x,lane,v,energy,kickLeft,crank,done}))};
   localStorage.setItem(storageKey,JSON.stringify(state));savedAt=race.time;
  }catch{/* Local storage may be disabled in private browsing. */}
 }
@@ -106,7 +106,50 @@ for(const b of document.querySelectorAll('[data-key]')){
  b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);keys.add(b.dataset.key)};
  b.onlostpointercapture=b.onpointercancel=b.onpointerup=()=>keys.delete(b.dataset.key);
 }
+const photo=$('photo'),canvas=document.querySelector('canvas');
+let shot,drag,queued=0;
+function shoot(){
+ if(!photo.hidden)render(race,shot);
+}
+function schedule(){
+ if(!queued)queued=requestAnimationFrame(()=>{queued=0;shoot()});
+}
+$('openPhoto').onclick=()=>{
+ $('overlay').hidden=$('hud').hidden=true;photo.hidden=false;
+ shot={angle:0,radius:3.85,eye:1.55};shoot();
+};
+$('closePhoto').onclick=()=>{
+ photo.hidden=true;drag=null;$('overlay').hidden=$('hud').hidden=false;render(race,view);
+};
+$('angle').onclick=()=>{shot.angle+=Math.PI/4;shoot()};
+$('zoom').onclick=()=>{shot.radius=shot.radius>3?2.45:shot.radius>2?1.8:4.7;shoot()};
+canvas.onpointerdown=e=>{
+ if(photo.hidden)return;
+ canvas.setPointerCapture(e.pointerId);
+ drag={x:e.clientX,y:e.clientY,a:shot.angle,h:shot.eye};
+};
+canvas.onpointermove=e=>{
+ if(!drag||photo.hidden)return;
+ shot.angle=drag.a+(e.clientX-drag.x)*6/innerWidth;
+ shot.eye=Math.max(.31,Math.min(5,drag.h+(e.clientY-drag.y)*5/innerHeight));
+ schedule();
+};
+canvas.onlostpointercapture=()=>drag=null;
+$('savePhoto').onclick=()=>{
+ shoot();
+ canvas.toBlob(blob=>{
+  if(!blob)return;
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download=(race.course.event===paris?'Roubaix':'Flanders')+'-'+Math.round(race.player.m)+'.jpg';
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+ },'image/jpeg',.95);
+};
 addEventListener('keydown',e=>{
+ if(!photo.hidden){
+  if(e.code==='Escape')$('closePhoto').click();
+  if(e.code==='KeyC')$('angle').click();
+  return;
+ }
  if(!$('menu').hidden)return;
  if(!e.repeat&&['Escape','KeyP'].includes(e.code)){
   if(playing)pause();else if(!race.player.done)resume();return;
