@@ -39,3 +39,24 @@ Run `node race/test.mjs` with Node 22+ for the short simulations and course chec
 - [BikeRaceInfo Roubaix start list and photographs](https://bikeraceinfo.com/classics/paris-roubaix/pr2024.html) and [Flanders start list and photographs](https://www.bikeraceinfo.com/classics/Tour%20of%20Flanders/2024-tour-of-flanders.html)
 - [Eurosport race highlights](https://www.youtube.com/watch?v=gYphgJhGvxU) for race footage reference frames
 - [Flanders roadbook](https://d3g42de5vbfx19.cloudfront.net/races/roadbooks/2024%20-%20Ronde%20van%20Vlaanderen.pdf)
+
+## Second visual build
+
+Pause a race, select **Photo mode** and drag the image horizontally to orbit or vertically to move up and down. Angle and Zoom work without dragging. Save photo exports the 3D canvas as a JPEG without controls. Back returns to the pause menu. Race time stays frozen throughout. Browser download settings determine where the image lands.
+
+The renderer uses custom cross sections for the jersey, helmet and limbs. Race numbers follow the jersey surface. Wheel angle follows road travel and cadence stops during freewheeling. The terrain uses scanned materials, with a crown across the pavé and soil near the verges. Spectators, roadside plants and buildings are instanced. Reduced geometry is used for distant crowds. Nearby trees use trunks and branches plus textured leaf planes. Structure locations within sectors are visual estimates. The Arenberg bridge, Templeuve mill, Mons crossing, Carrefour restaurant and velodrome infrastructure are original interpretations.
+
+### Materials and visual research
+
+The source maps in `race/maps` are WebP encodings of [Poly Haven CC0 assets](https://polyhaven.com/license). They are embedded to keep the game offline-capable.
+
+| Material | Source |
+|---|---|
+| Paving colour, relief and height | [Cobblestone 05](https://polyhaven.com/a/cobblestone_05) |
+| Asphalt | [Asphalt 02](https://polyhaven.com/a/asphalt_02) |
+| Verge and fields | [Grass Ground](https://polyhaven.com/a/grass_ground), [Grass Path 3](https://polyhaven.com/a/grass_path_3) |
+| Trunks | [Bark Brown 01](https://polyhaven.com/a/bark_brown_01) |
+| Houses | [Brick Wall 005](https://polyhaven.com/a/brick_wall_005), [Clay Roof Tiles](https://polyhaven.com/a/clay_roof_tiles) |
+| Sky | [Farmland Overcast](https://polyhaven.com/a/farmland_overcast) |
+
+Additional visual references include frames from [GCN's sector ride](https://www.youtube.com/watch?v=H47XSYhei9E) for the bridge, profiles and cobbles, and [the Paris–Roubaix Challenge](https://www.youtube.com/watch?v=1lau0WyUoY8) for the village and farmland transitions. The race photos and footage are visual references only.
