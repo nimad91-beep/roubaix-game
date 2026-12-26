@@ -8,6 +8,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { RACE, SECTORS, WORLD_LENGTH, kmToWorldPos, getSectorAt, getNextSector } from './route.js';
 import { TEAMS } from './teams.js';
+import { createCyclist } from './cyclist.js';
 
 // ─── Menu UI ───
 const menu = document.getElementById('menu');
@@ -421,150 +422,7 @@ for (const sector of SECTORS) {
 
 // ─── Cyclist ───
 let cyclist = null;
-
-function createCyclist(kitColor, accentColor) {
-  const group = new THREE.Group();
-  const skinColor = 0xffdbac;
-  const bikeColor = 0x1a1a2e;
-
-  const frameMat = new THREE.MeshStandardMaterial({ color: bikeColor, roughness: 0.3, metalness: 0.6 });
-  const wheelMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.9 });
-  const tireMat = new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 0.95 });
-
-  // Wheels with tires
-  const wheelGeo = new THREE.TorusGeometry(0.35, 0.035, 12, 32);
-  const tireGeo = new THREE.TorusGeometry(0.35, 0.045, 12, 32);
-
-  const frontWheel = new THREE.Mesh(wheelGeo, wheelMat);
-  frontWheel.position.set(0, 0.35, 0.55);
-  frontWheel.rotation.y = Math.PI / 2;
-  frontWheel.castShadow = true;
-  group.add(frontWheel);
-
-  const frontTire = new THREE.Mesh(tireGeo, tireMat);
-  frontTire.position.copy(frontWheel.position);
-  frontTire.rotation.y = Math.PI / 2;
-  frontTire.castShadow = true;
-  group.add(frontTire);
-
-  const rearWheel = new THREE.Mesh(wheelGeo, wheelMat);
-  rearWheel.position.set(0, 0.35, -0.55);
-  rearWheel.rotation.y = Math.PI / 2;
-  rearWheel.castShadow = true;
-  group.add(rearWheel);
-
-  const rearTire = new THREE.Mesh(tireGeo, tireMat);
-  rearTire.position.copy(rearWheel.position);
-  rearTire.rotation.y = Math.PI / 2;
-  rearTire.castShadow = true;
-  group.add(rearTire);
-
-  // Frame
-  const tubeGeo = new THREE.CylinderGeometry(0.022, 0.022, 1.0, 12);
-  const seatTube = new THREE.Mesh(tubeGeo, frameMat);
-  seatTube.position.set(0, 0.55, -0.3);
-  seatTube.rotation.x = 0.3;
-  seatTube.castShadow = true;
-  group.add(seatTube);
-
-  const topTube = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.7, 12), frameMat);
-  topTube.position.set(0, 0.75, 0);
-  topTube.rotation.x = Math.PI / 2;
-  topTube.castShadow = true;
-  group.add(topTube);
-
-  const downTube = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.6, 12), frameMat);
-  downTube.position.set(0, 0.5, 0.2);
-  downTube.rotation.x = -0.5;
-  downTube.castShadow = true;
-  group.add(downTube);
-
-  // Handlebar
-  const barMat = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.4, metalness: 0.5 });
-  const handlebar = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.4, 8), barMat);
-  handlebar.position.set(0, 0.85, 0.5);
-  handlebar.rotation.z = Math.PI / 2;
-  handlebar.castShadow = true;
-  group.add(handlebar);
-
-  // Rider body
-  const bodyMat = new THREE.MeshStandardMaterial({ color: kitColor, roughness: 0.8 });
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.35, 8, 16), bodyMat);
-  torso.position.set(0, 1.05, -0.1);
-  torso.rotation.x = 0.5;
-  torso.castShadow = true;
-  group.add(torso);
-
-  // Accent stripe
-  const stripeMat = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.6 });
-  const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.165, 0.08, 16), stripeMat);
-  stripe.position.set(0, 1.05, -0.1);
-  stripe.rotation.x = 0.5;
-  group.add(stripe);
-
-  // Head
-  const headMat = new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.7 });
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 24, 24), headMat);
-  head.position.set(0, 1.32, 0.15);
-  head.castShadow = true;
-  group.add(head);
-
-  // Helmet
-  const helmetMat = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.2, metalness: 0.1 });
-  const helmet = new THREE.Mesh(
-    new THREE.SphereGeometry(0.13, 24, 24, 0, Math.PI * 2, 0, Math.PI / 2),
-    helmetMat
-  );
-  helmet.position.set(0, 1.35, 0.15);
-  helmet.castShadow = true;
-  group.add(helmet);
-
-  // Arms
-  const armGeo = new THREE.CylinderGeometry(0.035, 0.035, 0.45, 12);
-  const armMat = new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.7 });
-  const leftArm = new THREE.Mesh(armGeo, armMat);
-  leftArm.position.set(-0.14, 1.0, 0.3);
-  leftArm.rotation.x = 1.3;
-  leftArm.rotation.z = 0.25;
-  leftArm.castShadow = true;
-  group.add(leftArm);
-
-  const rightArm = new THREE.Mesh(armGeo, armMat);
-  rightArm.position.set(0.14, 1.0, 0.3);
-  rightArm.rotation.x = 1.3;
-  rightArm.rotation.z = -0.25;
-  rightArm.castShadow = true;
-  group.add(rightArm);
-
-  // Legs
-  const legGeo = new THREE.CylinderGeometry(0.055, 0.045, 0.45, 12);
-  const legMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.9 });
-  const leftLeg = new THREE.Mesh(legGeo, legMat);
-  leftLeg.position.set(-0.09, 0.55, -0.2);
-  leftLeg.rotation.x = 0.5;
-  leftLeg.castShadow = true;
-  group.add(leftLeg);
-
-  const rightLeg = new THREE.Mesh(legGeo, legMat);
-  rightLeg.position.set(0.09, 0.55, -0.2);
-  rightLeg.rotation.x = -0.5;
-  rightLeg.castShadow = true;
-  group.add(rightLeg);
-
-  // Shoes
-  const shoeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 });
-  const leftShoe = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.15), shoeMat);
-  leftShoe.position.set(-0.09, 0.35, -0.1);
-  leftShoe.castShadow = true;
-  group.add(leftShoe);
-
-  const rightShoe = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.15), shoeMat);
-  rightShoe.position.set(0.09, 0.35, -0.1);
-  rightShoe.castShadow = true;
-  group.add(rightShoe);
-
-  return group;
-}
+let cyclistUpdate = null;
 
 // ─── Race state ───
 const race = {
@@ -635,8 +493,10 @@ startBtn.addEventListener('click', () => {
   ENERGY.cruiseDrain = 1.5 - race.endurance * 0.03;
   ENERGY.sprintDrain = 14 - race.punch * 0.2;
 
-  if (cyclist) scene.remove(cyclist);
-  cyclist = createCyclist(selectedTeam.color, selectedTeam.accent);
+  if (cyclist) scene.remove(cyclist.group);
+  const c = createCyclist(selectedTeam.color, selectedTeam.accent);
+  cyclist = c.group;
+  cyclistUpdate = c.update;
   cyclist.position.set(0, 0, 0);
   scene.add(cyclist);
 
@@ -651,6 +511,7 @@ startBtn.addEventListener('click', () => {
 
 let time = 0;
 let lastFrame = performance.now();
+let crankAngle = 0;
 
 function animate() {
   if (!race.running) return;
@@ -730,17 +591,10 @@ function animate() {
   camera.position.z = race.worldZ - 8;
   camera.lookAt(race.laneX * 0.5, 1, race.worldZ + 10);
 
-  // Animations
-  const pedalSpeed = race.speed / 15 + 0.5;
-  const pedaling2 = Math.sin(time * 8 * pedalSpeed) * 0.3;
-  cyclist.children.forEach(child => {
-    if (child.geometry?.type === 'CylinderGeometry' && child.position.y < 0.7 && child.position.y > 0.4) {
-      child.rotation.x = 0.5 + pedaling2 * (child.position.x < 0 ? 1 : -1);
-    }
-    if (child.geometry?.type === 'TorusGeometry') {
-      child.rotation.x += race.speed * dt * 0.5;
-    }
-  });
+  // Cyclist animation (pedaling, wheels)
+  const cadence = Math.max(0, race.speed) * 0.15 + (pedaling ? 1 : 0);
+  crankAngle += cadence * dt * 2;
+  if (cyclistUpdate) cyclistUpdate(crankAngle, race.speed);
 
   if (onCobbles && race.speed > 5) {
     const vibration = cobbleStars * 0.02;
