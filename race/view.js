@@ -1,3 +1,4 @@
+import {jersey} from './tailor.js';
 import * as T from 'three';
 import {createCyclist} from './bike.js';
 import {landscape} from './world.js';
@@ -11,20 +12,14 @@ function bunch(scene,world,course){
  const meshes=new Map(),plates=new Map();
  function number(r){
   if(plates.has(r.bib))return plates.get(r.bib);
-  const c=document.createElement('canvas');c.width=192;c.height=124;
-  const g=c.getContext('2d');
-  g.fillStyle='#fffcf2';g.fillRect(0,0,192,124);
-  g.fillStyle='#113867';g.fillRect(0,0,192,27);
-  g.textAlign='center';g.fillStyle='white';g.font='bold 20px Arial';g.fillText(course.event.finish===259700?'ROUBAIX':'RONDE',96,21);
-  g.fillStyle='#10141d';g.font='900 96px Arial';g.fillText(r.bib,96,111,182);
-  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;
-  const plate=new T.Mesh(new T.PlaneGeometry(.17,.13),new T.MeshStandardMaterial({map}));
+  const map=jersey(r,course.event.finish!==259700);
+  const plate=new T.Mesh(model.torso.geometry,new T.MeshStandardMaterial({map,roughness:.72}));
+  plate.castShadow=true;
   plate.matrixAutoUpdate=false;scene.add(plate);plates.set(r.bib,plate);return plate;
  }
- const local=new T.Matrix4().makeRotationY(Math.PI).setPosition(0,-.055,-.141);
  model.group.traverse(o=>{
-  if(!o.isMesh)return;
-  const key=JSON.stringify(o.geometry.parameters)+o.geometry.type+o.material.id;
+  if(!o.isMesh||o===model.torso)return;
+  const key=(o.geometry.parameters?JSON.stringify(o.geometry.parameters):o.geometry.uuid)+o.geometry.type+o.material.id;
   const color=o.material.color.getHex(),channel=color===kit?'color':color===trim?'accent':null;
   if(!meshes.has(key)){
    const mat=o.material.clone();if(channel)mat.color.set(0xffffff);
@@ -44,13 +39,14 @@ function bunch(scene,world,course){
    if(gap<(preview?-1.2:-1.6)||gap>100||count>=35||r.done&&r!==race.player)continue;
    count++;
    const {pos,a,bank}=world.at(r.x,r.lane);
-   const angle=-r.x*.69-r.bib;
+   const angle=r.crank??(r.x*.69+r.bib);
    model.group.position.copy(pos);
+   if(course.event.sector(r.m)?.stars)model.group.position.y+=.004*Math.sin(29*r.x)-.045*(r.lane/1.73)**2;
    model.group.rotation.set(-Math.atan2(world.at(r.x+1,r.lane).pos.y-pos.y,1),a,-Math.atan(bank)+Math.sin(angle)*(r.sprint?.082:.023),'YXZ');
-   model.update(angle,r.v);model.group.updateMatrixWorld(true);
-   if(gap<22){
+   model.update(angle,r.v,r.x,r.sprint);model.group.updateMatrixWorld(true);
+   {
     const plate=number(r);plate.visible=true;
-    plate.matrix.multiplyMatrices(model.torso.matrixWorld,local);plate.matrixWorldNeedsUpdate=true;
+    plate.matrix.copy(model.torso.matrixWorld);plate.matrixWorldNeedsUpdate=true;
    }
    for(const {o,inst,channel} of parts){
     const j=inst.count++;
@@ -59,8 +55,11 @@ function bunch(scene,world,course){
      bigger.array.set(inst.instanceMatrix.array);inst.instanceMatrix=bigger;
     }
     inst.setMatrixAt(j,o.matrixWorld);
-    if(channel)inst.setColorAt(j,col.set(r.bib===1?(channel==='color'?'#ffffff':'#18924b'):r.team[channel]));
+    if(channel)inst.setColorAt(j,col.set(r.bib===1?(channel==='color'?'#ffffff':'#18924b'):(r.bib===21&&course.event.finish===259700&&channel==='color'?'#1460a7':r.team[channel])));
    }
+  }
+  if(plates.size>42)for(const [id,p] of plates){
+   if(!p.visible){scene.remove(p);p.material.map.dispose();p.material.dispose();plates.delete(id)}
   }
   for(const inst of meshes.values()){
    inst.instanceMatrix.needsUpdate=true;
