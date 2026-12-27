@@ -73,7 +73,10 @@ canvas{touch-action:none}
 #map{height:94px}
 #photoHelp{background:#0d141bf2;display:inline-block;padding:8px 14px;letter-spacing:.8px;border-radius:8px}
 button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3px}
-#weather{margin-bottom:7px}
+.choices{display:grid;grid-template-columns:1.13fr 1fr;gap:12px;margin-top:12px}
+.choices select{margin-bottom:3px;min-width:0;padding:10px;font-size:15px}
+.choices>div{min-width:0}
+@media(max-height:820px) and (min-width:740px){#menu{padding-block:12px}h1{font-size:64px}select{margin-bottom:9px}#assistLabel{margin:11px 0}#note{margin-bottom:0}}
 @media(max-width:720px){#pauseGrid{grid-template-columns:1fr;gap:6px}#overlay>div{padding:16px}#map{display:none}#guide{font-size:13px}#guide td{padding:7px 0}}
 @media(max-height:610px){#overlay>div{padding:14px 20px}#guide td{padding:6px 0}#overlay h2{font-size:24px}#map{height:58px}}
 </style>
@@ -88,8 +91,9 @@ button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3
 <label for="team">Team</label><select id="team"></select>
 <label for="rider">Rider</label><select id="rider"></select>
 <div id="ratings"></div>
-<label for="weather" style="margin-top:12px">Weather</label>
-<select id="weather"><option value="dynamic">Changing · Sun, showers and clearing</option><option value="sun">Sunny and dry</option><option value="cloudy">Overcast</option><option value="rain">Heavy rain</option></select>
+<div class="choices"><div><label for="weather">Weather</label>
+<select id="weather"><option value="dynamic">Changing skies</option><option value="sun">Sunny and dry</option><option value="cloudy">Overcast</option><option value="rain">Heavy rain</option></select></div>
+<div><label for="quality">Graphics</label><select id="quality"><option value="full">Full detail</option><option value="deck">Handheld</option></select></div></div>
 <label id="assistLabel"><input type="checkbox" id="assist" checked> Help me pedal and follow wheels</label>
 <button id="start" class="primary">Start race <span>→</span></button>
 <button id="continue" hidden style="margin-top:8px;width:100%"></button>
