@@ -20,41 +20,97 @@ export function form(rings,n=16){
  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(faces);g.computeVertexNormals();
  return g;
 }
+// Lay out the front and back from the same cutting pattern at both LODs.
+// The UV seam is the front zip. The rider's back is centred at x=384.
+export function printKit(g,r,ronde,detail){
+ function rect(color,...p){g.fillStyle=color;g.fillRect(...p)}
+ function print(text,size,x,y,w,color){
+  g.fillStyle=color;g.font='italic 900 '+size+'px Arial';g.textAlign='center';g.fillText(text,x,y,w);
+ }
+ const champ=r.bib===1,name=r.team.name,trim=r.team.accent;
+ const trek=name.startsWith('Lidl'),blue=trek&&!ronde&&r.bib===21;
+ const base=champ?'#faf8f3':blue?'#1460a7':r.team.color;
+ const yellow=name.startsWith('Visma'),denim=name.startsWith('Alpecin')&&!champ;
+ const dye=new T.Color(base);
+ const ink=.2126*dye.r+.7152*dye.g+.0722*dye.b>.43?'#171822':'#fff';
+ const [title,...secondary]=name.toUpperCase().split('–');
+ const partner=secondary.join(' ');
+ rect(base,0,0,768,512);
+ if(trek||denim){
+  rect(trek?'#182743':'#154176',0,89,768,115);
+  rect(trek?trim:'#db3437',0,94,768,76);
+  if(denim){
+   rect('#84182b',0,102,768,61);
+   if(detail)for(let y=0;y<420;y+=4)rect('#efebe829',0,y,768,1);
+  }
+ }else if(champ){
+  ['#1986c9','#de2426','#151516','#ffcc15','#1e9d52'].forEach((col,i)=>rect(col,0,169+i*16,768,16));
+ }else if(yellow){
+  for(const x of [0,384,768]){
+   g.save();g.translate(x,0);
+   g.beginPath();g.moveTo(-160,0);g.lineTo(160,0);g.lineTo(0,51);g.closePath();g.fillStyle=trim;g.fill();g.restore();
+   for(let j=0;j<12;j++)rect(trim,x-144+j*24,190,17,7);
+  }
+ }else{
+  const fade=g.createLinearGradient(0,0,0,425);
+  fade.addColorStop(0,trim);fade.addColorStop(.21,base);fade.addColorStop(.47,base);fade.addColorStop(1,trim);
+  rect(fade,0,0,768,424);
+  rect(trim,0,184,768,13);rect(ink,0,202,768,4);
+ }
+ for(const x of [192,576]){
+  rect(trim,x-35,0,70,512);rect('#10141b',x-11,0,22,512);
+  if(detail){
+   g.save();g.translate(x,220);g.rotate(-Math.PI/2);
+   print(title,23,0,8,194,'#fff');g.restore();
+  }
+ }
+ for(const x of [0,384,768]){
+  if(detail){
+   for(const k of [-1,1]){
+    print('///',22,x+99*k,78,43,ink);
+    rect(ink,x+99*k-18,83,36,2);
+   }
+   print(partner||'PRO CYCLING',20,x,denim||trek?193:163,175,denim||trek?'#fff':ink);
+   print('R A C I N G',13,x,66,100,ink);
+  }
+  print(title,55,x,151-(denim||trek?0:16),x===384?257:222,trek?'#153158':ink);
+ }
+ rect('#121622',0,423,768,89);
+ if(detail){
+  rect('#15152440',217,241,334,156);
+  const lip=g.createLinearGradient(0,232,0,250);
+  lip.addColorStop(0,'#00000000');lip.addColorStop(.53,'#0a14209a');lip.addColorStop(.62,'#ffffff90');lip.addColorStop(1,'#ffffff00');
+  rect(lip,215,232,338,18);
+  for(const x of [225,330,438,542])rect('#ffffff60',x,239,2,160);
+ }
+ for(const sign of [-1,1]){
+  g.save();g.translate(384+sign*79,320);
+  g.rotate(sign*(.051+.047*Math.sin(r.bib*7+sign)));
+  rect('#10141b80',-70,-62,144,133);
+  rect('#faf9ee',-70,-65,140,130);
+  rect(ronde?'#e7bb25':'#134575',-70,-65,140,27);
+  if(detail)print(ronde?'RONDE':'ROUBAIX',19,0,-44,110,ronde?'#221a0c':'#fff');
+  g.font='900 96px Arial';g.textAlign='center';g.fillStyle='#10141d';g.fillText(r.bib,0,48,125);
+  if(detail){
+   const paper=g.createLinearGradient(-70,0,70,40);
+   for(let i=0;i<17;i++)paper.addColorStop(i/16,i%2?'#ffffff07':'rgba(42,32,28,'+(.085+.08*Math.sin(i*12+r.bib))+')');
+   rect(paper,-70,-65,140,130);
+   for(const x of [-60,60])for(const y of [-56,56]){
+    rect('#231d25',x-6,y-2,12,5);rect('#d7dce0',x-4,y-2,8,2);
+   }
+  }
+  g.restore();
+ }
+}
 export function jersey(r,ronde){
  const c=document.createElement('canvas');c.width=384;c.height=256;
  const g=c.getContext('2d');g.scale(.5,.5);
  function rect(color,...p){g.fillStyle=color;g.fillRect(...p)}
- function print(text,size,x,y,w,color){
-  g.fillStyle=color;g.font='italic 1000 '+size+'px Arial';g.textAlign='center';g.fillText(text,x,y,w);
- }
- const champ=r.bib===1,base=champ?'#faf8f3':r.team.color,trim=r.team.accent;
- const ink=new T.Color(base).getHSL({}).l>.68?'#171822':'#fff';
- rect(base,0,0,768,512);
- for(const x of [133,558]){
-  rect(trim,x,0,78,512);rect('#10141b',x+31,0,18,512);
- }
- if(champ)['#1986c9','#de2426','#151516','#ffcc15','#1e9d52'].forEach((col,i)=>rect(col,0,166+i*19,768,19));
- else{
-  rect(trim,0,180,768,19);rect(ink,0,204,768,4);
- }
+ printKit(g,r,ronde,true);
  for(const x of [0,768]){
-  rect('#151c2660',x-3,24,6,400);
-  print(r.team.name.split('–')[0].toUpperCase(),45,x,116,216,ink);
-  print(r.team.name.split('–').slice(1).join(' ').toUpperCase(),21,x,145,176,ink);
-  print('PRO CYCLING',17,x,235,152,ink);
-  for(const k of [-1,1])rect(ink,x+k*84-17,66,34,8);
+  rect('#0c0d1770',x-4,38,8,389);
+  for(let y=47;y<420;y+=5)rect('#f4f4f477',x-2,y,4,2);
  }
- rect('#121622',0,424,768,88);
- rect('#15152440',217,241,334,156);
- for(const x of [225,330,438,542])rect('#ffffff60',x,239,2,160);
- for(const x of [239,390]){
-  rect('#faf9ee',x,257,137,123);rect('#134575',x,257,137,26);
-  print(ronde?'RONDE':'ROUBAIX',19,x+68,277,125,'white');
-  print(r.bib,87,x+68,365,128,'#111720');
- }
- print(r.team.name.split('–')[0].toUpperCase(),55,384,146,265,ink);
- print(r.team.name.split('–').slice(1).join(' ').toUpperCase(),21,384,172,226,ink);
- print('R A C I N G',15,384,80,170,ink);
  const grad=g.createLinearGradient(0,0,768,0);
  for(let i=0;i<=80;i++)grad.addColorStop(i/80,'rgba(16,21,30,'+(.055+.05*Math.sin(i*1.67))+')');
  rect(grad,0,0,768,512);

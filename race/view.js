@@ -49,7 +49,7 @@ function bunch(scene,world,course){
  const skinTones=[0xd89972,0xca8861,0xe6b28b,0xb87755,0xd99872];
  const frames=[0x172333,0xe2e4df,0x263646,0x141518];
  const col=new T.Color(),rotation=new T.Quaternion();
- return function draw(race,preview,photo,wide){
+ return function draw(race,preview,photo,wide,eye){
   for(const inst of meshes.values())inst.count=0;
   for(const p of plates.values())p.visible=false;
   for(const b of shorts.values())b.visible=false;
@@ -61,6 +61,13 @@ function bunch(scene,world,course){
    if(gap<(wide?-116:photo?-24:preview?-1.2:-1.6)||gap>145||r.done&&r!==race.player)continue;
    if(d<9&&wakes<24){dust.wheel(r,race.time);wakes++}
    const {pos,a,bank}=world.at(r.x,r.lane);
+   // An orbital photo can pass through another rider. Skip only models
+   // intersecting the lens, using the bike's local axes on bends.
+   if(photo&&r!==race.player&&Math.abs(eye.y-pos.y)<1.9){
+    const dx=eye.x-pos.x,dz=eye.z-pos.z;
+    const side=dx*Math.cos(a)-dz*Math.sin(a),along=dx*Math.sin(a)+dz*Math.cos(a);
+    if(Math.abs(side)<.52&&Math.abs(along)<1.05)continue;
+   }
    const angle=r.crank??(r.x*.69+r.bib);
    model.group.position.copy(pos);
    let rise=world.at(r.x+1,r.lane).pos.y-pos.y;
@@ -141,11 +148,11 @@ export function display(canvas){
   }
   course=c;scene=new T.Scene();scene.fog=new T.FogExp2(0xc6ced1,.0085);
   const hemi=new T.HemisphereLight(0xf6faff,0xa69b85,2.12);scene.add(hemi);
-  scene.add(new T.DirectionalLight(0xd8ebff,.46).translateX(7).translateY(4).translateZ(-8));
+  scene.add(new T.DirectionalLight(0xd8ebff,.31).translateX(7).translateY(4).translateZ(-8));
   sun=new T.DirectionalLight(0xfff2de,1.58);scene.add(sun,sun.target);
   sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
-  Object.assign(sun.shadow.camera,{left:-22,right:22,top:22,bottom:-22,near:.5,far:115});
-  sun.shadow.normalBias=.019;sun.shadow.bias=-.00015;
+  Object.assign(sun.shadow.camera,{left:-19,right:19,top:19,bottom:-19,near:1,far:91});
+  sun.shadow.normalBias=.012;sun.shadow.bias=-.000105;
   world=landscape(scene,c);light=atmosphere(scene,world,hemi,sun);draw=bunch(scene,world,c);
  }
  function render(race,view=0){
@@ -177,10 +184,13 @@ export function display(canvas){
    camera.lookAt(world.at(s,l,.889).pos);
    camera.fov=Math.min(84,46/Math.min(1,camera.aspect));camera.updateProjectionMatrix();
   }
+  // Measure to the rider after limiting the camera to the available road width.
+  const portrait=typeof view==='object'&&!view.high&&!wide;
+  const distance=portrait?camera.position.distanceTo(world.at(s,l,1.08).pos):wide?30:typeof view==='object'?Math.hypot(view.radius,view.eye-.89):view===2?8:4.2;
   const focus=world.at(s+7).pos;
   light(race,focus);
-  world.update(s,camera,wide||!!view.high);draw(race,preview,typeof view==='object',wide);
-  if(compact)renderer.render(scene,camera);else expose(scene,camera,wide?30:typeof view==='object'?Math.hypot(view.radius,view.eye-.89):view===2?8:4.2);
+  world.update(s,camera,wide||!!view.high);draw(race,preview,typeof view==='object',wide,camera.position);
+  if(compact)renderer.render(scene,camera);else expose(scene,camera,distance,portrait);
  }
  return render;
 }

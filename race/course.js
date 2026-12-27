@@ -52,10 +52,18 @@ for(const s of SECTORS){
 }
 export const sector=m=>SECTORS.find(s=>m>=s.start&&m<s.end);
 export const next=m=>SECTORS.find(s=>m<s.start);
-export function width(m){
- if(m>=track)return 7;
- const s=sector(m);
- if(s)return 4.5-(s.stars-1)*.31;
- const a=next(m);
- return a&&a.start-m<100?4.5-(a.stars-1)*.31+(a.start-m)*.025:7;
+// A staggered taper on the approach and exit. The old one-sided linear
+// taper stepped up by as much as 3.74 m in a single mesh row on exit.
+// Use the narrower envelope in short gaps between consecutive sections.
+export function roadWidth(features,m){
+ let width=7;
+ for(const s of features){
+  if(s.start-m>=120)break;
+  if(m-s.end>=80)continue;
+  const u=Math.max(0,(s.start-m)/120,(m-s.end)/80);
+  const narrow=4.5-Math.max(0,s.stars-1)*.31;
+  width=Math.min(width,narrow+(7-narrow)*u*u*(3-2*u));
+ }
+ return width;
 }
+export const width=m=>roadWidth(SECTORS,m);

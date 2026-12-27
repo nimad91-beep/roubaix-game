@@ -30,34 +30,47 @@ export function stoneMaterials(images,air){
   material.onBeforeCompile=shader=>{
    const normalizeHeight=id==='pale'?'smoothstep(.402,.577,detail.r)':id==='moss'?'smoothstep(.33,.56,detail.r)':'smoothstep(.21,.76,detail.r)';
    Object.assign(shader.uniforms,{mossMap:{value:images.leafy_grass},seams:{value:depth},dirt:{value:images.earth}});
-   shader.vertexShader='attribute float rural; varying float meadow; varying vec2 roadST;\n'+shader.vertexShader
+   shader.vertexShader='attribute vec2 rural; uniform float wetness; varying float meadow,waterline; varying vec2 roadST;\n'+shader.vertexShader
     .replace('#include <uv_vertex>',`
      #include <uv_vertex>
-     meadow=rural;
+     meadow=rural.x;
      roadST=uv;
      vec2 st=uv*vec2(${p.scale[0].toFixed(2)},${p.scale[1].toFixed(2)});
      // Vary the direction and spacing of joints while keeping colour,
      // geometry, normal and water maps in registration across chunks.
-     st.x+=.024*sin(uv.y*1.94)+.016*sin(.57*uv.y+uv.x*2.7);
-     st.y+=.019*sin(uv.y*2.7+uv.x*3.1)+.012*cos(uv.x*4.4-uv.y*.8);
+     st.x+=.105*sin(.38*uv.y)+.024*sin(uv.y*1.94)+.016*sin(.57*uv.y+uv.x*2.7);
+     st.y+=.24*sin(.41*uv.y+uv.x*.58)+.019*sin(uv.y*2.7+uv.x*3.1)+.012*cos(uv.x*4.4-uv.y*.8);
      vMapUv=st;vNormalMapUv=st;vDisplacementMapUv=st;
+    `).replace('#include <displacementmap_vertex>',`
+     // Each rut holds a separate lens of water. Raise submerged samples
+     // to its level, following the local road grade rather than world Y.
+     float stoneY=texture2D(displacementMap,vDisplacementMapUv).r*displacementScale+displacementBias;
+     float lateral=abs(roadST.x-1.);
+     float bank=smoothstep(.70,.92,lateral);
+     waterline=-.040-.042*(1.-wetness)-.068*bank-rural.y;
+     transformed.y+=mix(stoneY,max(stoneY,waterline),smoothstep(.2,.8,wetness));
     `);
-   shader.fragmentShader='varying float meadow; varying vec2 roadST; uniform sampler2D mossMap,seams,dirt;\n'+shader.fragmentShader
+   shader.fragmentShader='varying float meadow,waterline; varying vec2 roadST; uniform sampler2D mossMap,seams,dirt;\n'+shader.fragmentShader
     .replace('#include <map_fragment>',`
      #include <map_fragment>
      vec2 st=roadST;
      vec3 detail=texture2D(seams,vMapUv).rgb;
      float gap=1.-${normalizeHeight};
+     float level=waterline-(detail.r*${p.depth.toFixed(3)}+${p.bias.toFixed(3)});
+     float standing=smoothstep(-.001,.002,level)*smoothstep(.2,.8,wetness);
      float x=abs(st.x-1.);
      vec3 mud=texture2D(dirt,st*vec2(.55,.28)).rgb;
-     float edge=smoothstep(.72,1.06,x+.075*sin(st.y*3.1));
-     float drift=.035*sin(st.y*2.35)+.12*(mud.g-.12);
-     float tracks=1.-smoothstep(.105,.41,abs(x-.49+drift));
+     float edge=smoothstep(.75,1.05,x+.055*sin(st.y*3.1)+.52*(mud.r-.18));
+     float drift=-.048*sin(1.058*st.y+sign(st.x-1.))+.16*(mud.g-.12);
+     float tracks=1.-smoothstep(.105,.41,abs(x-.59+drift));
      float wear=tracks*(.10+.32*meadow+.44*mud.g)*(1.-gap*.72);
-     vec3 chalk=vec3(.62,.56,.47);
+     vec3 chalk=vec3(.52,.48,.41);
      vec3 granite=diffuseColor.rgb*vec3(1.,1.02,1.10)*${p.light.toFixed(2)};
      float occlusion=${legacy?'1.-gap*.25':'clamp(detail.b*1.12,.45,1.)'};
-     vec3 base=mix(granite,chalk,wear);
+     // Retain the individual stone colours under dust instead of
+     // painting opaque stripes across the wheel beds.
+     vec3 base=mix(granite,chalk*(.42+granite.g*1.72),wear);
+     base*=1.-.26*gap*gap;
      base=mix(base,mud*(.83+meadow*.36),clamp(.42*gap*gap+edge*.85,0.,1.));
      float crown=1.-smoothstep(.015,.16,abs(st.x-1.+drift));
      vec3 mossColor=texture2D(mossMap,st*vec2(2.8,1.3)).rgb;
@@ -73,4 +86,45 @@ export function stoneMaterials(images,air){
   mats[id]=material;
  }
  return mats;
+}
+
+// Keep paint in road coordinates while the aggregate repeats at a much
+// finer scale. A second, oblique sample breaks up the scanned tile.
+export function asphalt(images,air){
+ const road=new T.MeshStandardMaterial({map:images.tarmac,side:T.DoubleSide,
+  normalMap:images.tarN,normalScale:new T.Vector2(.72,.72),roughness:.83});
+ road.onBeforeCompile=shader=>{
+  shader.uniforms.grit={value:images.earth};
+  shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`
+   #include <uv_vertex>
+   vNormalMapUv=uv*vec2(4.2,5.4);
+  `);
+  shader.fragmentShader='uniform sampler2D grit;\n'+shader.fragmentShader
+   .replace('#include <map_fragment>',`
+    vec2 laneUV=vMapUv;
+    float across=abs(laneUV.x-.5);
+    vec3 aggregate=texture2D(map,vNormalMapUv).rgb;
+    vec3 coarse=texture2D(map,mat2(.8,.6,-.6,.8)*vNormalMapUv*.37).rgb;
+    vec3 fines=texture2D(grit,laneUV*vec2(1.64,1.3)).rgb;
+    float wheels=1.-smoothstep(.017,.094,abs(abs(across-.25)-.108));
+    float edge=smoothstep(.421,.504,across+.064*(fines.r-.19));
+    // Cut and patched strips of darker bitumen with ragged margins.
+    float slab=floor(laneUV.y*.82);
+    vec3 repairSeed=texture2D(grit,vec2(.191*slab,.377)).rgb;
+    float localY=fract(laneUV.y*.82);
+    float seam=max(abs(laneUV.x-.08-1.98*repairSeed.r)-.086,
+                   abs(localY-.48)-.32)+.064*(fines.r-.19);
+    float repair=(1.-smoothstep(-.004,.003,seam))*smoothstep(.145,.245,repairSeed.g);
+    vec3 asphalt=mix(aggregate,coarse,.33)*(.97-.14*wheels-.34*repair);
+    float chips=smoothstep(.025,.137,aggregate.g+.39*(fines.r-.16));
+    float center=max(across-.010,(abs(fract(laneUV.y)-.5)-.167)*1.28);
+    float line=min(center,abs(across-.445)-.008);
+    float aa=clamp(fwidth(laneUV.x)*.55,.00055,.024);
+    float paint=(1.-smoothstep(-aa,aa,line+.0022*(.55-chips)))*(.45+.44*chips)*(1.-repair);
+    asphalt=mix(asphalt,vec3(.75,.735,.64)*(.71+1.6*aggregate.g),paint);
+    diffuseColor.rgb*=mix(asphalt,fines,.79*edge);
+   `);
+ };
+ surface(road,images,air,false);
+ return road;
 }

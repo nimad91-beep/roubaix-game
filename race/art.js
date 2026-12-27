@@ -74,12 +74,6 @@ function scan(name){
  return t;
 }
 export function art(){
- const road=paint(1024,1024,(g,w,h)=>{
-  g.drawImage(photos.tarmac,0,0,w,h);
-  for(const x of [51,962])rect(g,'#f3efe0bb',x,0,12,h);
-  rect(g,'#fdf7e4c9',504,0,16,392);
-  for(let n=0;n<8000;n++)rect(g,'#34302c30',rand()*w,rand()*h,rand()*4,rand()*7);
- });
  const turf=paint(512,512,g=>{
   g.drawImage(photos.grass,0,0);
   g.globalCompositeOperation='screen';g.globalAlpha=.48;g.drawImage(photos.earth,0,0);
@@ -104,7 +98,7 @@ export function art(){
  const shadow=paint(128,128,g=>{
   const a=g.createRadialGradient(64,64,2,64,64,64);a.addColorStop(0,'#18120ddd');a.addColorStop(1,'#18120d00');rect(g,a,0,0,128,128);
  });
- return {road,turf,crown,concrete,shadow,...Object.fromEntries(Object.keys(source).map(k=>[k,scan(k)]))};
+ return {turf,crown,concrete,shadow,...Object.fromEntries(Object.keys(source).map(k=>[k,scan(k)]))};
 }
 export function label(text,bg='#123c72',fg='#ffffff'){
  return paint(1024,128,g=>{

@@ -142,6 +142,26 @@ export function finish(material,air,weight,flex=null){
      float heel=1.-smoothstep(.0008,.002,abs(z+.067-.65*localCloth.y));
      diffuseColor.rgb*=1.-.68*holes-.34*max(trim,heel);
      diffuseColor.rgb*=.79+.2*smoothstep(-.012,.025,localCloth.y)+.07*fleck(localCloth*478.);
+    `:surface==='thigh'?`
+     // Curved flatlock seams enclose an outer compression panel.
+     float h=localCloth.y;
+     float side=abs(localCloth.x);
+     float cut=abs(localCloth.z+.005-.04*h)-.045-.01*sin(h*22.);
+     float seam=1.-smoothstep(.0008,.0026,abs(cut));
+     float stitch=step(.49,fract(h*232.))*(1.-smoothstep(.0004,.0016,abs(cut-.0035)));
+     float panel=(1.-smoothstep(-.002,.002,cut))*smoothstep(.032,.051,side);
+     diffuseColor.rgb*=.78+.38*panel;
+     diffuseColor.rgb+=vec3(.033,.035,.041)*(seam+.5*stitch);
+     float flag=abs(h+.028+.36*abs(localCloth.z));
+     float crest=(1.-smoothstep(.003,.004,abs(flag-.007)))*(1.-smoothstep(.022,.025,abs(localCloth.z)));
+     diffuseColor.rgb+=.66*crest;
+    `:surface==='calf'||surface==='forearm'?`
+     float t=garmentUV.y;
+     float warm=${surface==='calf'?'1.-smoothstep(.04,.15,abs(t-.236))':'1.-smoothstep(.07,.22,abs(t-.18))'};
+     float edge=${surface==='calf'?'smoothstep(.155,.218,t)*(1.-smoothstep(.514,.57,t))':'smoothstep(.048,.146,t)*(1.-smoothstep(.72,.814,t))'};
+     float grain=fleck(localCloth*327.);
+     diffuseColor.rgb*=mix(vec3(1.,.945,.94),vec3(.99,.78,.73),warm);
+     diffuseColor.rgb*=(.71+.29*edge)*(.936+.128*grain);
     `:surface==='face'?`
      vec3 face=localCloth;
      float grain=fleck(face*721.);
@@ -160,6 +180,10 @@ export function finish(material,air,weight,flex=null){
      float hair=smoothstep(-.002,.005,hairline)*(1.-smoothstep(-.028,.01,face.z));
      diffuseColor.rgb*=vec3(1.,.945,.94)*(.93+.14*grain);
      diffuseColor.rgb*=1.-.33*underJaw;
+     // Parted lips with an upper tooth edge shadowed by the lip.
+     float openLip=1.-smoothstep(.88,1.04,length(vec2(x/.018,lipY/.0057)));
+     float teeth=smoothstep(.0006,.0017,lipY)*(1.-smoothstep(.003,.005,lipY));
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.022,.004,.006)+vec3(.34,.296,.24)*teeth,openLip*facial);
      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.024,.014,.011),beard);
      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.024,.013,.009)*(.34+strands),hair);
     `:surface==='alloy'||surface==='strap'||surface==='lens'?'':weight===.89?`
@@ -192,6 +216,10 @@ export function finish(material,air,weight,flex=null){
      float chevrons=(1.-smoothstep(.002,.004,abs(abs(arrow-.012)-.007)))*band;
      float paint=smoothstep(.015,.085,max(max(diffuseColor.r,diffuseColor.g),diffuseColor.b));
      float trim=1.-smoothstep(.001,.0025,abs(x-.012-.087*abs(z)));
+     float ridge=1.-smoothstep(.001,.0035,abs(x-.017-.095*abs(z)));
+     float stripe=(1.-smoothstep(.012,.017,x))*smoothstep(.045,.07,localCloth.y);
+     float lum=dot(diffuseColor.rgb,vec3(.213,.715,.072));
+     diffuseColor.rgb*=1.-paint*smoothstep(.42,.85,lum)*(.915*stripe+.62*ridge);
      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.016,.022,.03),band*.88);
      diffuseColor.rgb+=paint*vec3(.84,.84,.83)*(.75*chevrons+.46*trim+.36*decal*lateral*step(z,-.016));
     `:''}
@@ -256,6 +284,8 @@ export function polish(m,images,air,kind){
     float horizonBand=smoothstep(-.48,.06,ray.y);
     vec3 dye=mix(vec3(.12,.009,.022),vec3(.048,.021,.129),smoothstep(.04,.31,rim));
     vec3 mirrored=vec3(.033,.27,.39)*horizonBand+sky*vec3(.43,.88,1.25);
+    float amber=smoothstep(.14,.79,diffuseColor.r-diffuseColor.b);
+    mirrored=mix(mirrored,vec3(.58,.095,.019)*horizonBand+sky*vec3(1.11,.58,.047),amber);
     float edge=smoothstep(.012,.046,abs(ray.y+.13));
     outgoingLight=dye*(.5+.72*edge)+mirrored+rim*vec3(.33,.077,.022);
     outgoingLight*=.45+.55*smoothstep(.04,.2,garmentUV.y);

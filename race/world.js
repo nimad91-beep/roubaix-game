@@ -1,8 +1,8 @@
-import {pavingType,stoneMaterials} from './pavement.js';
+import {pavingType,stoneMaterials,asphalt} from './pavement.js';
 import {chips,vergeMaterial} from './shoulder.js';
 import {supporters,fanRow} from './supporters.js';
 import {barrier,galvanized,raceFlags} from './barrier.js';
-import {climate,surface} from './weather.js';
+import {climate} from './weather.js';
 import {plot,farms} from './farms.js';
 import {spring} from './spring.js';
 import {verge,branchwork,meadow,camper} from './roadside.js';
@@ -19,38 +19,83 @@ const V=T.Vector3;
 // texture adds sub-stone relief on top of this continuous profile.
 export function pavingHeight(d,l,half){
  const x=l/half;
- const rut=.012*Math.sin(6*x)**2*(.64+.36*Math.sin(2.17*d));
- const rough=.007*x*x*Math.sin(l*18.1+d*11.7);
+ // Uneven wheel beds. The two sides collect water at different stations.
+ const side=Math.sign(x),offset=Math.abs(x)-.59-.048*Math.sin(.71*d+side);
+ const bed=Math.max(0,1-offset*offset*11);
+ const rut=bed*bed*(.017+.011*Math.sin(.87*d+side*2)+.007*Math.cos(2.4*d+side));
+ const rough=.006*x*x*Math.sin(l*18.1+d*11.7);
  return -.05*x*x-rut+rough;
 }
 export function path(c){
  const {heading,slope,track}=c.event;
- const start=Math.floor(c.at(c.start))-160,ring=c.at(track);
- let x=0,y=0,z=0,a=-heading(c.start),h=0;
- const pts=[];
- for(let i=start;i<c.goal+320;i++){
-  const m=c.metres(i),d=i-ring;
-  // Bound corner radius where the express mode compresses many GPS turns.
-  if(d<0){
-   const wanted=-heading(m+12);
-   a+=clamp(wrap(wanted-a)*.078,-.048,.048);
-   h=m>track-60?0:mix(h,slope(m),.08);
-  }else{
-   const lap=Math.floor(d)%250;
-   if(lap>=45&&lap<195)a+=Math.PI/150;
-   h=0;
+ const ring=c.at(track),start=Math.floor(Math.min(c.at(c.start),ring))-160;
+ const n=Math.ceil(c.goal+320-start),entry=Math.min(n,Math.ceil(ring-start));
+ const angles=new Float64Array(n),grades=new Float64Array(n);
+ const limit=.048;
+ for(let j=0;j<entry;j++){
+  const m=c.metres(start+j);
+  // Complete the stadium access turn on the approach, so the first
+  // straight is tangent to the GPX oval instead of its entry junction.
+  let a=-heading(m);
+  if(m>track-80)a=mix(-heading(track-80),-heading(track+25),clamp((m-track+80)/72,0,1));
+  // March GPX predates the Arenberg chicane. Approximate the late diversion
+  // with a smooth right-left excursion returning to the forest axis.
+  if(c.event===paris&&m>164300&&m<164400){
+   const u=(m-164300)/100;
+   a-=.74*Math.sin(tau*u)*Math.sin(Math.PI*u);
   }
-  let bend=0;
-  if(c.event===paris&&m>164300&&m<164400) bend=.57*Math.sin(tau*(m-164300)/100);
-  
-  const ang=a+bend;
-  pts.push([x,y,z,ang]);
-  x+=Math.sin(ang);y+=h;z+=Math.cos(ang);
+  angles[j]=a;
+  grades[j]=slope(m);
+ }
+ if(c.scale>2){
+  // Express skips entire turns. Follow the shortest arc and average grade
+  // over several physical metres to avoid rapid camera oscillations.
+  for(let j=1;j<entry;j++){
+   const prev=angles[j-1];
+   angles[j]=prev+clamp(.078*wrap(angles[j]-prev),-limit,limit);
+   grades[j]=mix(grades[j-1],grades[j],.08);
+  }
+ }else{
+  // Bound yaw without moving the apex down the road. Average the upper
+  // and lower rate-limited envelopes, each propagated in both directions.
+  const upper=angles.slice(0,entry);
+  for(let j=1;j<entry;j++){
+   upper[j]=Math.max(upper[j],upper[j-1]-limit);
+   angles[j]=Math.min(angles[j],angles[j-1]+limit);
+  }
+  for(let j=entry-2;j>=0;j--){
+   upper[j]=Math.max(upper[j],upper[j+1]-limit);
+   angles[j]=Math.min(angles[j],angles[j+1]+limit);
+  }
+  for(let j=0;j<entry;j++)angles[j]=(upper[j]+angles[j])*.5;
+ }
+ // Filter abrupt changes in curvature symmetrically over the wheel path.
+ // Keep the end tangent for a smooth transition to the track.
+ const raw=angles.slice(0,entry);
+ for(let j=0;j<entry;j++){
+  let sum=0;
+  for(let k=-5;k<=5;k++)sum+=(6-Math.abs(k))*raw[clamp(j+k,0,entry-1)];
+  angles[j]=sum/36;
+ }
+ // André-Pétrieux. 500 m lap, two 100 m straights and two 150 m bends.
+ // Ease into constant curvature over 20 m. Each half-lap turns exactly π,
+ // with the bell (300 m after entry) and finish centred on the same straight.
+ const curve=d=>clamp((85-Math.abs(d%250-175))/20,0,1)
+                  +clamp((10-d%250)/20,0,1);
+ for(let j=entry;j<n;j++){
+  angles[j]=angles[j-1]+Math.PI/150*curve(start+j-ring-.5+250);
+ }
+ let x=0,y=0,z=0;
+ const pts=[];
+ for(let j=0;j<n;j++){
+  pts.push([x,y,z,angles[j]]);
+  const a=(angles[j]+(angles[j+1]??angles[j]))*.5;
+  x+=Math.sin(a);z+=Math.cos(a);y+=grades[j];
  }
  return (s,l=0,up=0)=>{
   const t=clamp(s-start,0,pts.length-1.001),i=Math.floor(t),u=t-i,p=pts[i],q=pts[i+1];
   const a=mix(p[3],q[3],u),d=s-ring;
-  const bank=d<0?0:Math.min(1,d/22)*(.05+.22*clamp((75-Math.abs(d%250-120))/26,0,1));
+  const bank=d<0?0:Math.min(1,d/22)*(.05+.22*curve(d));
   return {a,bank,pos:new V(mix(p[0],q[0],u)-Math.cos(a)*l,mix(p[1],q[1],u)+up+clamp(l+3.5,0,7)*bank,mix(p[2],q[2],u)+Math.sin(a)*l)};
  };
 }
@@ -68,20 +113,27 @@ export function landscape(scene,c){
  const sky=new T.Mesh(new T.SphereGeometry(390,40,24),new T.MeshBasicMaterial({map:images.sky,side:T.BackSide,fog:false}));
  sky.material.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,air,{day:{value:images.day}});
-  shader.fragmentShader='uniform sampler2D day; uniform float skyMix,elapsed;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
-   #include <map_fragment>
-   vec2 drift=vec2(.00062*elapsed,0.);
-   vec3 fair=texture2D(day,vMapUv+drift+vec2(.17,.019)).rgb;
-   vec3 storm=texture2D(map,vMapUv+drift).rgb*.83;
-   vec3 horizon=mix(vec3(.79,.81,.76),vec3(.39,.45,.51),skyMix);
-   diffuseColor.rgb=mix(horizon,mix(fair,storm,skyMix),smoothstep(.505,.574,vMapUv.y));
+  shader.vertexShader='varying vec3 skyView;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+   #include <begin_vertex>
+   skyView=mat3(modelMatrix)*position;
+  `);
+  shader.fragmentShader='varying vec3 skyView; uniform vec3 sunRay,hazeColor; uniform sampler2D day; uniform float skyMix,elapsed;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+   vec3 ray=normalize(skyView);
+   float facing=max(0.,dot(ray,sunRay));
+   // Keep the solar disc fixed in the fair panorama. A separate layer of
+   // overcast follows the front and masks the low-angle scattered light.
+   vec3 fair=texture2D(day,vMapUv+vec2(0.,.019)).rgb;
+   vec3 storm=texture2D(map,vMapUv+vec2(.00062*elapsed,0.)).rgb*.87;
+   vec3 light=mix(fair,storm,skyMix);
+   float glow=.19*pow(facing,6.)+.49*pow(facing,53.)+2.8*pow(facing,1600.);
+   light+=vec3(1.,.86,.66)*glow*(1.-skyMix);
+   diffuseColor.rgb=mix(hazeColor,light,smoothstep(.507,.585,vMapUv.y));
   `);
  };
  scene.add(sky);
  const banner=t=>mats[t]||mat(t,0xffffff,label(t));
  const stones=stoneMaterials(images,air);
- const road=mat('road',0xfffdfa,images.road,{normalMap:images.tarN,normalScale:new T.Vector2(.65,.65)});
- surface(road,images,air,false);
+ const road=asphalt(images,air);
  const trackMat=mat('track',0xffffff,images.concrete);
  const flags=raceFlags(air);
  const panel=barrier(),distantPanel=barrier(true),zinc=galvanized();
@@ -146,7 +198,7 @@ export function landscape(scene,c){
    obj(branch,people,s,l,-.28,w*.65,h*.66,w*.65,theta);
    for(let axis=0;axis<2;axis++){
     const angle=theta+axis*1.57;
-    obj(trees[axis===0&&Math.cos(s*4)>.16?0:2],boughs[axis===0&&Math.sin(s)>.42?0:1+axis],s,l,h*.5-.47,h*(.45+r()*.12),h,1,angle);
+    obj(trees[axis===0||Math.cos(s*4)>-.24?0:2],boughs[axis===0&&Math.sin(s)>.42?0:1+axis],s,l,h*.5-.47,h*(.36+r()*.13),h,1,angle);
    }
   }
   function building(s,k,l,height,style,pub=false){
@@ -227,8 +279,9 @@ export function landscape(scene,c){
     const rural=c.event===paris&&m>184000&&m<252900 ? 1:0;
     for(let j=0;j<=across;j++){
      const x=2*j/across-1,l=x*half,base=p.length/3;
-     data.rural.push(rural);
-     p.push(pos.x-l*cos,pos.y+pavingHeight(d,l,half),pos.z+l*sin);
+     const height=pavingHeight(d,l,half);
+     data.rural.push(rural,height);
+     p.push(pos.x-l*cos,pos.y+height,pos.z+l*sin);
      uv.push(1+x,d/1.49);
      if(j&&row)i.push(base-across-2,base-across-1,base,base-across-2,base,base-1);
     }
@@ -521,7 +574,7 @@ export function landscape(scene,c){
   for(const [m,{p,uv,i,colors,rural,plot:coords}] of ribbons){
    const g=new T.BufferGeometry();
    g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(i);g.computeVertexNormals();
-   if(rural)g.setAttribute("rural",new T.Float32BufferAttribute(rural,1));
+   if(rural)g.setAttribute("rural",new T.Float32BufferAttribute(rural,2));
    if(coords)g.setAttribute("fieldPosition",new T.Float32BufferAttribute(coords,3));
    if(colors)g.setAttribute("color",new T.Float32BufferAttribute(colors,3));
    const mesh=new T.Mesh(g,m);mesh.receiveShadow=true;group.add(mesh);
@@ -534,7 +587,10 @@ export function landscape(scene,c){
   scene.add(group);chunks.set(n,group);
  }
  function update(s,cam,aerial=false){
-  sky.position.copy(cam.position);sky.position.y-=2;sky.rotation.y=.72;
+  sky.position.copy(cam.position);
+  // Sun at U=.599 in the mirrored equirectangular image.
+  const solar=air.sunRay.value;
+  sky.rotation.y=.099*tau-Math.atan2(solar.z,solar.x);
   const n=Math.floor(s/40);
   const first=n-(aerial?3:1);
   for(let j=first;j<=n+6;j++)if(!chunks.has(j))make(j);

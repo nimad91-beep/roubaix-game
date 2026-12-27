@@ -27,23 +27,28 @@ export function surface(material,images,uniforms,pave,id){
     vec2 lane=${pave?'roadST':'vMapUv'}*vec2(${pave?'2.2,1.':'5.,5.'});
     float stain=texture2D(dapple,lane*.31).g;
     float rut=sin(lane.x*5.+sin(lane.y*.81)*.43);
-    float low=${pave?'gap':'0.35'};
+    float low=${pave?'gap':'(.21+.41*wheels+.24*edge)'};
     float pool=smoothstep(.61,.95,.62*low+.18*abs(rut)+stain*2.36+.19*wetness);
-    float water=wetness*(.19+.81*pool);
-    roughnessFactor=mix(${pave?'clamp(.19+rockRough*.72-wear*.23,.37,.98)':'roughnessFactor'},.15,water);
-    diffuseColor.rgb*=1.-wetness*.54;
+    float flood=${pave?'standing':'smoothstep(.66,.93,pool)*wetness'};
+    float water=wetness*max(.21+.65*pool,flood);
+    roughnessFactor=mix(${pave?'clamp(.19+rockRough*.72-wear*.23,.37,.98)':'roughnessFactor-.19*wheels-.09*paint'},.15,water);
+    diffuseColor.rgb*=1.-wetness*.49;
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.09,.064,.043),flood*.68);
    `)
    .replace('#include <normal_fragment_maps>',`
     #include <normal_fragment_maps>
     vec3 surfaceNormal=normalize(mat3(viewMatrix)*vec3(0.,1.,0.));
-    normal=normalize(mix(normal,surfaceNormal,.73*water*pool));
+    // Small wind ripples disturb the sky reflection on the pooled film.
+    vec2 ripple=texture2D(dapple,lane*vec2(2.1,4.7)+vec2(.17,.05)*elapsed).rg-vec2(.10,.05);
+    surfaceNormal+=mat3(viewMatrix)*vec3(ripple.x,0.,ripple.y)*.65;
+    normal=normalize(mix(normal,surfaceNormal,max(.46*water*pool,.985*flood)));
    `)
    .replace('#include <opaque_fragment>',`
     vec3 reflected=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
     vec2 skyUV=vec2(atan(reflected.z,reflected.x)*.159155+.5,.55+abs(reflected.y)*.32);
     vec3 env=texture2D(overcast,skyUV).rgb;
     float glance=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
-    outgoingLight=mix(outgoingLight,env,water*(.032+.69*glance+.13*pool));
+    outgoingLight=mix(outgoingLight,env,water*(.032+.60*glance+.08*pool+.25*flood));
     #include <opaque_fragment>
    `);
  };
@@ -81,8 +86,14 @@ function shower(scene){
  return (time,amount,y)=>{drops.visible=amount>.01;uniforms.seconds.value=time;uniforms.strength.value=amount;uniforms.ground.value=y};
 }
 export function atmosphere(scene,world,hemi,sun){
- const streaks=shower(scene),bright=new T.Color(0xe0e4dd),grey=new T.Color(0xa6b3be);
- const noon=new T.Color(0xffefd7),storm=new T.Color(0xc9d7ea),dir=new T.Vector3();
+ const streaks=shower(scene),bright=new T.Color(0xd3dce2),grey=new T.Color(0xa4b0ba);
+ const noon=new T.Color(0xffedd3),storm=new T.Color(0xd9e1eb);
+ // The photographed sun sits at an elevation of 44 degrees after cropping.
+ // Rotate its panorama and directional light together over the course of a race.
+ const wetGround=new T.Color(0x858688);
+ const dir=new T.Vector3(),right=new T.Vector3(),up=new T.Vector3();
+ world.climate.sunRay={value:dir};
+ world.climate.hazeColor={value:scene.fog.color};
  const cards=world.cards.map(m=>[m,m.color.clone()]);
  return (race,focus)=>{
   const t=race.time,w=conditions(race.weather||'dynamic',t);
@@ -91,14 +102,24 @@ export function atmosphere(scene,world,hemi,sun){
     (!race.weather||race.weather==='dynamic')?smooth(t,27,64):0;
   u.skyMix.value=w.cloud;u.elapsed.value=t;u.wetness.value=w.wet;
   sun.color.copy(noon).lerp(storm,w.cloud);
-  sun.intensity=.69+2.53*w.light-.37*w.rain;
-  hemi.intensity=2.12+.31*w.cloud-.62*w.rain;
-  hemi.color.set(0xdce9ff).lerp(storm,w.rain);
+  sun.intensity=.82+3.03*w.light-.46*w.rain;
+  hemi.intensity=1.79+.84*w.cloud-.58*w.rain;
+  hemi.color.set(0xd6e6ff).lerp(storm,w.cloud);
+  hemi.groundColor.set(0xb9a78e).lerp(wetGround,w.wet);
   scene.fog.color.copy(bright).lerp(grey,w.cloud);
-  scene.fog.density=.0056+.0035*w.cloud+.006*w.rain;
-  sun.target.position.copy(focus);
-  dir.set(-28+6*Math.sin(t*.004),34,16+6*Math.cos(t*.004));
-  sun.position.copy(focus).add(dir);
+  scene.fog.density=.0053+.003*w.cloud+.0056*w.rain;
+  const az=2.48+t*.00007272;
+  dir.set(Math.cos(az),.98,Math.sin(az)).normalize();
+  // Snap the shadow camera to light-space texels. In particular, rail and
+  // spoke shadows should stay still while the chase camera moves forward.
+  right.set(dir.z,0,-dir.x).normalize();up.crossVectors(dir,right);
+  const target=sun.target.position.copy(focus);
+  const texel=2*sun.shadow.camera.right/sun.shadow.mapSize.x;
+  for(const axis of [right,up]){
+   const x=focus.dot(axis);
+   target.addScaledVector(axis,Math.round(x/texel)*texel-x);
+  }
+  sun.position.copy(target).addScaledVector(dir,48);
   for(const [m,c] of cards)m.color.copy(c).multiplyScalar(1.07-.15*w.cloud-.26*w.rain);
   streaks(t,w.rain,focus.y);
  };

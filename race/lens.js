@@ -10,7 +10,7 @@ export function lens(renderer){
  });
  const screen=new T.Scene(),eye=new T.OrthographicCamera(-1,1,1,-1,0,2);
  const uniforms={rgb:{value:target.texture},depthMap:{value:target.depthTexture},
-  size:{value:size},planes:{value:new T.Vector2()},focus:{value:4}};
+  size:{value:size},planes:{value:new T.Vector2()},focus:{value:4},portrait:{value:false}};
  const shader=new T.ShaderMaterial({uniforms,depthTest:false,depthWrite:false,
  vertexShader:`varying vec2 coord;
  void main(){coord=uv; gl_Position=vec4(position.xy,0.,1.);}`,
@@ -18,6 +18,7 @@ export function lens(renderer){
  uniform sampler2D rgb, depthMap;
  uniform vec2 size,planes;
  uniform float focus;
+ uniform bool portrait;
  varying vec2 coord;
  float metres(vec2 p){
   float z=texture2D(depthMap,p).x;
@@ -30,6 +31,12 @@ export function lens(renderer){
   float d=metres(coord);
   vec2 stepUV=vec2(size.y/size.x,1.)/900.;
   float blur=clamp(abs(1.-focus/d)-.36,0.,.75)*(focus<3. ? 4.1 : 2.45);
+  // Thin-lens defocus falls with focus distance. Leave room for the
+  // rider's shoulders, bars and front wheel around the focal plane.
+  if(portrait){
+   float coc=max(0.,abs(d-focus)-.51)/d;
+   blur=min(5.4,coc*12./focus);
+  }
   vec3 c=texture2D(rgb,coord).rgb;
   float wt=1.,occlusion=0.;
   for(int i=0;i<10;i++){
@@ -40,9 +47,21 @@ export function lens(renderer){
     float a=d-metres(coord+h),b=d-metres(coord-h);
     occlusion+=(absorb(a)+absorb(b))*smoothstep(.009,.049,a+b);
    }
-   if(blur>.1){
+   if(!portrait && blur>.1){
     vec2 p=coord+axis*blur;
     float w=smoothstep(.55,.95,metres(p)/d);
+    c+=texture2D(rgb,p).rgb*w;wt+=w;
+   }
+  }
+  // A denser disc is affordable on paused shots. Reject foreground
+  // samples on the far side of the silhouette to keep thin spokes crisp.
+  if(portrait && blur>.1){
+   float taps=blur>2.?32.:12.;
+   for(int i=0;i<32;i++){
+    float n=float(i)+.5;
+    if(n>taps)break;
+    vec2 p=coord+stepUV*blur*sqrt(n/taps)*vec2(cos(n*2.4),sin(n*2.4));
+    float w=smoothstep(.72,.99,metres(p)/d);
     c+=texture2D(rgb,p).rgb*w;wt+=w;
    }
   }
@@ -56,9 +75,9 @@ export function lens(renderer){
   #include <colorspace_fragment>
  }`});
  screen.add(new T.Mesh(new T.PlaneGeometry(2,2),shader));
- return (scene,camera,focus)=>{
+ return (scene,camera,focus,portrait)=>{
   renderer.getDrawingBufferSize(size);target.setSize(size.x,size.y);
-  uniforms.planes.value.set(camera.near,camera.far);uniforms.focus.value=focus;
+  uniforms.planes.value.set(camera.near,camera.far);uniforms.focus.value=focus;uniforms.portrait.value=portrait;
   renderer.setRenderTarget(target);renderer.render(scene,camera);
   renderer.setRenderTarget(null);renderer.render(screen,eye);
  };

@@ -1,3 +1,5 @@
+import {printKit} from './tailor.js';
+import {tuck} from './posture.js';
 import * as T from 'three';
 
 // Each distant rider uses the same bib, colours, cadence and wheel travel as
@@ -17,29 +19,13 @@ export function riderColours(r,paris){
 
 // Low-resolution race numbers and team markings survive the handover to
 // the middle rig. One padded atlas avoids a material swap per jersey.
-export function kitAtlas(field){
+export function kitAtlas(field,ronde){
  const canvas=document.createElement('canvas'),g=canvas.getContext('2d');
  canvas.width=1024;canvas.height=1024;
  for(const [index,r] of field.entries()){
   g.save();g.translate((index%16)*64,(index>>4)*64);
-  const base=r.bib===1?'#faf8f3':r.team.color,trim=r.team.accent;
-  const ink=new T.Color(base).getHSL({}).l>.68?'#171822':'#fff';
-  g.fillStyle=base;g.fillRect(0,0,64,64);
-  g.fillStyle=trim;g.fillRect(13,2,6,54);g.fillRect(45,2,6,54);
-  g.fillRect(0,22,64,3);
-  if(r.bib===1)for(const [i,c] of ['#1986c9','#de2426','#151516','#ffcc15','#1e9d52'].entries()){
-   g.fillStyle=c;g.fillRect(0,20+i*2,64,2);
-  }
-  g.fillStyle='#141927';g.fillRect(0,50,64,14);
-  g.textAlign='center';g.fillStyle=ink;
-  g.font='italic 900 7px sans-serif';
-  for(const x of [3,32,61])g.fillText(r.team.name.split('–')[0].toUpperCase(),x,18,21);
-  g.font='900 8px sans-serif';
-  for(const x of [21,33]){
-   g.fillStyle='#f9f8f2';g.fillRect(x,32,11,14);
-   g.fillStyle='#115490';g.fillRect(x,32,11,3);
-   g.fillStyle='#121520';g.fillText(r.bib,x+5.5,44,10);
-  }
+  g.beginPath();g.rect(0,0,64,64);g.clip();
+  g.scale(64/768,64/512);printKit(g,r,ronde,false);
   g.restore();
  }
  const atlas=new T.CanvasTexture(canvas);atlas.colorSpace=T.SRGBColorSpace;
@@ -177,7 +163,7 @@ function jerseyMaterial(atlas,air){
 // shadow per level of detail. Appending a rider never adds a draw call.
 export function peloton(scene,world,course){
  const {field,finish}=course.event;
- const atlas=kitAtlas(field),palettes=new Map();
+ const atlas=kitAtlas(field,finish!==259700),palettes=new Map();
  for(const [index,r] of field.entries()){
   const paint=riderColours(r,finish===259700);
   palettes.set(r.bib,[new T.Color(paint.skin),new T.Color(paint.color),new T.Color(paint.accent),new T.Color(paint.frame),index%16,15-(index>>4)]);
@@ -227,10 +213,17 @@ export function peloton(scene,world,course){
   local.identity();place(m.bike,p);
   local.makeTranslation(0,.017,0);place(m.shade);
   const tilt=.006*Math.sin(2*angle)+(r.sprint?.069:0);
+  // Compress the one-piece distance rig about the hoods to match
+  // the close rider’s silhouette. Solve the legs from the unscaled hip.
   local.makeRotationX(tilt);
   offset.copy(pivot).applyMatrix4(local).negate().add(pivot);
   local.setPosition(offset);
   hip.set(0,.898,-.25).applyMatrix4(local);
+  const compression=tuck(r.bib%13,r.v,r.x,r.sprint,angle);
+  const height=1-1.11*compression;
+  local.elements[5]*=height;local.elements[6]*=height;
+  offset.copy(pivot).applyMatrix4(local.setPosition(0,0,0)).negate().add(pivot);
+  local.setPosition(offset);
   place(m.body,p);
   const sin=Math.sin(angle),cos=Math.cos(angle);
   for(const k of [-1,1]){

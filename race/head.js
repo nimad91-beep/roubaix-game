@@ -37,12 +37,19 @@ export function headgear(rider,headPos,skinMat,accentColor){
   pads.sweep([[k*.081,-.016,.031,.008,.024],[k*.082,-.023,-.01,.011,.03],
    [k*.062,-.035,-.086,.008,.018],[k*.037,-.046,-.108,.008,.017],
    [0,-.055,-.113,.006,.013]],0x262731,8);
+  // Earbud and radio wire returning under the nape.
+  if(k===-1){
+   assembly.ellipsoid([-.085,-.015,-.004],[.006,.008,.006],0x383435,[0,0,0],8);
+   assembly.sweep([[-.087,-.015,-.004,.0016,.0016],[-.089,.007,-.009,.0016,.0016],
+      [-.084,.008,-.023,.0016,.0016],[-.078,-.027,-.035,.0016,.0016],
+      [-.056,-.052,-.066,.0016,.0016],[-.032,-.074,-.068,.0016,.0016],[-.008,-.081,-.033,.0016,.0016]],black,5);
+  }
   pads.rod([k*.022,-.046,-.117],[k*.042,-.04,-.11],.003,catchlight);
  }
  assembled(head,ears,cheekMat,false);
  const trim=finishType('strap',{roughness:.58,side:T.DoubleSide});
  assembled(head,assembly,trim,false);
- const visor=finishType('lens',{color:0x295a75,side:T.DoubleSide,vertexColors:false,roughness:.15});
+ const visor=finishType('lens',{color:accentColor,side:T.DoubleSide,vertexColors:false,roughness:.15});
  visor.userData.polish='lens';
  assembled(head,shield(),visor,false);
  const casing=new T.MeshPhysicalMaterial({color:accentColor,roughness:.26,clearcoat:.77,clearcoatRoughness:.16,vertexColors:true,side:T.DoubleSide});

@@ -22,17 +22,20 @@ export function chips(){
 }
 
 export function vergeMaterial(images,air){
- const m=new T.MeshStandardMaterial({map:images.earth,side:T.DoubleSide});
+ const m=new T.MeshStandardMaterial({map:images.earth,normalMap:images.farm_soilN,normalScale:new T.Vector2(.61,.61),side:T.DoubleSide});
  m.customProgramCacheKey=()=>'grassy-margin';
  m.onBeforeCompile=s=>{
   Object.assign(s.uniforms,{sward:{value:images.leafy_grass},wet:air.wetness});
   s.fragmentShader='uniform sampler2D sward; uniform float wet;\n'+s.fragmentShader.replace('#include <map_fragment>',`
    #include <map_fragment>
    vec2 st=vMapUv;
+   st.x+=.025*sin(2.31*st.y);
+   st.y+=.21*sin(.71*st.y);
    vec3 grass=texture2D(sward,st*vec2(.73,.65)).rgb;
    float border=st.x+.042*sin(3.9*st.y)+.015*sin(23.*st.y)+.34*(grass.g-.13);
-   float green=smoothstep(.018,.12,border);
-   vec3 dirt=diffuseColor.rgb*1.42+vec3(.049,.04,.031);
+   float green=smoothstep(.026,.16,border);
+   float trail=1.-smoothstep(.011,.047,abs(st.x-.056));
+   vec3 dirt=diffuseColor.rgb*(1.15-.48*trail)+vec3(.038,.033,.024);
    diffuseColor.rgb=mix(dirt,grass*vec3(.47,.85,.39),green)*(1.-wet*.39);
   `);
  };

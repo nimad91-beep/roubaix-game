@@ -41,6 +41,10 @@ export function back(p,s,f,v,theta){
  const panel=bump(v-.351,.104)*rear**2;
  const seam=bump(Math.abs(s)-.39,.036);
  p.z-=panel*(.013+.011*bump(s,.23)-.012*seam);
+ // Uneven loading, a rolled hem and ripples under the number pins.
+ p.z-=.01*rear*bump(s+.54,.21)*bump(v-.39,.12);
+ p.z-=.003*rear*bump(v-.238,.012);
+ p.z-=.0028*panel*Math.sin(32*s+7*v)*Math.sin(11*s+25*v);
  p.z-=.006*rear*bump(v-.473,.009);
  const fold=.0042*Math.sin(74*v+5*s+2*Math.cos(theta*3))*bump(v-.33,.19)*Math.abs(s)
             +.0027*Math.sin(101*v-8*s)*bump(v-.8,.1)+.004*rear*bump(v-.515,.008);
@@ -72,17 +76,17 @@ export function face(){
     const socket=bump(x-.036,.018)*bump(y,.011);
     const fold=bump(x-.014+(.035+y)*.48,.004)*bump(y+.052,.015);
     const bridge=bump(x,.0105)*bump(y+.012,.027);
-    const tip=bump(x,.012)*bump(y+.03,.008);
+    const tip=bump(x,.012)*bump(y+.03,.010);
     const wing=bump(x-.012,.006)*bump(y+.034,.005);
     const nostril=bump(x-.009,.004)*bump(y+.037,.0027);
     const width=bump(x,.019);
     const bow=y+.058+.005*(x/.023)**2;
     const lip=width*(bump(bow-.005,.0032)+bump(bow+.005,.0042));
     const corner=bump(x-.021,.005)*bump(y+.064,.007);
-    const mouth=bump(bow,.0034)*(1-T.MathUtils.smoothstep(x,.014,.024));
-    p.z+=.011*cheek-.005*hollow+.006*chin-.006*socket-.0022*fold;
-    p.z+=.021*bridge+.020*tip+.012*wing-.002*nostril;
-    p.z+=.006*bump(x,.023)*bump(y+.057,.019)+.004*lip-.003*mouth-.002*corner;
+    const mouth=bump(bow,.0058)*(1-T.MathUtils.smoothstep(x,.014,.024));
+    p.z+=.008*cheek-.003*hollow+.006*chin-.006*socket-.0022*fold;
+    p.z+=.019*bridge+.015*tip+.012*wing-.002*nostril;
+    p.z+=.006*bump(x,.023)*bump(y+.057,.019)+.004*lip-.005*mouth-.002*corner;
     p.z-=.002*bump(x,.003)*bump(y+.046,.006);
     p.x*=1+.044*bump(y+.07,.016);
     // Warm cheeks and lips with self-shadow under the nose, visor and jaw.

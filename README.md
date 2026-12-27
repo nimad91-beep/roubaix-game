@@ -2,7 +2,20 @@
 
 A playable 3D cycling prototype. Start with **Lidl–Trek / Mads Pedersen**, turn on riding assistance, and try the one-minute Roubaix velodrome sprint. Move sideways to find clear road before sprinting. Sit close behind a wheel to conserve energy. The blue bar is a short burst reserve. Release Sprint to refill it.
 
-## Roubaix 8
+## Roubaix 9
+
+[Compare Roubaix 8 and 9](builds/Compare-8-9.html?raw=true) in six matching views. Download the file and drag the divider in your browser.
+
+Save [Roubaix 9](builds/Roubaix-9.html) locally and open it in a WebGL 2 browser. The game runs offline. Try **Arenberg challenge** in rain to see water collect between stones. Choose **Carrefour to Roubaix** in sunshine to see the ruts, grass and road repairs. Pause and press **F** to orbit the rider. Close photos focus on the rider even when the verge limits camera travel.
+
+- The road has uneven wheel tracks, wet hollows, worn paint, repairs and smoother transitions into narrow sectors.
+- Riding posture changes with speed and effort. The riders have revised faces, helmets, glasses, jersey graphics and clothing details. Distant riders use simpler geometry.
+- Sun position, shadows and the panorama move together. The sky fades into the weather-dependent horizon. Trees sway with the race clock.
+- The 2024 GPX tracks are resampled every 5 m with distance corrections at key features. The Roubaix velodrome is a procedural 500 m lap. The bell and finish share the same straight.
+
+Rebuild with `node scripts/offline.mjs`. Run `node scripts/pavement.mjs`, `node scripts/rig.mjs` and `node scripts/routes-test.mjs` to check surface materials, pedal and grip alignment, and course geometry. To regenerate the profiles, download the two Cyclingstage files linked below and run `node scripts/routes.mjs roubaix.gpx flanders.gpx` from the repository root.
+
+### Previous version · Roubaix 8
 
 [Download Roubaix 8](https://github.com/nimad91-beep/roubaix-game/raw/refs/tags/v8/builds/Roubaix-8.html) and open the saved HTML in a WebGL 2 browser. The game runs offline.
 
@@ -63,7 +76,7 @@ With assistance off, release Ride to coast. Assistance supplies a steady pace an
 - Tour of Flanders 2024 offers 270.8 km in express mode or two shorter challenges. It uses the published 175-entry pre-race roster. The roadbook marks 17 climbs and seven separate flat cobbled features. Mixed-surface climb lengths and the start of each climb are approximate.
 - Express mode advances the route by 38 metres per metre ridden on normal roads and 19 on featured sections. The last 800 metres in Roubaix are uncompressed. The Carrefour and Flemish final-climbs stages have their own compression. Riders still interact in physical metres.
 - The simulation uses lane clearance, wheel distance, gradient, surface penalties and two energy stores. Rankings are determined by simulated crossing time. All entries are simulated. The renderer uses simpler models for more distant riders, with simplified kits, original game ratings and generic 3D models. AI tactics and energy use are game approximations.
-- The renderer samples GPS-derived headings and altitudes at 20 m intervals normalized to race distance. It smooths turns, approximates the Arenberg slowdown, builds the last lap procedurally and streams 40 m chunks. Local bends, geology, crowd placement, buildings, the mill and stadium geometry are illustrative. This is stylized 3D, without photogrammetry, exact streets or scanned athletes. Real-distance mode preserves distance, not survey-grade geography. Race images and video were used only as visual references.
+- The renderer samples GPS-derived headings and altitudes at 5 m intervals calibrated to race distance. It smooths turns, approximates the Arenberg slowdown, builds the last lap procedurally and streams 40 m chunks. Local bends, geology, crowd placement, buildings, the mill and stadium geometry are illustrative. This is stylized 3D, without photogrammetry, exact streets or scanned athletes. The 5 m sampling interval describes storage resolution. Accuracy depends on the source tracks and smoothing. Race images and video were used only as visual references.
 
 ## Checkpoints and tests
 

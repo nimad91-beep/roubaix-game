@@ -1,7 +1,7 @@
 import * as france from './profile.js';
 import * as belgium from './belgium.js';
 import {teams as prTeams,field as prField} from './field.js';
-import {SECTORS as pave} from './course.js';
+import {SECTORS as pave,roadWidth,finish,track} from './course.js';
 
 // Summit distances from the 2024 roadbook. Run-ins and surface lengths
 // are approximations, especially on mixed cobble/asphalt climbs.
@@ -32,15 +32,14 @@ const belgianField=belgianTeams.flatMap(team=>team.riders.map(([bib,name])=>{
  return {bib,name,team,stamina:known?.stamina??(bib%10===1?10:7+bib%3),
  stones:known?.stones??(bib%10===1?9:6+bib%4),kick:known?.kick??(6+bib%4)};
 }));
-export const paris={...france,teams:prTeams,field:prField,features:pave,finish:259700,track:258900};
+export const paris={...france,teams:prTeams,field:prField,features:pave,finish,track,
+ // The track banks across the lane, with no longitudinal elevation gain.
+ altitude:m=>france.altitude(Math.min(m,track)),
+ slope:m=>m>=track?0:france.slope(m)*Math.min(1,(track-m)/50)
+};
 export const ronde={...belgium,teams:belgianTeams,field:belgianField,features:[...hills,...flats].sort((a,b)=>a.start-b.start),finish:270800,track:Infinity};
 for(const e of [paris,ronde]){
  e.sector=m=>e.features.find(s=>m>=s.start&&m<s.end);
  e.next=m=>e.features.find(s=>s.start>m);
- e.width=m=>{
-  const s=e.sector(m);
-  if(s)return 4.5-Math.max(0,s.stars-1)*.31;
-  const a=e.next(m);
-  return a&&a.start-m<100?4.5-Math.max(0,a.stars-1)*.31+(a.start-m)*.025:7;
- };
+ e.width=m=>roadWidth(e.features,m);
 }
