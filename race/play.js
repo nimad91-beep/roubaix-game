@@ -116,13 +116,26 @@ function schedule(){
 }
 $('openPhoto').onclick=()=>{
  $('overlay').hidden=$('hud').hidden=true;photo.hidden=false;
+ $('aerial').textContent='Aerial';
  shot={angle:0,radius:3.85,eye:1.55};shoot();
 };
 $('closePhoto').onclick=()=>{
  photo.hidden=true;drag=null;$('overlay').hidden=$('hud').hidden=false;render(race,view);
 };
 $('angle').onclick=()=>{shot.angle+=Math.PI/4;shoot()};
-$('zoom').onclick=()=>{shot.radius=shot.radius>3?2.45:shot.radius>2?1.8:4.7;shoot()};
+$('aerial').onclick=()=>{
+ if(shot.high){
+  shot=shot.previous;
+  $('aerial').textContent='Aerial';
+ }else{
+  shot={high:true,previous:shot,angle:shot.angle+.54,radius:15,eye:13};
+  $('aerial').textContent='Rider';
+ }
+ shoot();
+};
+$('zoom').onclick=()=>{
+ if(shot.high){shot.radius=shot.radius===15?9:shot.radius===9?21:15;shoot();return}
+ shot.radius=shot.radius>3?2.45:shot.radius>2?1.8:4.7;shoot()};
 canvas.onpointerdown=e=>{
  if(photo.hidden)return;
  canvas.setPointerCapture(e.pointerId);
@@ -131,7 +144,8 @@ canvas.onpointerdown=e=>{
 canvas.onpointermove=e=>{
  if(!drag||photo.hidden)return;
  shot.angle=drag.a+(e.clientX-drag.x)*6/innerWidth;
- shot.eye=Math.max(.31,Math.min(5,drag.h+(e.clientY-drag.y)*5/innerHeight));
+ const change=(e.clientY-drag.y)/innerHeight;
+ shot.eye=shot.high?Math.max(7,Math.min(25,drag.h+change*23)):Math.max(.31,Math.min(5,drag.h+change*5));
  schedule();
 };
 canvas.onlostpointercapture=()=>drag=null;
