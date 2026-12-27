@@ -33,3 +33,15 @@ const launch=new Race(modes[0],21,true),place=launch.place;
 for(let i=0;i<100;i++)launch.tick(.04,{sprint:true});
 assert(launch.place<place);
 console.log('Arenberg sprint after four seconds',place,'to',launch.place);
+for(const sign of [-1,1]){
+ const {race,p,other}=setup(false,separation(0),0);
+ other.stamina=1;
+ let crank=p.crank;
+ for(let i=0;i<100;i++){
+  race.tick(.04,{steer:i<9?sign:0,pedal:true});
+  assert.notEqual(p.crank,crank);
+  crank=p.crank;
+ }
+ assert(p.lane*sign>.56&&p.x>other.x);
+}
+console.log('Continuous pedalling through left and right passes verified.');

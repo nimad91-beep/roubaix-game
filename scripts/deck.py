@@ -20,6 +20,12 @@ with sync_playwright() as pw:
  p.goto('http://127.0.0.1/roubaix.html')
  p.wait_for_function('document.querySelector("#note").textContent.includes("Steer")')
  def press(i):p.evaluate('i=>window.press(i)',i)
+ if p.locator('#language').count():
+  p.select_option('#language','da')
+  assert 'Vælg løb' in p.locator('label[for=mode]').text_content()
+  assert 'F i pausen' in p.locator('#guide').text_content()
+  p.select_option('#language','en')
+  assert 'Choose your race' in p.locator('label[for=mode]').text_content()
  p.select_option('#quality','deck');p.focus('#mode');press(15)
  assert p.input_value('#mode')=='1'
  print('menu ok',flush=True)
@@ -30,6 +36,11 @@ with sync_playwright() as pw:
   p.evaluate('i=>controller.buttons[i].pressed=false',button)
   p.wait_for_function('document.querySelector("#draft").textContent!=="Sprint!"')
   print('sprint on and off',button,flush=True)
+ if p.locator('#names').count():
+  p.evaluate("controller.axes[0]=.65;controller.buttons[3].pressed=true")
+  p.wait_for_function("""document.querySelectorAll('#names span:not([hidden])').length>0 &&
+   ['ArrowRight','ArrowUp'].every(k=>document.querySelector('[data-key='+k+']').classList.contains('on'))""")
+  p.evaluate("controller.axes[0]=0;controller.buttons[3].pressed=false")
  sprint(0)
  press(2);press(9);p.wait_for_selector('#overlay')
  p.screenshot(path=os.getenv('CONTROLS_IMAGE','Controls-7.jpg'),quality=93)

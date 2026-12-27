@@ -1,3 +1,5 @@
+import {nameplates} from './names.js';
+import {t,languages,decimal} from './language.js';
 import {conditions} from './weather.js';
 import {controller} from './controls.js';
 import {paris,ronde} from './events.js';
@@ -40,12 +42,18 @@ function continueRide(){
 $('continue').onclick=continueRide;
 addEventListener('pagehide',()=>{if(playing)checkpoint()});
 function fill(id,items){$(id).replaceChildren(...items.map(([name,value])=>new Option(name,value)))}
-const durations=['4–5 min','1 min','6 min','5 min','12–15 min','6–8 hours','7 min','2 min','10–13 min'];
-fill('mode',modes.map(([n],i)=>[n+'  ·  '+durations[i],i]));
+const durations=['4–5 min','1 min','6 min','5 min','12–15 min',t('6–8 hours'),'7 min','2 min','10–13 min'];
+function modeList(){
+ const mode=$('mode').value||'0';
+ fill('mode',modes.map(([n],i)=>[t(n)+'  ·  '+t(durations[i]),i]));
+ $('mode').value=mode;
+}
+languages($('language'),()=>{modeList();choose();instructions();continuation();setView(view)});
+modeList();
 
 function ratings(){
  const r=field.find(r=>r.bib===+$('rider').value);
- $('ratings').innerHTML=['Cobbles '+r.stones,'Endurance '+r.stamina,'Sprint '+r.kick].map(t=>'<span>'+t+'</span>').join('');
+ $('ratings').innerHTML=[t('Cobbles ')+r.stones,t('Endurance ')+r.stamina,'Sprint '+r.kick].map(t=>'<span>'+t+'</span>').join('');
  $('team').style.borderLeft='6px solid '+r.team.color;
 }
 function riders(){
@@ -57,11 +65,11 @@ function choose(){
  const previous=field.find(r=>r.bib===+$('rider').value)?.name||'Mads Pedersen';
  event=f?ronde:paris;
  ({teams,field,trace}=event);
- $('edition').textContent=f?'Ronde van Vlaanderen  /  31 March 2024':'Paris–Roubaix  /  07 April 2024';
+ $('edition').textContent=f?t('Ronde van Vlaanderen  /  31 March 2024'):t('Paris–Roubaix  /  07 April 2024');
  $('title').textContent=f?'RONDE':'ROUBAIX';
- $('routeName').textContent=f?'Antwerp to Oudenaarde  ·  270.8 km  ·  17 climbs':'Compiègne to Roubaix  ·  259.7 km  ·  29 sectors';
- $('count').textContent='Place / '+field.length;
- $('caption').innerHTML=f?'<small class="gold">Climb 16</small>Oude Kwaremont':'<small class="gold">Sector 19 / ★★★★★</small>Trouée d’Arenberg';
+ $('routeName').textContent=f?t('Antwerp to Oudenaarde  ·  270.8 km  ·  17 climbs'):t('Compiègne to Roubaix  ·  259.7 km  ·  29 sectors');
+ $('count').textContent=t('Place / ')+field.length;
+ $('caption').innerHTML=f?'<small class="gold">'+t('Climb 16')+'</small>Oude Kwaremont':'<small class="gold">'+t('Sector 19')+' / ★★★★★</small>Trouée d’Arenberg';
  fill('team',teams.map((t,i)=>[t.name+(t.world?'':'  ·  ProTeam'),i]));
  const rider=field.find(r=>r.name===previous)||field[0];
  $('team').value=teams.indexOf(rider.team);riders();$('rider').value=rider.bib;ratings();
@@ -72,7 +80,7 @@ choose();
 $('mode').onchange=()=>{const old=event;choose();if(old!==event)preview()};
 $('trace').setAttribute('points',trace.map(p=>p.join(',')).join(' '));
 function instructions(){
- $('note').textContent=$('assist').checked?'Steer into a gap, then hold Sprint to pass. Follow another rider to save energy.':'Hold Ride to pedal. Release to recover. Use the arrows to find a wheel or move out to pass.';
+ $('note').textContent=$('assist').checked?t('Steer into a gap, then hold Sprint to pass. Follow another rider to save energy.'):t('Hold Y, R2 or W to pedal while steering. Release to coast.');
 }
 $('assist').onchange=instructions;
 $('quality').onchange=()=>{preview();$('quality').focus()};
@@ -83,8 +91,11 @@ function preview(){
  const demo=event===paris?new Race(['Arenberg',164660,165100,1],21):new Race(['Oude Kwaremont',251970,252300,1,ronde],131);
  demo.handheld=$('quality').value==='deck';demo.weather=$('weather').value;render(demo,-1);instructions();
  $('mode').focus({preventScroll:true});
+ continuation();
+}
+function continuation(){
  const state=saved();$('continue').hidden=!state;
- if(state)$('continue').textContent='Continue · '+modes[state.mode][0]+' · '+Math.floor(state.time/60)+' min';
+ if(state)$('continue').textContent=t('Continue · ')+t(modes[state.mode][0])+' · '+Math.floor(state.time/60)+' min';
 }
 function start(){
  $('start').blur();keys.clear();setView(0);savedAt=0;
@@ -100,10 +111,10 @@ function pause(){
  if(!race||!playing)return;
  checkpoint();playing=false;keys.clear();cancelAnimationFrame(frame);
  const p=race.player,done=p.done;
- $('tag').textContent=race.course.title+' · '+conditions(race.weather,race.time).label;
- $('heading').textContent=done?(race.place===1?'Victory!':'Finished in place '+race.place):'Race paused';
- $('detail').textContent=done?p.name+' · '+Math.floor(done/60)+' min '+Math.floor(done%60)+' s · '+(race.place===1?'First over the line':(done-race.results[0].done).toFixed(1)+' s behind '+race.results[0].name):
- (race.assist?'Assist on · Your rider pedals and follows wheels automatically. Hold R2 for extra effort.':'Assist off · Hold R2 to ride. Release to coast and recover.')+' Sprint uses the blue bar.';
+ $('tag').textContent=t(race.course.title)+' · '+t(conditions(race.weather,race.time).label);
+ $('heading').textContent=done?(race.place===1?t('Victory!'):t('Finished in place ')+race.place):t('Race paused');
+ $('detail').textContent=done?p.name+' · '+Math.floor(done/60)+' min '+Math.floor(done%60)+' s · '+(race.place===1?t('First over the line'):decimal(done-race.results[0].done)+t(' s behind ')+race.results[0].name):
+ (race.assist?t('Assist on · Your rider pedals and follows wheels automatically. Hold Y or R2 for extra effort.'):t('Assist off · Hold Y or R2 to ride. Release to coast and recover.'))+t(' Sprint uses the blue bar.');
  const [x,y]=trace[Math.max(0,Math.min(trace.length-1,Math.round(p.m/500)))];
  $('dot').setAttribute('cx',x);$('dot').setAttribute('cy',y);
  $('overlay').hidden=false;$('resume').hidden=!!done;
@@ -116,8 +127,8 @@ let lastView=0;
 function setView(i){
  view=i;
  if(i!==3)lastView=i;
- $('viewName').textContent=viewNames[i];
- $('camera').setAttribute('aria-label','View · '+viewNames[i]+'. Switch to '+viewNames[(i+1)%viewNames.length]);
+ $('viewName').textContent=t(viewNames[i]);
+ $('camera').setAttribute('aria-label',t('View · ')+t(viewNames[i])+t('. Switch to ')+t(viewNames[(i+1)%viewNames.length]));
 }
 $('camera').onclick=()=>setView((view+1)%viewNames.length);
 $('camera').addEventListener('peloton',()=>setView(view===3?lastView:3));
@@ -141,13 +152,13 @@ function toggleWide(peloton){
  shot=returnToRider?close:peloton
   ?{high:true,peloton:true,angle:0,radius:1,eye:1,previous:close}
   :{high:true,angle:close.angle+.54,radius:15,eye:13,previous:close};
- $('aerial').textContent=shot.high&&!shot.peloton?'Rider':'Aerial';
- $('peloton').textContent=shot.peloton?'Rider':'Peloton';
+ $('aerial').textContent=shot.high&&!shot.peloton?t('Rider'):t('Aerial');
+ $('peloton').textContent=shot.peloton?t('Rider'):t('Peloton');
  shoot();
 }
 $('openPhoto').onclick=()=>{
  $('overlay').hidden=$('hud').hidden=true;photo.hidden=false;
- $('aerial').textContent='Aerial';$('peloton').textContent='Peloton';
+ $('aerial').textContent=t('Aerial');$('peloton').textContent=t('Peloton');
  shot={angle:0,radius:3.85,eye:1.55};
  if(view===3)toggleWide(true);else shoot();
 };
@@ -211,19 +222,19 @@ addEventListener('keydown',e=>{
 });
 addEventListener('keyup',e=>keys.delete(e.code));
 addEventListener('blur',pause);document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
-const dist=m=>m>=1000?(m/1000).toFixed(1)+' km':Math.max(0,Math.round(m))+' m';
+const dist=m=>m>=1000?decimal(m/1000)+' km':Math.max(0,Math.round(m))+' m';
 function hud(input){
  const {sector,next,track,altitude}=event;
  const p=race.player,c=race.course,m=Math.max(c.start,Math.min(p.m,c.end)),s=sector(m),a=next(m);
  $('place').textContent=race.place;$('speed').textContent=Math.round(p.v*3.6);
  $('energy').style.width=p.energy+'%';$('kick').style.width=p.kickLeft+'%';
  $('progress').style.width=Math.min(100,Math.max(0,100*(m-c.start)/(c.end-c.start)))+'%';
- $('draft').textContent=p.sprint?'Sprint!':p.draft>.15?'Draft  '+Math.round(p.draft*100)+'%':race.place===1?'Leading':'In the wind';
- $('distance').textContent=dist(c.end-m)+' left  ·  '+Math.round(altitude(m))+' m  ·  '+conditions(race.weather,race.time).label+'  ·  '+Math.floor(race.time/60)+':'+String(Math.floor(race.time%60)).padStart(2,'0');
- $('zone').textContent=m>=track?(m>=259200?'Velodrome · final lap':'Velodrome · bell ahead'):s?'#'+s.num+'  '+s.name+'  '+'★'.repeat(s.stars):a&&a.start<c.end?a.name+' in '+dist(a.start-m):c.end===259700?'Roubaix · velodrome ahead':c.end===270800?'Oudenaarde':'Finish ahead';
- const hint=p.energy<12?'Ease off and recover':p.kickLeft<4?'Release Sprint to recharge':race.time<7?(race.assist?'Pedalling for you • Steer to pass':'Hold Ride or W to pedal'):event===paris&&p.m>164290&&p.m<164400?'Arenberg chicane':c.goal-p.x<185?'Sprint for the line!':'';
+ $('draft').textContent=p.sprint?'Sprint!':p.draft>.15?t('Draft  ')+Math.round(p.draft*100)+'%':race.place===1?t('Leading'):t('In the wind');
+ $('distance').textContent=dist(c.end-m)+t(' left  ·  ')+Math.round(altitude(m))+' m  ·  '+t(conditions(race.weather,race.time).label)+'  ·  '+Math.floor(race.time/60)+':'+String(Math.floor(race.time%60)).padStart(2,'0');
+ $('zone').textContent=m>=track?(m>=259200?t('Velodrome · final lap'):t('Velodrome · bell ahead')):s?'#'+s.num+'  '+s.name+'  '+'★'.repeat(s.stars):a&&a.start<c.end?a.name+t(' in ')+dist(a.start-m):c.end===259700?t('Roubaix · velodrome ahead'):c.end===270800?'Oudenaarde':t('Finish ahead');
+ const hint=p.energy<12?t('Ease off and recover'):p.kickLeft<4?t('Release Sprint to recharge'):race.time<7?(race.assist?t('Pedalling for you • Steer to pass'):t('Hold Y, R2 or W to pedal')):event===paris&&p.m>164290&&p.m<164400?t('Arenberg chicane'):c.goal-p.x<185?t('Sprint for the line!'):'';
  $('hint').textContent=hint;$('hint').hidden=!hint;
- const deck=padState(),held={ArrowLeft:deck.steer<0,ArrowRight:deck.steer>0,ArrowUp:deck.pedal,ArrowDown:deck.brake,ShiftLeft:input.sprint};
+ const deck=padState(),held={ArrowLeft:deck.steer<0,ArrowRight:deck.steer>0,ArrowUp:input.pedal,ArrowDown:deck.brake,ShiftLeft:input.sprint};
  document.querySelectorAll('[data-key]').forEach(b=>b.classList.toggle('on',keys.has(b.dataset.key)||held[b.dataset.key]));
 }
 function loop(t){
@@ -242,8 +253,8 @@ function loop(t){
  if(race.player.done)pause();else frame=requestAnimationFrame(loop);
 }
 try{
- render=display(document.querySelector('canvas'));preview();
+ render=display(document.querySelector('canvas'),nameplates($('names')));preview();
 }catch(e){
- $('error').hidden=false;$('error').textContent='Unable to start 3D. Open in a WebGL-enabled browser. '+e.message;
+ $('error').hidden=false;$('error').textContent=t('Unable to start 3D. Open in a WebGL-enabled browser. ')+e.message;
  throw e;
 }

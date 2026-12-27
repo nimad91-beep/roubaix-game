@@ -120,8 +120,9 @@ export class Race{
    if(me&&steer)r.holdLine=this.time+1.15;
    const chase=auto&&!steer&&!(r.holdLine>this.time);
    let target=r.lane;
-   if(chase&&wheel&&draft>.2&&!r.sprint)target=wheel.lane;
-   if(chase&&block&&gap<4.2&&(r.sprint||r.v>block.v+.4)){
+   const passing=r.sprint||(me&&input.pedal);
+   if(chase&&wheel&&draft>.2&&!passing)target=wheel.lane;
+   if(chase&&block&&gap<4.2&&(passing||r.v>block.v+.4)){
     target=me?passingLine(pack,i,r,block,margin):block.lane+(block.lane>0?-.78:.78);
    }
    const side=steer?steer*2.15:clamp((target-r.lane)*4,-1.55,1.55);

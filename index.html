@@ -84,12 +84,17 @@ button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3
 @media(max-width:850px){#camera{font-size:13px;padding:10px;min-width:82px;gap:5px}}
 @media(max-width:720px){#photoHelp{display:none}#photo button{font-size:12px;padding:9px 10px}}
 @media(max-width:550px){#photo{display:grid;grid-template-columns:repeat(3,1fr);padding-inline:10px}#photo br{display:none}#photo button{min-height:44px}}
+#language{width:auto;margin:0;padding:5px 9px;font-size:14px}
+#mast{display:flex;align-items:center;justify-content:space-between;gap:7px}
+#names{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#names span{position:absolute;top:0;left:0;white-space:nowrap;font:bold 12px/20px Arial;background:#0a131fec;border-left:4px solid;border-radius:4px;padding:0 7px;box-shadow:0 1px 3px #0005}
+#names span:after{content:"";position:absolute;left:calc(50% - 6px);bottom:-5px;border:5px solid transparent;border-top-color:#0a131fec;border-bottom:0}
 </style>
 </head>
 <body>
 <canvas></canvas>
 <section id="menu"><main>
-<small id="edition" class="gold">Paris–Roubaix &nbsp; / &nbsp; 07 April 2024</small>
+<div id="mast"><small id="edition" class="gold">Paris–Roubaix &nbsp; / &nbsp; 07 April 2024</small><select id="language" aria-label="Language / Sprog"><option value="en">English</option><option value="da">Dansk</option></select></div>
 <h1 id="title">ROUBAIX</h1>
 <p id="routeName">Compiègne to Roubaix &nbsp; · &nbsp; 259.7 km &nbsp; · &nbsp; 29 sectors</p>
 <label for="mode">Choose your race</label><select id="mode"></select>
@@ -104,7 +109,7 @@ button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3
 <button id="continue" hidden style="margin-top:8px;width:100%"></button>
 <div id="menuPad">D-pad ↑ ↓ to move · ← → to change · A to select · Menu to start</div><p id="note">Loading the course…</p>
 </main><div id="caption"><small class="gold">Sector 19 &nbsp; / &nbsp; ★★★★★</small>Trouée d’Arenberg</div></section>
-<section id="hud" hidden>
+<section id="hud" hidden><div id="names" aria-hidden="true"></div>
 <div class="top">
 <div id="metrics" class="panel">
 <div class="row between"><div><small>km/h</small><b class="big" id="speed"></b></div><div><small id="count">Place / 172</small><b class="big gold" id="place"></b></div></div>
@@ -124,7 +129,7 @@ button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3
 <thead><tr><th>Action</th><th>Deck / Gamepad</th><th>Keyboard</th></tr></thead>
 <tbody>
 <tr><td>Steer</td><td>Left stick / ← →</td><td>A D / ← →</td></tr>
-<tr><td>Pedal harder</td><td>R2 / ↑</td><td>W / ↑</td></tr>
+<tr><td>Pedal</td><td>Y / R2 / ↑</td><td>W / ↑</td></tr>
 <tr><td>Brake</td><td>L2 / B / ↓</td><td>S / ↓</td></tr>
 <tr><td>Hold to sprint</td><td id="sprintPad">A / L1</td><td>Shift / Enter / Space</td></tr>
 <tr><td>Change view</td><td>X / R1</td><td>C</td></tr>

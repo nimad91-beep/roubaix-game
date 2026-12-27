@@ -1,6 +1,7 @@
+import {t} from './language.js';
 const buttons=['A','B','X','Y','L1','R1','L2','R2','View','Menu','L3','R3','↑','↓','←','→'];
 const axis=n=>Math.abs(n)>.18?Math.sign(n)*Math.min(1,(Math.abs(n)-.18)/.82):0;
-const name=i=>buttons[i]||'Button '+i;
+const name=i=>buttons[i]||t('Button ')+i;
 export function read(pad,extra=-1){
  const held=new Set();
  pad?.buttons.forEach((b,i)=>{if(b.pressed||b.value>.17)held.add(name(i))});
@@ -9,7 +10,7 @@ export function read(pad,extra=-1){
  // action. Menu navigation and the photo controls still read the raw pad.
  const down=b=>held.has(b)&&b!==name(extra);
  const steer=down('←')?-1:down('→')?1:x;
- return {held,x,y,steer,pedal:down('R2')||down('↑'),brake:down('L2')||down('B')||down('↓'),sprint:held.has('A')||held.has('L1')||held.has(name(extra))};
+ return {held,x,y,steer,pedal:down('Y')||down('R2')||down('↑'),brake:down('L2')||down('B')||down('↓'),sprint:held.has('A')||held.has('L1')||held.has(name(extra))};
 }
 
 export function controller($,screen,disconnect){
@@ -21,7 +22,7 @@ export function controller($,screen,disconnect){
  label();
  function bind(on){
   binding=on;
-  $('bindSprint').textContent=on?'Cancel':'Bind sprint';
+  $('bindSprint').textContent=on?t('Cancel'):t('Bind sprint');
  }
  $('bindSprint').onclick=()=>bind(!binding);
  const set=(id,msg)=>{if($(id).textContent!==msg)$(id).textContent=msg};
@@ -38,13 +39,13 @@ export function controller($,screen,disconnect){
   const mode=screen();
   if(mode!=='pause'&&binding)bind(false);
   if(!active){
-   if(mode==='pause')set('padStatus','No gamepad detected · Press a face button or check your Steam Input layout.');
+   if(mode==='pause')set('padStatus',t('No gamepad detected · Press a face button or check your Steam Input layout.'));
    prev=new Set();previousDir='';return;
   }
   const {held,x,y,p}=active;
   const tap=b=>held.has(b)&&!prev.has(b);
   if(binding){
-   set('padStatus','Press the sprint button now · A resets · Menu cancels');
+   set('padStatus',t('Press the sprint button now · A resets · Menu cancels'));
    const i=p.buttons.findIndex((b,j)=>tap(name(j)));
    if(i>=0){
     if(i!==9){
@@ -76,8 +77,8 @@ export function controller($,screen,disconnect){
    else if(tap('L1')||move&&dir==='left')$('angle').dispatchEvent(new Event('reverse'));
   }else{
    if(mode==='pause'){
-    const status=[...held,x?'Stick '+(x<0?'←':'→'):'',y?'Stick '+(y<0?'↑':'↓'):''].filter(Boolean).join(' + ');
-    set('padStatus',(p.mapping==='standard'?'Gamepad connected':'Non-standard layout')+' · '+(status||'Press a button to test'));
+    const status=[...held,x?t('Stick ')+(x<0?'←':'→'):'',y?t('Stick ')+(y<0?'↑':'↓'):''].filter(Boolean).join(' + ');
+    set('padStatus',(p.mapping==='standard'?t('Gamepad connected'):t('Non-standard layout'))+' · '+(status||t('Press a button to test')));
    }
    const items=Array.from($(mode==='pause'?'overlay':'menu').querySelectorAll('select,input,button')).filter(b=>b.getClientRects().length&&!b.disabled);
    let i=items.indexOf(document.activeElement);

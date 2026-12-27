@@ -37,3 +37,14 @@ assert(read(pad(16),16).sprint);
 const both=pad(0);
 both.buttons[7]={pressed:true,value:1};
 assert(read(both).pedal&&read(both).sprint);
+for(const button of [3,7]){
+ for(const sign of [-1,1]){
+  const stick=read(pad(button,sign));
+  assert(stick.pedal&&!stick.brake&&!stick.sprint&&stick.steer===sign);
+  const digital=pad(button);
+  digital.buttons[sign<0?14:15]={pressed:true,value:1};
+  assert(read(digital).pedal&&read(digital).steer===sign);
+ }
+}
+assert(!read(pad(3),3).pedal);
+assert(read(pad(3),3).sprint);

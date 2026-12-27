@@ -2,7 +2,17 @@
 
 A playable 3D cycling prototype. Start with **Lidl–Trek / Mads Pedersen**, turn on riding assistance, and try the one-minute Roubaix velodrome sprint. Move sideways to find clear road before sprinting. Sit close behind a wheel to conserve energy. The blue bar is a short burst reserve. Release Sprint to refill it.
 
-## Roubaix 10
+## Roubaix 11
+
+[Download the standalone HTML](builds/Roubaix-11.html?raw=true) and open it in a WebGL 2 browser. Choose **English** or **Dansk** beside the race date. The browser remembers the language when local storage is available.
+
+Hold **Y** or **R2** to pedal while moving the left stick or pressing left or right on the D-pad. On keyboard, keep **W** down while steering with **A** and **D**. With assistance on, holding the pedal button asks the rider to look for passing room. Steering takes priority. **A** on the controller still sprints. A custom Sprint binding overrides that button's normal race action.
+
+Up to five other riders within 14 metres have name labels with a team colour. Labels yield to the HUD and other labels and disappear in photo mode.
+
+Run `node scripts/controls.mjs` and `node scripts/passing.mjs` to check simultaneous steering and pedalling with both steering directions.
+
+### Previous version · Roubaix 10
 
 Download [the standalone HTML](builds/Roubaix-10.html?raw=true) and open it in a WebGL 2 browser. On Steam Deck select **Handheld** graphics. Hold **A** or **L1** to sprint. The Sprint button lights up when the game receives the input. **Sprint!** appears when the rider makes the effort. Release to refill the blue bar.
 
@@ -69,7 +79,7 @@ From the repository root, run `python3 -m http.server 8000` and open [the game](
 
 | Action | Keyboard | Touch | Standard gamepad |
 |---|---|---|---|
-| Pedal | W / ↑ | Ride | R2 / RT or ↑ |
+| Pedal | W / ↑ | Ride | Y, R2 / RT or ↑ |
 | Change line | A / D or ← / → | Arrows | Left stick or D-pad ← → |
 | Sprint | Shift / Enter / Space | Sprint | A / L1 |
 | Brake | S / ↓ | Brake | L2 / LT, B or ↓ |

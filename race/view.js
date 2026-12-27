@@ -122,7 +122,7 @@ function bunch(scene,world,course){
   }
  };
 }
-export function display(canvas){
+export function display(canvas,labels){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
  renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.55));
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
@@ -191,6 +191,7 @@ export function display(canvas){
   light(race,focus);
   world.update(s,camera,wide||!!view.high);draw(race,preview,typeof view==='object',wide,camera.position);
   if(compact)renderer.render(scene,camera);else expose(scene,camera,distance,portrait);
+  if(!preview&&typeof view!=='object')labels?.(race,camera,world.at);
  }
  return render;
 }

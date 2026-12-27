@@ -1,0 +1,66 @@
+const da={
+ 'Roubaix / The Hell of the North':'Roubaix / Helvedet i nord',
+ 'Choose your race':'Vælg løb','Team':'Hold','Rider':'Rytter','Weather':'Vejr','Graphics':'Grafik',
+ 'Changing skies':'Skiftende vejr','Sunny and dry':'Solrigt og tørt','Overcast':'Overskyet','Heavy rain':'Kraftig regn',
+ 'Full detail':'Alle detaljer','Handheld':'Håndholdt','Help me pedal and follow wheels':'Hjælp mig med at træde i pedalerne og ligge på hjul',
+ 'Start race':'Start løb','Loading the course…':'Indlæser ruten…',
+ 'D-pad ↑ ↓ to move · ← → to change · A to select · Menu to start':'Styrekryds ↑ ↓ flyt · ← → skift · A vælg · Menu start',
+ 'Energy':'Energi','Chase':'Bagfra','High':'Oppefra','Peloton':'Feltet','Brake':'Brems','Ride':'Træd',
+ 'Action':'Handling','Deck / Gamepad':'Deck / controller','Keyboard':'Tastatur','Steer':'Styr','Left stick / ← →':'Venstre pind / ← →',
+ 'Pedal':'Træd i pedalerne','Hold to sprint':'Hold for at sprinte','Change view':'Skift kamera','Peloton view':'Vis feltet',
+ 'Pause / resume':'Pause / fortsæt','Photo mode':'Fototilstand','Y while paused':'Y i pausen','F while paused':'F i pausen','Checking controller…':'Tjekker controller…',
+ 'Menus · ↑ ↓ move ← → change A select B resume':'Menuer · ↑ ↓ flyt · ← → skift · A vælg · B fortsæt',
+ 'Resume':'Fortsæt','Bind sprint':'Vælg sprintknap','Race again':'Kør igen','Choose another race':'Vælg et andet løb',
+ 'Drag to orbit · L1 / R1 rotate · X zoom · Y aerial · V / View peloton · A save · B back':'Træk for at dreje · L1 / R1 drej · X zoom · Y oppefra · V / View feltet · A gem · B tilbage',
+ 'Angle':'Vinkel','Aerial':'Oppefra','Save photo':'Gem foto','Back':'Tilbage','Cancel':'Annuller',
+ 'Change camera (C) · Toggle peloton (V)':'Skift kamera (C) · Vis eller skjul feltet (V)',
+ 'Arenberg challenge':'Arenberg-udfordringen','Velodrome sprint':'Spurt på velodromen','Carrefour to Roubaix':'Carrefour til Roubaix',
+ 'Full route · express':'Hele ruten · ekspres','Full route · real distance':'Hele ruten · fuld distance',
+ 'Flanders · final climbs':'Flandern · sidste stigninger','Flanders · Koppenberg':'Flandern · Koppenberg','Flanders · full express':'Flandern · hele ruten i ekspresfart',
+ '6–8 hours':'6–8 timer','Cobbles ':'Brosten ','Endurance ':'Udholdenhed ',
+ 'Ronde van Vlaanderen  /  31 March 2024':'Flandern Rundt  /  31. marts 2024','Paris–Roubaix  /  07 April 2024':'Paris–Roubaix  /  7. april 2024',
+ 'Antwerp to Oudenaarde  ·  270.8 km  ·  17 climbs':'Antwerpen til Oudenaarde  ·  270,8 km  ·  17 stigninger',
+ 'Compiègne to Roubaix  ·  259.7 km  ·  29 sectors':'Compiègne til Roubaix  ·  259,7 km  ·  29 sektorer',
+ 'Place / ':'Plads / ','Climb 16':'Stigning 16','Sector 19':'Sektor 19',
+ 'Steer into a gap, then hold Sprint to pass. Follow another rider to save energy.':'Styr ind i et hul, og hold Sprint nede for at overhale. Læg dig på hjul for at spare energi.',
+ 'Hold Y, R2 or W to pedal while steering. Release to coast.':'Hold Y, R2 eller W nede for at træde, mens du styrer. Slip for at rulle i frihjul.',
+ 'Continue · ':'Fortsæt · ','Rain':'Regn','Drying road':'Vejen tørrer','Sunshine':'Solskin','Victory!':'Sejr!',
+ 'Finished in place ':'Din placering blev nr. ','Race paused':'Løbet er sat på pause','First over the line':'Først over stregen',' s behind ':' sek. efter ',
+ 'Assist on · Your rider pedals and follows wheels automatically. Hold Y or R2 for extra effort.':'Hjælp slået til · Din rytter træder og lægger sig på hjul automatisk. Hold Y eller R2 nede for at træde hårdere.',
+ 'Assist off · Hold Y or R2 to ride. Release to coast and recover.':'Hjælp slået fra · Hold Y eller R2 nede for at træde. Slip for at spare kræfter.',
+ ' Sprint uses the blue bar.':' Sprint bruger den blå bjælke.',
+ 'View · ':'Visning · ','. Switch to ':'. Skift til ','Draft  ':'I læ  ','Leading':'I front','In the wind':'I vinden',' left  ·  ':' tilbage  ·  ',
+ 'Velodrome · final lap':'Velodrom · sidste omgang','Velodrome · bell ahead':'Velodrom · snart klokkeringning',
+ ' in ':' om ','Roubaix · velodrome ahead':'Roubaix · snart på velodromen','Finish ahead':'Snart i mål',
+ 'Ease off and recover':'Sæt tempoet ned og spar kræfter','Release Sprint to recharge':'Slip Sprint for at genvinde kræfter',
+ 'Pedalling for you • Steer to pass':'Automatisk tråd • Styr for at overhale','Hold Y, R2 or W to pedal':'Hold Y, R2 eller W nede for at træde',
+ 'Arenberg chicane':'Chikanen ved Arenberg','Sprint for the line!':'Spurt mod mål!',
+ 'Unable to start 3D. Open in a WebGL-enabled browser. ':'Kan ikke starte 3D. Åbn i en browser med WebGL. ',
+ 'No gamepad detected · Press a face button or check your Steam Input layout.':'Ingen controller fundet · Tryk på en knap, eller tjek Steam Input.',
+ 'Press the sprint button now · A resets · Menu cancels':'Tryk på sprintknappen nu · A nulstiller · Menu annullerer',
+ 'Stick ':'Pind ','Gamepad connected':'Controller tilsluttet','Non-standard layout':'Alternativ knapopsætning','Press a button to test':'Tryk på en knap for at teste','Button ':'Knap '
+};
+let language='en';
+try{if(localStorage.getItem('roubaix-language')==='da')language='da'}catch{}
+export const t=text=>language==='da'?da[text]??text:text;
+export const decimal=n=>language==='da'?n.toFixed(1).replace('.',','):n.toFixed(1);
+export function languages(select,refresh){
+ const nodes=[],walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+ while(walker.nextNode()){
+  const node=walker.currentNode,key=node.data.trim().replace(/\s+/g,' ');
+  if(Object.hasOwn(da,key))nodes.push([node,key,node.data]);
+ }
+ const camera=document.getElementById('camera'),title=camera.title;
+ function apply(){
+  document.documentElement.lang=language;
+  document.title=t('Roubaix / The Hell of the North');
+  camera.title=t(title);
+  for(const [node,key,original] of nodes)node.data=language==='da'?original.replace(original.trim(),t(key)):original;
+ }
+ select.value=language;apply();
+ select.onchange=()=>{
+  language=select.value;
+  try{localStorage.setItem('roubaix-language',language)}catch{}
+  apply();refresh();
+ };
+}
