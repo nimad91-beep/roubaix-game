@@ -114,3 +114,70 @@ export function branchwork(){
  }
  return finish();
 }
+
+// A small motorhome with a raised sleeping berth. Local X runs axle to axle
+// through the wheels, local Z from rear lights to the windscreen.
+export function camper(){
+ const {part,finish}=batch();
+ const shell=0xe8e5da,seal=0x262c32,glass=0x354858,chrome=0x979e9f;
+ const panel=(col,x,y,z,w,h,d)=>part(cube,col,new V(x,y-h/2,z),new V(x,y+h/2,z),w,d);
+ const disc=new T.CylinderGeometry(1,1,1,22);
+ panel(seal,0,.42,0,2.1,.24,5.97);
+ panel(shell,0,1.67,-.66,2.32,2.37,4.91);
+ panel(shell,0,2.58,1.97,2.28,.6,1.91);
+ panel(shell,0,1.38,1.98,2.16,1.79,1.29);
+ panel(shell,0,.92,2.71,2.16,.85,.82);
+ panel(glass,0,1.78,2.64,1.99,.86,.06);
+ panel(seal,0,.59,3.14,2.2,.23,.09);
+ panel(seal,0,.94,3.135,1.11,.34,.06);
+ panel(shell,0,2.94,-1.1,1.23,.22,1.08);
+ panel(chrome,0,2.91,.73,.81,.11,.73);
+ for(const side of [-1,1]){
+  panel(0xfcf2ce,side*.8,1,3.14,.41,.23,.08);
+  panel(0x9b2516,side*.98,.96,-3.13,.14,.56,.05);
+  panel(glass,side*1.092,1.79,2.09,.044,.79,.96);
+  panel(seal,side*1.23,1.64,2.49,.215,.38,.15);
+  panel(0x485d76,side*1.167,.98,-.65,.03,.17,4.86);
+  panel(0xa89877,side*1.167,1.12,-.65,.03,.049,4.86);
+  for(const z of [-1.94,.39,2.12]){
+   const w=z>2?.76:1.28,y=z>2?2.58:1.84,h=z>2?.31:.74;
+   panel(seal,side*1.173,y,z,.044,h,w);
+   panel(glass,side*1.199,y,z,.025,h-.076,w-.09);
+   panel(chrome,side*1.218,y+h*.32,z,.018,.036,w-.09);
+  }
+  for(const z of [-1.92,2.29]){
+   const x=side*1.12;
+   for(const [col,r,offset] of [[0x16181c,.407,.115],[chrome,.248,.13],[seal,.113,.142]])
+    part(disc,col,new V(x-side*.125,.409,z),new V(x+side*offset,.409,z),r);
+  }
+ }
+ return finish();
+}
+
+// Shallow, tightly grouped clumps with curved blades and small seed heads.
+export function meadow(seed){
+ const r=rng(seed),p=[],rgb=[],idx=[];
+ function tri(a,b,c,col,lo,hi){
+  const i=p.length/3;p.push(...a,...b,...c);idx.push(i,i+1,i+2);
+  for(const t of [lo,lo,hi])rgb.push(col.r*t,col.g*t,col.b*t);
+ }
+ for(let j=0;j<94;j++){
+  const x=r()-.5,z=r()-.5,h=.23+r()**2*.72;
+  const col=new T.Color().setHSL(.182+.079*r(),.35+.32*r(),.21+r()*.13);
+  for(let i=0;i<8;i++){
+   const a=r()*6.283,bx=x+.038*Math.cos(a),bz=z+.01*Math.sin(a),y=h*(.52+.56*r());
+   const w=.004+.008*r(),dx=(r()-.47)*.19,dz=(r()-.5)*.043;
+   const l=[bx-w,0,bz],q=[bx+w,0,bz],m=[bx+dx*.38-w*.6,y*.62,bz+dz*.4],n=[m[0]+w*1.2,m[1],m[2]];
+   tri(l,q,m,col,.23,.82);tri(m,n,q,col,.82,.23);tri(m,n,[bx+dx,y,bz+dz],col,.82,1.45);
+  }
+  if(r()<.14){
+   const flower=new T.Color(r()<.62?0xffdb56:0xf5ebcf);
+   for(let i=0;i<4;i++){
+    const u=x+r()*.077,v=z+r()*.022;
+    tri([u-.012,h,v],[u+.012,h,v],[u,h+.084,v+.004],flower,.7,1);
+   }
+  }
+ }
+ const g=new T.BufferGeometry();
+ g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));g.setIndex(idx);g.computeVertexNormals();return g;
+}
