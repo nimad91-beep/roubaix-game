@@ -63,10 +63,20 @@ Additional visual references include frames from [GCN's sector ride](https://www
 
 ## Third visual build
 
-Run `npm install --no-save esbuild three@0.160.0` and `node scripts/offline.mjs` to build **Roubaix-3.html**. The resulting single file includes the engine, route data and textures. Open it in a WebGL browser. The WebGL 2 renderer uses a multisampled colour and depth buffer, short-range contact shading and depth-dependent lens blur. WebGL 1 uses the direct camera path. High pixel densities and large displays increase GPU load.
+Run `npm install --no-save esbuild three@0.160.0` and `node scripts/offline.mjs` to build **Roubaix-4.html**. The resulting single file includes the engine, route data and textures. Open it in a WebGL browser. The WebGL 2 renderer uses a multisampled colour and depth buffer, short-range contact shading and depth-dependent lens blur. WebGL 1 uses the direct camera path. High pixel densities and large displays increase GPU load.
 
 The supporter and grove textures are original AI-generated transparent image sheets. They are separate from the Poly Haven materials above. Spectators use staggered static cutouts. Canopies overlap around three-dimensional trunks. Expect repetitions and thin profiles from some angles. Pavé uses a displaced surface, camber and a soil underlap. Houses have window surrounds, shutters, flues and gutters. Neither façades nor individual trees are surveyed replicas.
 
 The rider mesh now includes shaped sleeves and forearms, hands, front helmet vents and wraparound lenses. The procedural team templates include front graphics, fabric shading and road spray. Faces and kit designs are still simplified.
 
 For reproducible visual checks, install Python Playwright and its Chromium browser, then run `python scripts/capture.py Arenberg Bunch Compiegne Carrefour Templeuve Roubaix` from the repository root. Set CHROME to use an existing Chromium executable. WIDTH and OUTPUT control resolution and destination. The harness uses the actual renderer with a newly initialised pack at each location. It does not simulate the preceding race or reproduce the historical race order.
+
+## Fourth visual build
+
+The new rider is an original parametric model. Cross sections and displacement functions describe the back, waist, face and legs. Each upper sleeve follows a continuous curved path across the shoulder. The rig solves for the ankle in the moving rider frame and positions the shoe from the pedal. The bodies share one base shape. There are still rigid joints, particularly around the knees and neck. No external scan or artist-sculpted character is included.
+
+Jerseys, bib shorts and socks use Three.js physical materials with procedural tangent-space normal and roughness textures. The effect of the knit is strongest at close range. At riding distance the folds, team panels and sheen are more visible. The 2,048 pixel shadow map also shades the kit. Use a recent WebGL 2 browser. Frame rate depends on the device.
+
+The fields now use cross sections with drainage channels, rolling banks, clumps of wildflowers, field fencing and spectator camps. The motorhomes, awnings, flags and terrain are representative scenery. Their placement and the contours beyond the road are artistic approximations. The new dust effect uses the simulation clock and rider speed, so it remains still when taking a photo.
+
+Run `node scripts/rig.mjs` after installing the dependencies above. The test checks finite vertex attributes and 720 shoe-to-pedal positions across ordinary pedalling and sprinting. Use `python scripts/capture.py Detail Mons Bunch Templeuve Arenberg Chase` to reproduce the new viewpoints.
