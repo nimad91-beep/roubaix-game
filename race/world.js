@@ -1,3 +1,4 @@
+import {climate,surface} from './weather.js';
 import {plot,farms} from './farms.js';
 import {spring} from './spring.js';
 import {spectators,verge,branchwork,meadow,camper} from './roadside.js';
@@ -47,14 +48,20 @@ export function landscape(scene,c){
  function mat(id,color,map,extra={}){
   return mats[id]??=new T.MeshStandardMaterial({color,map:map||null,side:T.DoubleSide,...extra});
  }
+ const air=climate();
  images.sky.repeat.x=-1;
  images.wall.repeat.set(4.5,4.7);images.roof.repeat.set(2.6,2.1);
  images.bark.repeat.set(.92,3.8);
  const sky=new T.Mesh(new T.SphereGeometry(390,40,24),new T.MeshBasicMaterial({map:images.sky,side:T.BackSide,fog:false}));
  sky.material.onBeforeCompile=shader=>{
-  shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+  Object.assign(shader.uniforms,air,{day:{value:images.day}});
+  shader.fragmentShader='uniform sampler2D day; uniform float skyMix,elapsed;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
    #include <map_fragment>
-   diffuseColor.rgb=mix(vec3(.57,.615,.64),diffuseColor.rgb,smoothstep(.494,.545,vMapUv.y));
+   vec2 drift=vec2(.00062*elapsed,0.);
+   vec3 fair=texture2D(day,vMapUv+drift+vec2(.17,.019)).rgb;
+   vec3 storm=texture2D(map,vMapUv+drift).rgb*.83;
+   vec3 horizon=mix(vec3(.79,.81,.76),vec3(.39,.45,.51),skyMix);
+   diffuseColor.rgb=mix(horizon,mix(fair,storm,skyMix),smoothstep(.505,.574,vMapUv.y));
   `);
  };
  scene.add(sky);
@@ -78,6 +85,7 @@ export function landscape(scene,c){
   `);
  };
  const road=mat('road',0xfffdfa,images.road,{bumpMap:images.tarmac,bumpScale:.022});
+ surface(stone,images,air,true);surface(road,images,air,false);
  const trackMat=mat('track',0xffffff,images.concrete);
  const rail=mat('rail',0x999b97),white=mat('white',0xfffdf1),black=mat('black',0x202428);
  const {trees,boughs,viewers,stands}=spring(images);
@@ -522,5 +530,5 @@ export function landscape(scene,c){
    scene.remove(g);g.children.forEach(o=>o.isInstancedMesh?o.dispose():o.geometry.dispose());chunks.delete(j);
   }
  }
- return {update,at,images};
+ return {update,at,images,climate:air,cards:[...stands,...boughs,blade]};
 }
