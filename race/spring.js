@@ -1,0 +1,43 @@
+import * as T from 'three';
+
+// Project the two audience rows onto shallow, contoured geometry. Separate
+// vertical strips give the people nearest the camera real depth at the rail.
+function cut(bounds,heads=0,reverse=false){
+ const [x,y,w,h]=bounds,geo=new T.PlaneGeometry(1,1,heads?heads*12:1,heads?14:1);
+ const {uv,position}=geo.attributes;
+ for(let i=0;i<uv.count;i++){
+  const u=uv.getX(i),v=uv.getY(i);
+  if(heads){
+   const body=Math.sin(Math.PI*u*heads)**2;
+   const lean=T.MathUtils.smoothstep(v,.24,.68);
+   position.setZ(i,lean*.14+body*(.05+.13*Math.sin(Math.PI*v)));
+  }
+  uv.setXY(i,(x+(reverse?1-u:u)*w)/1536,1-(y+(1-v)*h)/1024);
+ }
+ geo.computeVertexNormals();
+ return geo;
+}
+export function spring(images){
+ const fans=[[4,2,758,526],[762,2,772,526],[0,532,750,492],[750,532,786,492]];
+ const viewers=fans.map(bounds=>[cut(bounds,5),cut(bounds,5,true)]);
+ const trees=[[1,0,530,1024],[534,0,276,1024],[812,0,724,1024]].map(b=>cut(b));
+
+ const photo=(map,color,alphaTest)=>new T.MeshBasicMaterial({map,color,side:T.DoubleSide,alphaTest,alphaToCoverage:true});
+ const stands=[0xf3f2ef,0xd1d7db,0xd7c6ba,0xe3e4ed].map(c=>photo(images.supporters,c,.48));
+ const boughs=[0xdee3d5,0xaab299,0x959c89].map(c=>photo(images.grove,c,.29));
+ for(const [i,m] of stands.entries()){
+  m.customProgramCacheKey=()=>"crowd"+i;
+  m.onBeforeCompile=shader=>{
+   shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+    #include <map_fragment>
+    vec3 cloth=diffuseColor.rgb;
+    float warm=smoothstep(.08,.27,cloth.r-cloth.b);
+    float jacket=warm*(1.-smoothstep(.59,.77,fract(vMapUv.y*2.)));
+    diffuseColor.rgb=mix(cloth,${['cloth','cloth.bgr','cloth.brg','vec3(dot(cloth,vec3(.23,.66,.11)))'][i]},jacket*.81);
+    float feet=fract(vMapUv.y*2.);
+    diffuseColor.rgb*=mix(.42,1.08,smoothstep(.02,.74,feet));
+   `);
+  };
+ }
+ return {trees,boughs,viewers,stands};
+}
