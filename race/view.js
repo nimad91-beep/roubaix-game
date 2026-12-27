@@ -1,3 +1,4 @@
+import {wake} from './dust.js';
 import {lens} from './lens.js';
 import {jersey,bibShorts} from './tailor.js';
 import * as T from 'three';
@@ -6,6 +7,7 @@ import {landscape} from './world.js';
 
 
 function bunch(scene,world,course){
+ const dust=wake(scene,world,course);
  const kit=0x2299ff,trim=0xff9933;
  const model=createCyclist(kit,trim),parts=[];
  const shadow=new T.Mesh(new T.PlaneGeometry(1.23,2.58),new T.MeshBasicMaterial({map:world.images.shadow,transparent:true,depthWrite:false,opacity:.73}));
@@ -41,11 +43,12 @@ function bunch(scene,world,course){
   for(const inst of meshes.values())inst.count=0;
   for(const p of plates.values())p.visible=false;
   for(const b of shorts.values())b.visible=false;
+  dust.reset();
   let count=0;
   for(const r of [race.player,...race.pack.filter(r=>r!==race.player).reverse()]){
    const gap=r.x-race.player.x;
    if(gap<(photo?-19:preview?-1.2:-1.6)||gap>100||count>=35||r.done&&r!==race.player)continue;
-   count++;
+   count++;dust.wheel(r,race.time);
    const {pos,a,bank}=world.at(r.x,r.lane);
    const angle=r.crank??(r.x*.69+r.bib);
    model.group.position.copy(pos);
@@ -71,6 +74,7 @@ function bunch(scene,world,course){
     if(channel)inst.setColorAt(j,col.set(r.bib===1?(channel==='color'?'#ffffff':'#18924b'):(r.bib===21&&course.event.finish===259700&&channel==='color'?'#1460a7':r.team[channel])));
    }
   }
+  dust.finish();
   if(plates.size>42)for(const [id,p] of plates){
    if(!p.visible){const b=shorts.get(id);scene.remove(b);b.material.map.dispose();b.material.dispose();shorts.delete(id);scene.remove(p);p.material.map.dispose();p.material.dispose();plates.delete(id)}
   }
