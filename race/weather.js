@@ -13,24 +13,24 @@ export function conditions(preset,t){
 }
 export function climate(){
  const skyMix={value:0},wetness={value:0},elapsed={value:0};
- return {skyMix,wetness,elapsed,kitDirt:{value:0}};
+ return {skyMix,wetness,elapsed,compact:{value:0},kitDirt:{value:0}};
 }
-export function surface(material,images,uniforms,pave){
+export function surface(material,images,uniforms,pave,id){
  const original=material.onBeforeCompile;
- material.customProgramCacheKey=()=>pave?'rainPave':'rainRoad';
+ material.customProgramCacheKey=()=>pave?'rainPave'+id:'rainRoad';
  material.onBeforeCompile=shader=>{
   original.call(material,shader);
   Object.assign(shader.uniforms,uniforms,{overcast:{value:images.sky},dapple:{value:images.farm_soil}});
   shader.fragmentShader='uniform sampler2D overcast,dapple; uniform float wetness,elapsed;\n'+shader.fragmentShader
    .replace('#include <roughnessmap_fragment>',`
     #include <roughnessmap_fragment>
-    vec2 lane=vMapUv*vec2(${pave?'2.2,1.':'5.,5.'});
+    vec2 lane=${pave?'roadST':'vMapUv'}*vec2(${pave?'2.2,1.':'5.,5.'});
     float stain=texture2D(dapple,lane*.31).g;
     float rut=sin(lane.x*5.+sin(lane.y*.81)*.43);
     float low=${pave?'gap':'0.35'};
     float pool=smoothstep(.61,.95,.62*low+.18*abs(rut)+stain*2.36+.19*wetness);
     float water=wetness*(.19+.81*pool);
-    roughnessFactor=mix(roughnessFactor,.15,water);
+    roughnessFactor=mix(${pave?'clamp(.19+rockRough*.72-wear*.23,.37,.98)':'roughnessFactor'},.15,water);
     diffuseColor.rgb*=1.-wetness*.54;
    `)
    .replace('#include <normal_fragment_maps>',`

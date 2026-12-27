@@ -79,6 +79,11 @@ button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3
 @media(max-height:820px) and (min-width:740px){#menu{padding-block:12px}h1{font-size:64px}select{margin-bottom:9px}#assistLabel{margin:11px 0}#note{margin-bottom:0}}
 @media(max-width:720px){#pauseGrid{grid-template-columns:1fr;gap:6px}#overlay>div{padding:16px}#map{display:none}#guide{font-size:13px}#guide td{padding:7px 0}}
 @media(max-height:610px){#overlay>div{padding:14px 20px}#guide td{padding:6px 0}#overlay h2{font-size:24px}#map{height:58px}}
+#camera{display:flex;align-items:center;justify-content:center;gap:7px;min-width:110px}
+#camera svg{color:#ffdc48}
+@media(max-width:850px){#camera{font-size:13px;padding:10px;min-width:82px;gap:5px}}
+@media(max-width:720px){#photoHelp{display:none}#photo button{font-size:12px;padding:9px 10px}}
+@media(max-width:550px){#photo{display:grid;grid-template-columns:repeat(3,1fr);padding-inline:10px}#photo br{display:none}#photo button{min-height:44px}}
 </style>
 </head>
 <body>
@@ -108,7 +113,7 @@ button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3
 <small class="gold" id="draft"></small>
 </div>
 <div class="panel" id="road"><small id="distance"></small><div id="zone"></div><div class="bar"><i id="progress"></i></div></div>
-<div class="row"><button id="camera">View</button><button id="pause">Pause</button></div></div>
+<div class="row"><button id="camera" title="Change camera (C) · Toggle peloton (V)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18" aria-hidden="true"><rect x="2" y="6" width="13" height="12" rx="2"/><path d="M15 10l7-4v12l-7-4z"/></svg> <span id="viewName">Chase</span></button><button id="pause">Pause</button></div></div>
 <div id="hint"></div>
 <div id="pads"><div class="pad"><button class="arrow" data-key="ArrowLeft">←</button><button class="arrow" data-key="ArrowRight">→</button></div>
 <div class="pad"><button data-key="ArrowDown">Brake</button><button data-key="ArrowUp">Ride</button><button class="gold" data-key="ShiftLeft">Sprint</button></div></div>
@@ -123,6 +128,7 @@ button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3
 <tr><td>Brake</td><td>L2 / B / ↓</td><td>S / ↓</td></tr>
 <tr><td>Hold to sprint</td><td>A</td><td>Shift</td></tr>
 <tr><td>Change view</td><td>X / R1</td><td>C</td></tr>
+<tr><td>Peloton view</td><td>View</td><td>V</td></tr>
 <tr><td>Pause / resume</td><td>Menu ☰</td><td>P / Esc</td></tr>
 <tr><td>Photo mode</td><td>Y while paused</td><td>F while paused</td></tr>
 </tbody></table>
@@ -133,8 +139,8 @@ button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3
 <button class="primary" id="resume">Resume <span>→</span></button><button id="openPhoto">Photo mode</button><button id="restart">Race again</button><button id="quit">Choose another race</button>
 </div></div></div></section>
 <div id="photo" hidden>
-<small id="photoHelp">Drag to orbit · L1 / R1 rotate · X zoom · Y aerial · A save · B back</small><br>
-<button id="angle">Angle</button><button id="zoom">Zoom</button><button id="aerial">Aerial</button><button id="savePhoto" class="gold">Save photo</button><button id="closePhoto">Back</button>
+<small id="photoHelp">Drag to orbit · L1 / R1 rotate · X zoom · Y aerial · V / View peloton · A save · B back</small><br>
+<button id="angle">Angle</button><button id="zoom">Zoom</button><button id="aerial">Aerial</button><button id="peloton">Peloton</button><button id="savePhoto" class="gold">Save photo</button><button id="closePhoto">Back</button>
 </div>
 <div id="error" hidden></div>
 <script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js"}}</script>

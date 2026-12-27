@@ -100,3 +100,62 @@ export function bunting(palette){
  g.setAttribute('color',new T.Float32BufferAttribute(color,3));
  g.setIndex(indices);g.computeVertexNormals();return g;
 }
+
+// A shared wind field for roadside pennants and the much less mobile
+// bunting. The stitch line on the pole (or rail) stays fixed.
+export function raceFlags(air){
+ const nations=[[0x101214,0xffcf19,0xc82c30],[0x173b87,0xfffaf3,0xdf2836]];
+ const draped=nations.map(bunting);
+ const flying=nations.map(palette=>{
+  const positions=[],indices=[],colors=[];
+  for(let stripe=0;stripe<3;stripe++){
+   const colour=new T.Color(palette[stripe]);
+   for(let j=0;j<=9;j++)for(let i=0;i<=10;i++){
+    const u=(stripe+i/10)/3,v=j/9;
+    positions.push(1.19*u,.39-.78*v,0);
+    const shade=(j===0||j===9)?.77:1;
+    colors.push(colour.r*shade,colour.g*shade,colour.b*shade);
+    const n=positions.length/3-1;
+    if(j&&i)indices.push(n-12,n-11,n,n-12,n,n-1);
+   }
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  geo.setIndex(indices);geo.computeVertexNormals();
+  return geo;
+ });
+ const position={value:new T.Vector3()};
+ function fabric(onPole){
+  const m=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide});
+  m.customProgramCacheKey=()=>onPole?'flag-flight':'flag-rail';
+  m.onBeforeCompile=shader=>{
+   Object.assign(shader.uniforms,{clockTime:air.elapsed,film:air.wetness,rider:position});
+   shader.vertexShader='uniform float clockTime,film; uniform vec3 rider; varying float folds;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+    #include <begin_vertex>
+    vec3 anchor=instanceMatrix[3].xyz;
+    float phase=mod(dot(anchor.xz,vec2(.31,.22)),6.2832);
+    float gust=(.8+.2*sin(clockTime*2.7+phase))*(1.-film*.41);
+    ${onPole?`
+     float reach=position.x/1.19;
+     float wave=phase+clockTime*6.9-position.x*6.6+position.y*1.13;
+     float ripple=sin(wave)+.31*sin(wave*2.68-position.y*2.);
+     transformed.z+=gust*reach*ripple*.153;
+     transformed.x-=reach*(.09+.055*gust*sin(wave+1.6));
+     transformed.y+=reach*(.065*gust*cos(wave)-.069-film*.159);
+     folds=.91+.16*gust*cos(wave);
+    `:`
+     float loose=1.-smoothstep(.15,1.,position.y);
+     float rush=1.-smoothstep(2.,6.,distance(rider,anchor));
+     float wave=phase+clockTime*5.7+position.z*7.9+position.y*6.;
+     transformed.x+=loose*gust*(.024+.046*rush)*(1.+sin(wave));
+     transformed.y+=loose*gust*(.015+.025*rush)*cos(wave);
+     folds=1.+loose*gust*(.12+.08*rush)*cos(wave);
+    `}
+   `);
+   shader.fragmentShader='varying float folds;\n'+shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n diffuseColor.rgb*=folds;');
+  };
+  return m;
+ }
+ return {draped,flying,poleCloth:fabric(true),railCloth:fabric(false),position};
+}

@@ -1,3 +1,4 @@
+import * as surfaces from './maps/surfaces.js';
 import day from './maps/day.js';
 import farm_furrows from './maps/farm_furrows.js';
 import farm_furrowsN from './maps/farm_furrowsN.js';
@@ -53,7 +54,7 @@ function paint(w,h,draw,grain=0){
 const rect=(g,c,...args)=>{g.fillStyle=c;g.fillRect(...args)};
 
 // Decode once. The same image sources back every stage and are bundled for offline use.
-const source={day,farm_furrows,farm_furrowsN,farm_soil,farm_soilN,leafy_grass,leafy_grassN,sparse_grass,sparse_grassN,withered_grass,withered_grassN,grove,supporters,pave,relief,grass,wall,roof,bark,depth,tarmac,sky,earth};
+const source={...surfaces,day,farm_furrows,farm_furrowsN,farm_soil,farm_soilN,leafy_grass,leafy_grassN,sparse_grass,sparse_grassN,withered_grass,withered_grassN,grove,supporters,pave,relief,grass,wall,roof,bark,depth,tarmac,sky,earth};
 const photos={};
 await Promise.all(Object.entries(source).map(async ([name,url])=>{
  const im=new Image();im.src=url;await im.decode();photos[name]=im;
@@ -68,7 +69,7 @@ function scan(name){
   image=crop;
  }
  const t=new T.Texture(image);
- if(!name.endsWith('N')&&!['relief','depth'].includes(name))t.colorSpace=T.SRGBColorSpace;
+ if(!name.endsWith('N')&&!name.endsWith('Data')&&!['relief','depth'].includes(name))t.colorSpace=T.SRGBColorSpace;
  t.wrapT=T.RepeatWrapping;t.wrapS=name.startsWith("farm_furrows")?T.MirroredRepeatWrapping:T.RepeatWrapping;t.anisotropy=6;t.needsUpdate=true;
  return t;
 }

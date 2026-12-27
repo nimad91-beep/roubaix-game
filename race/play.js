@@ -85,7 +85,7 @@ function preview(){
  if(state)$('continue').textContent='Continue · '+modes[state.mode][0]+' · '+Math.floor(state.time/60)+' min';
 }
 function start(){
- $('start').blur();keys.clear();view=0;savedAt=0;
+ $('start').blur();keys.clear();setView(0);savedAt=0;
  race=new Race(modes[$('mode').value],+$('rider').value,$('assist').checked);
  race.handheld=$('quality').value==='deck';race.weather=$('weather').value;
  $('menu').hidden=true;$('hud').hidden=false;
@@ -108,7 +108,18 @@ function pause(){
  $(done?'openPhoto':'resume').focus();
 }
 $('start').onclick=$('restart').onclick=start;$('resume').onclick=resume;$('quit').onclick=preview;
-$('pause').onclick=pause;$('camera').onclick=()=>view=(view+1)%3;
+$('pause').onclick=pause;
+const viewNames=['Chase','Rider','High','Peloton'];
+let lastView=0;
+function setView(i){
+ view=i;
+ if(i!==3)lastView=i;
+ $('viewName').textContent=viewNames[i];
+ $('camera').setAttribute('aria-label','View · '+viewNames[i]+'. Switch to '+viewNames[(i+1)%viewNames.length]);
+}
+$('camera').onclick=()=>setView((view+1)%viewNames.length);
+$('camera').addEventListener('peloton',()=>setView(view===3?lastView:3));
+setView(0);
 for(const b of document.querySelectorAll('[data-key]')){
  b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);keys.add(b.dataset.key)};
  b.onlostpointercapture=b.onpointercancel=b.onpointerup=()=>keys.delete(b.dataset.key);
@@ -121,10 +132,22 @@ function shoot(){
 function schedule(){
  if(!queued)queued=requestAnimationFrame(()=>{queued=0;shoot()});
 }
+function toggleWide(peloton){
+ // Preserve a separate orbital composition while inspecting the whole field.
+ const close=shot.previous||shot;
+ const returnToRider=peloton?shot.peloton:shot.high&&!shot.peloton;
+ shot=returnToRider?close:peloton
+  ?{high:true,peloton:true,angle:0,radius:1,eye:1,previous:close}
+  :{high:true,angle:close.angle+.54,radius:15,eye:13,previous:close};
+ $('aerial').textContent=shot.high&&!shot.peloton?'Rider':'Aerial';
+ $('peloton').textContent=shot.peloton?'Rider':'Peloton';
+ shoot();
+}
 $('openPhoto').onclick=()=>{
  $('overlay').hidden=$('hud').hidden=true;photo.hidden=false;
- $('aerial').textContent='Aerial';
- shot={angle:0,radius:3.85,eye:1.55};shoot();
+ $('aerial').textContent='Aerial';$('peloton').textContent='Peloton';
+ shot={angle:0,radius:3.85,eye:1.55};
+ if(view===3)toggleWide(true);else shoot();
 };
 $('closePhoto').onclick=()=>{
  photo.hidden=true;drag=null;$('overlay').hidden=$('hud').hidden=false;render(race,view);
@@ -132,17 +155,10 @@ $('closePhoto').onclick=()=>{
 const padState=controller($,()=>!photo.hidden?'photo':!$('menu').hidden?'menu':playing?'race':'pause',pause);
 $('angle').addEventListener('reverse',()=>{shot.angle-=Math.PI/4;shoot()});
 $('angle').onclick=()=>{shot.angle+=Math.PI/4;shoot()};
-$('aerial').onclick=()=>{
- if(shot.high){
-  shot=shot.previous;
-  $('aerial').textContent='Aerial';
- }else{
-  shot={high:true,previous:shot,angle:shot.angle+.54,radius:15,eye:13};
-  $('aerial').textContent='Rider';
- }
- shoot();
-};
+$('aerial').onclick=()=>toggleWide(false);
+$('peloton').onclick=()=>toggleWide(true);
 $('zoom').onclick=()=>{
+ if(shot.peloton){shot.radius=shot.radius===1?.68:shot.radius<1?1.32:1;shoot();return}
  if(shot.high){shot.radius=shot.radius===15?9:shot.radius===9?21:15;shoot();return}
  shot.radius=shot.radius>3?2.45:shot.radius>2?1.8:4.7;shoot()};
 canvas.onpointerdown=e=>{
@@ -154,7 +170,7 @@ canvas.onpointermove=e=>{
  if(!drag||photo.hidden)return;
  shot.angle=drag.a+(e.clientX-drag.x)*6/innerWidth;
  const change=(e.clientY-drag.y)/innerHeight;
- shot.eye=shot.high?Math.max(7,Math.min(25,drag.h+change*23)):Math.max(.31,Math.min(5,drag.h+change*5));
+ shot.eye=shot.peloton?Math.max(.45,Math.min(1.6,drag.h+change*1.6)):shot.high?Math.max(7,Math.min(25,drag.h+change*23)):Math.max(.31,Math.min(5,drag.h+change*5));
  schedule();
 };
 canvas.onlostpointercapture=()=>drag=null;
@@ -172,6 +188,7 @@ addEventListener('keydown',e=>{
   if(e.repeat)return;
   if(e.code==='Escape')$('closePhoto').click();
   if(e.code==='KeyC')$('angle').click();
+  if(e.code==='KeyV')$('peloton').click();
   return;
  }
  if(!$('menu').hidden)return;
@@ -181,6 +198,7 @@ addEventListener('keydown',e=>{
  if(!playing&&e.code==='KeyF'&&!e.repeat)$('openPhoto').click();
  if(!playing)return;
  if(e.code==='KeyC'&&!e.repeat)$('camera').click();
+ if(e.code==='KeyV'&&!e.repeat)$('camera').dispatchEvent(new Event('peloton'));
  keys.add(e.code);if(e.code.startsWith('Arrow'))e.preventDefault();
 });
 addEventListener('keyup',e=>keys.delete(e.code));

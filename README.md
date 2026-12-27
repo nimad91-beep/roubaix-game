@@ -2,7 +2,15 @@
 
 A playable 3D cycling prototype. Start with **Lidl–Trek / Mads Pedersen**, turn on riding assistance, and try the one-minute Roubaix velodrome sprint. Move sideways to find clear road before sprinting. Sit close behind a wheel to conserve energy. The blue bar is a short burst reserve. Release Sprint to refill it.
 
-## Roubaix 7
+## Roubaix 8
+
+[Download Roubaix 8](https://github.com/nimad91-beep/roubaix-game/raw/refs/tags/v8/builds/Roubaix-8.html) and open the saved HTML in a WebGL 2 browser. The game runs offline.
+
+Road stages now start inside the bunch. Press **V** to toggle the wide peloton camera or **C** to cycle views. Try Arenberg for animated spectators, rippling flags, revised bikes and more detailed cobbles. Choose **Handheld** for a lighter graphics load.
+
+The new surface maps use CC0 scans from Poly Haven by Rob Tuytel (Cobblestone Floor 08, Cobblestone Color and Asphalt 02), Sơn Nguyễn (Mossy Cobblestone), Amal Kumar (Clay Roof Tiles), Dario Barresi and Dimitrios Savva (Brick Wall 005). The packed textures are included.
+
+### Previous version · Roubaix 7
 
 [Browse eight in-game screenshots](screenshots/Roubaix-7) or [download the interactive comparison](builds/Compare-6-7.html?raw=true). Open the downloaded HTML file in a browser and drag the divider to compare Roubaix 6 and 7 across five matching views.
 
@@ -16,7 +24,9 @@ The wake combines wheel-level powder, ejected grit and slower wind-blown haze. W
 
 The [2024 race gallery](https://bikeraceinfo.com/classics/paris-roubaix/pr2024.html) informed the steel barriers, verge, rider posture and farm tracks. The [2022 gallery](https://bikeraceinfo.com/classics/paris-roubaix/pr2022.html), including Pauline Ballet’s dry-sector photograph, informed the dust and light. These photographs were viewed as references only.
 
-Build with Node 22+ using `npm install --no-save esbuild three@0.160.0` and `node scripts/offline.mjs`. The output is `builds/Roubaix-7.html`. Run the following from the repository root with Python Playwright and Chromium available for the last two commands.
+## Build and test Roubaix 8
+
+Build with Node 22+ using `npm install --no-save esbuild three@0.160.0` and `node scripts/offline.mjs`. The output is `builds/Roubaix-8.html`. Run the following from the repository root with Python Playwright and Chromium available for the last two commands.
 
 ```sh
 node scripts/visuals.mjs
@@ -24,7 +34,7 @@ node scripts/controls.mjs
 node scripts/rig.mjs
 node scripts/fields.mjs
 LONG=1 node race/test.mjs
-python scripts/deck.py builds/Roubaix-7.html
+python scripts/deck.py builds/Roubaix-8.html
 python scripts/capture.py Arenberg Pave Dust Detail WetForest Breakaway Rails
 ```
 
@@ -40,7 +50,8 @@ From the repository root, run `python3 -m http.server 8000` and open [the game](
 | Change line | A / D or ← / → | Arrows | Left stick or D-pad ← → |
 | Sprint | Shift | Sprint | A |
 | Brake | S / ↓ | Brake | L2 / LT, B or ↓ |
-| Camera | C | View | X or R1 |
+| Camera | C | Camera button | X or R1 |
+| Toggle peloton view | V | Cycle to Peloton | View |
 | Pause | P / Escape | Pause | Menu (☰) |
 | Photo mode while paused | F | Photo mode | Y |
 
@@ -51,7 +62,7 @@ With assistance off, release Ride to coast. Assistance supplies a steady pace an
 - Paris–Roubaix 2024 covers 259.7 km, 29 numbered sectors (two sections for Templeuve), 55.7 km of pavé and 172 riders across 25 teams. Play at full distance or use express mode. Standalone stages cover Arenberg, Mons-en-Pévèle, Carrefour through the finish and the velodrome.
 - Tour of Flanders 2024 offers 270.8 km in express mode or two shorter challenges. It uses the published 175-entry pre-race roster. The roadbook marks 17 climbs and seven separate flat cobbled features. Mixed-surface climb lengths and the start of each climb are approximate.
 - Express mode advances the route by 38 metres per metre ridden on normal roads and 19 on featured sections. The last 800 metres in Roubaix are uncompressed. The Carrefour and Flemish final-climbs stages have their own compression. Riders still interact in physical metres.
-- The simulation uses lane clearance, wheel distance, gradient, surface penalties and two energy stores. Rankings are determined by simulated crossing time. All entries are simulated. Up to 35 nearby riders are rendered, with simplified kits, original game ratings and generic 3D models. AI tactics and energy use are game approximations.
+- The simulation uses lane clearance, wheel distance, gradient, surface penalties and two energy stores. Rankings are determined by simulated crossing time. All entries are simulated. The renderer uses simpler models for more distant riders, with simplified kits, original game ratings and generic 3D models. AI tactics and energy use are game approximations.
 - The renderer samples GPS-derived headings and altitudes at 20 m intervals normalized to race distance. It smooths turns, approximates the Arenberg slowdown, builds the last lap procedurally and streams 40 m chunks. Local bends, geology, crowd placement, buildings, the mill and stadium geometry are illustrative. This is stylized 3D, without photogrammetry, exact streets or scanned athletes. Real-distance mode preserves distance, not survey-grade geography. Race images and video were used only as visual references.
 
 ## Checkpoints and tests
@@ -92,7 +103,7 @@ Additional visual references include frames from [GCN's sector ride](https://www
 
 ## Third visual build
 
-Run `npm install --no-save esbuild three@0.160.0` and `node scripts/offline.mjs` to build **builds/Roubaix-7.html**. The resulting single file includes the engine, route data and textures. Open it in a WebGL browser. The WebGL 2 renderer uses a multisampled colour and depth buffer, short-range contact shading and depth-dependent lens blur. WebGL 1 uses the direct camera path. High pixel densities and large displays increase GPU load.
+Run `npm install --no-save esbuild three@0.160.0` and `node scripts/offline.mjs` to build **builds/Roubaix-8.html**. The resulting single file includes the engine, route data and textures. Open it in a WebGL browser. The WebGL 2 renderer uses a multisampled colour and depth buffer, short-range contact shading and depth-dependent lens blur. WebGL 1 uses the direct camera path. High pixel densities and large displays increase GPU load.
 
 The supporter and grove textures are original AI-generated transparent image sheets. They are separate from the Poly Haven materials above. Spectators use staggered static cutouts. Canopies overlap around three-dimensional trunks. Expect repetitions and thin profiles from some angles. Pavé uses a displaced surface, camber and a soil underlap. Houses have window surrounds, shutters, flues and gutters. Neither façades nor individual trees are surveyed replicas.
 

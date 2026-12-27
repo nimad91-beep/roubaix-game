@@ -1,3 +1,4 @@
+import {peloton} from './peloton.js';
 import {kneeFlex,finish,polish} from './equipment.js';
 import {atmosphere} from './weather.js';
 import {wake} from './dust.js';
@@ -9,7 +10,7 @@ import {landscape,pavingHeight} from './world.js';
 
 
 function bunch(scene,world,course){
- const dust=wake(scene,world,course);
+ const dust=wake(scene,world,course),pack=peloton(scene,world,course);
  const kit=0x2299ff,trim=0xff9933;
  const model=createCyclist(kit,trim),parts=[];
  const shadow=new T.Mesh(new T.PlaneGeometry(1.23,2.58),new T.MeshBasicMaterial({map:world.images.shadow,transparent:true,depthWrite:false,opacity:.73}));
@@ -48,16 +49,17 @@ function bunch(scene,world,course){
  const skinTones=[0xd89972,0xca8861,0xe6b28b,0xb87755,0xd99872];
  const frames=[0x172333,0xe2e4df,0x263646,0x141518];
  const col=new T.Color(),rotation=new T.Quaternion();
- return function draw(race,preview,photo){
+ return function draw(race,preview,photo,wide){
   for(const inst of meshes.values())inst.count=0;
   for(const p of plates.values())p.visible=false;
   for(const b of shorts.values())b.visible=false;
-  dust.reset();
-  let count=0;
-  for(const r of [race.player,...race.pack.filter(r=>r!==race.player).reverse()]){
-   const gap=r.x-race.player.x;
-   if(gap<(photo?-19:preview?-1.2:-1.6)||gap>100||count>=(race.handheld&&!photo?18:35)||r.done&&r!==race.player)continue;
-   count++;dust.wheel(r,race.time);
+  dust.reset();pack.reset();
+  const compact=race.handheld&&!photo;
+  let wakes=0;
+  for(const r of race.pack){
+   const gap=r.x-race.player.x,d=Math.abs(gap);
+   if(gap<(wide?-116:photo?-24:preview?-1.2:-1.6)||gap>145||r.done&&r!==race.player)continue;
+   if(d<9&&wakes<24){dust.wheel(r,race.time);wakes++}
    const {pos,a,bank}=world.at(r.x,r.lane);
    const angle=r.crank??(r.x*.69+r.bib);
    model.group.position.copy(pos);
@@ -69,6 +71,11 @@ function bunch(scene,world,course){
     rise+=(front-rear)/1.04;
    }
    model.group.rotation.set(-Math.atan(rise),a,-Math.atan(bank)+Math.sin(angle)*(r.sprint?.082:.023),'YXZ');
+   if(r!==race.player && (wide||d>(compact?4:photo?11:8))){
+    model.group.updateMatrix();
+    pack.add(r,model.group.matrix,angle,d>(compact?15:30));
+    continue;
+   }
    model.update(angle,r.v,r.x,r.sprint,r.bib%13);model.group.updateMatrixWorld(true);
    {
     const plate=number(r);plate.visible=true;
@@ -97,7 +104,7 @@ function bunch(scene,world,course){
     else if(channel)inst.setColorAt(j,col.set(r.bib===1?(channel==='color'?'#ffffff':'#18924b'):(r.bib===21&&course.event.finish===259700&&channel==='color'?'#1460a7':r.team[channel])));
    }
   }
-  dust.finish();
+  dust.finish();pack.finish();
   if(plates.size>42)for(const [id,p] of plates){
    if(!p.visible){const b=shorts.get(id);scene.remove(b);b.material.map.dispose();b.material.dispose();shorts.delete(id);scene.remove(p);p.material.map.dispose();p.material.dispose();plates.delete(id)}
   }
@@ -123,8 +130,7 @@ export function display(canvas){
  let scene,world,draw,sun,course,light;
  function setup(c){
   if(scene){
-   world.images.day.dispose();
-   const garbage=new Set();
+   const garbage=new Set(Object.values(world.images));
    scene.traverse(o=>{
     if(o.isInstancedMesh)garbage.add(o);
     if(o.customDepthMaterial)garbage.add(o.customDepthMaterial);
@@ -149,13 +155,20 @@ export function display(canvas){
   if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);
   if(course!==race.course)setup(race.course);
   renderer.shadowMap.enabled=!compact;
+  world.climate.compact.value=compact?1:0;
+  const wide=view===3||!!view.peloton;
   const p=race.player,s=p.x,l=p.lane,preview=view===-1;
   const shake=course.event.sector(p.m)?.stars&&p.v>3?.018*Math.sin(race.time*72):0;
   const [back,height,look,aim]=preview?[4.3,1.43,1,1.02]:view===1?[-.52,1.39,12,1.06]:view===2?[7,4.6,6,.45]:[4.18,1.79,4.3,.84];
   camera.position.copy(world.at(s-back,preview?-1.33:l*.92,height+shake).pos);
   camera.lookAt(world.at(s+look,preview?-.76:l*.66,aim).pos);
   camera.fov=preview?31:view===1?73:view===2?54:47;camera.updateProjectionMatrix();
-  if(typeof view==='object'){
+  if(wide){
+   const angle=(view.angle||0)+.17, radius=27*(view.radius||1);
+   camera.position.copy(world.at(s-radius*Math.cos(angle),radius*Math.sin(angle),17*(view.eye||1)).pos);
+   camera.lookAt(world.at(s+4,0,.8).pos);
+   camera.fov=52;camera.updateProjectionMatrix();
+  }else if(typeof view==='object'){
    const {angle,radius,eye}=view;
    const laneLimit=view.high?radius+2:course.event.width(p.m)/2+.21;
    const side=Math.max(-laneLimit,Math.min(laneLimit,l+radius*Math.sin(angle)));
@@ -166,8 +179,8 @@ export function display(canvas){
   }
   const focus=world.at(s+7).pos;
   light(race,focus);
-  world.update(s,camera,!!view.high);draw(race,preview,typeof view==='object');
-  if(compact)renderer.render(scene,camera);else expose(scene,camera,typeof view==='object'?Math.hypot(view.radius,view.eye-.89):view===2?8:4.2);
+  world.update(s,camera,wide||!!view.high);draw(race,preview,typeof view==='object',wide);
+  if(compact)renderer.render(scene,camera);else expose(scene,camera,wide?30:typeof view==='object'?Math.hypot(view.radius,view.eye-.89):view===2?8:4.2);
  }
  return render;
 }

@@ -1,9 +1,11 @@
+import {pavingType,stoneMaterials} from './pavement.js';
 import {chips,vergeMaterial} from './shoulder.js';
-import {barrier,galvanized,bunting} from './barrier.js';
+import {supporters,fanRow} from './supporters.js';
+import {barrier,galvanized,raceFlags} from './barrier.js';
 import {climate,surface} from './weather.js';
 import {plot,farms} from './farms.js';
 import {spring} from './spring.js';
-import {spectators,verge,branchwork,meadow,camper} from './roadside.js';
+import {verge,branchwork,meadow,camper} from './roadside.js';
 import * as T from 'three';
 import {paris} from './events.js';
 import {clamp} from './sim.js';
@@ -62,6 +64,7 @@ export function landscape(scene,c){
  images.sky.repeat.x=-1;
  images.wall.repeat.set(4.5,4.7);images.roof.repeat.set(2.6,2.1);
  images.bark.repeat.set(.92,3.8);
+ images.brickN.repeat.copy(images.wall.repeat);images.tileN.repeat.copy(images.roof.repeat);
  const sky=new T.Mesh(new T.SphereGeometry(390,40,24),new T.MeshBasicMaterial({map:images.sky,side:T.BackSide,fog:false}));
  sky.material.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,air,{day:{value:images.day}});
@@ -76,49 +79,15 @@ export function landscape(scene,c){
  };
  scene.add(sky);
  const banner=t=>mats[t]||mat(t,0xffffff,label(t));
- const stone=mat('stone',0xfffefb,images.pave,{displacementMap:images.depth,displacementScale:.042,displacementBias:-.024,normalMap:images.relief,normalScale:new T.Vector2(.82,.82),roughness:.79});
- // Keep tracks pale and dirty the margins. Sample in road space to avoid
- // repeating the same colour variation at each texture seam.
- stone.onBeforeCompile=shader=>{
-  shader.uniforms.moss={value:images.leafy_grass};
-  shader.vertexShader='attribute float rural; varying float meadow;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n meadow=rural;');
-  shader.uniforms.seams={value:images.depth};shader.uniforms.dirt={value:images.earth};
-  shader.fragmentShader='varying float meadow; uniform sampler2D moss,seams; uniform sampler2D dirt;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
-   #include <map_fragment>
-   vec2 st=vMapUv;
-   float gap=1.-texture2D(seams,st).r;
-   float x=abs(st.x-1.0);
-   vec3 mud=texture2D(dirt,st*vec2(.55,.28)).rgb;
-   float edge=smoothstep(.72,1.06,x+.075*sin(st.y*3.1));
-   float drift=.035*sin(st.y*2.35)+.12*(mud.g-.12);
-   float tracks=1.-smoothstep(.105,.41,abs(x-.49+drift));
-   float dust=.17+.09*smoothstep(.21,.49,x)-.13*smoothstep(.65,.87,x);
-   diffuseColor.rgb*=vec3(1.05,1.09,1.18)*(1.02+mud.g*.95);
-   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.62,.56,.47),dust*(1.-gap));
-   diffuseColor.rgb=mix(diffuseColor.rgb,mud,clamp(.32*gap*gap+edge*.78,0.,1.));
-   float wear=tracks*(.28+.28*meadow+.44*mud.g)*(1.-gap*.75);
-   vec3 chalk=vec3(.66,.606,.515);
-   diffuseColor.rgb=mix(diffuseColor.rgb,chalk,wear);
-   float crown=1.-smoothstep(.015,.19,abs(st.x-1.+drift));
-   float weeds=smoothstep(.39,.8,gap+.42*mud.r)*(edge+crown*.54);
-   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.106,.145,.041),min(.9,weeds));
-   vec3 mossColor=texture2D(moss,st*vec2(2.8,1.3)).rgb;
-   float broken=.47+.24*sin(st.y*4.68)+.17*sin(st.y*10.51)+1.4*mossColor.g;
-   float tufts=smoothstep(.23,.71,crown*(.26+gap+mud.r*1.7)*broken);
-   diffuseColor.rgb=mix(diffuseColor.rgb,mossColor*vec3(.69,.86,.37),tufts*meadow*.93);
-   diffuseColor.rgb*=1.05+.77*mud.g;
-  `);
- };
- const road=mat('road',0xfffdfa,images.road,{bumpMap:images.tarmac,bumpScale:.022});
- surface(stone,images,air,true);surface(road,images,air,false);
+ const stones=stoneMaterials(images,air);
+ const road=mat('road',0xfffdfa,images.road,{normalMap:images.tarN,normalScale:new T.Vector2(.65,.65)});
+ surface(road,images,air,false);
  const trackMat=mat('track',0xffffff,images.concrete);
- const flags=[bunting([0x171719,0xf4cb18,0xc5272d]),bunting([0x1e4181,0xf9f8ed,0xd02836])];
- const cloth=mat('cloth',0xffffff,null,{vertexColors:true});
+ const flags=raceFlags(air);
  const panel=barrier(),distantPanel=barrier(true),zinc=galvanized();
  const rail=mat('rail',0x999b97),white=mat('white',0xfffdf1),black=mat('black',0x202428);
- const {trees,boughs,viewers,stands}=spring(images);
- const crowds=[3,46].map(seed=>spectators(seed));
- const background=spectators(223,true);
+ const {trees,boughs,viewers,stands}=spring(images,air);
+ const animateFans=supporters(scene,images,air);
  const people=mat('people',0xffffff,null,{vertexColors:true,side:T.FrontSide});
  const branch=branchwork(),trunk=new T.CylinderGeometry(.61,1,1,8);
  const foliage=mat('crown',0xb6cf93,images.crown,{alphaTest:.47});
@@ -127,9 +96,9 @@ export function landscape(scene,c){
  const tufts=[meadow(330),meadow(112),meadow(222)],van=camper();
  const rape=verge(83,true);
  const blade=new T.MeshBasicMaterial({color:0xadc28c,side:T.DoubleSide,vertexColors:true});
- const brick=mat('brick',0xffffff,images.wall);
+ const brick=mat('brick',0xffffff,images.wall,{normalMap:images.brickN});
  const slab=mat('slab',0xa19888),glass=mat('glass',0x3c4651),cream=mat('cream',0xf3ecd2);
- const roof=mat('roof',0x8e8380,images.roof);
+ const roof=mat('roof',0xb7a69d,images.roof,{normalMap:images.tileN});
  const slate=mat('slate',0x4c5560);
  const plinth=mat('plinth',0x726556);
  const hedge=mat('hedge',0x50602c,images.grass);
@@ -157,10 +126,11 @@ export function landscape(scene,c){
    obj(trees[kind],col,s,l,h/2-.63,w,h,1,angle);
    obj(trees[kind],col,s,l,h/2-.63,w*.92,h,1,angle+Math.PI*.5);
   }
+  group.userData.fans=[];
   function fansAt(s,l,k,y,grand=false){
    const pitch=k*Math.PI/2;
    const first=Math.abs(Math.floor(s/4)+k*5+(grand?3:0))%4;
-   if(!grand&&variants()<.16)obj(crowds[first%2],people,s,l+k*.48,y,.98,.98,1,pitch);
+   if(!grand&&variants()<.16)y+=.034;
    const count=2;
    for(let j=0;j<count;j++){
     const row=(first+j*2+Math.floor(variants()*2))%4;
@@ -244,7 +214,7 @@ export function landscape(scene,c){
   }
   // Sample the measured stone height at sub-stone intervals, separately
   // from the low-resolution field mesh. UVs remain continuous across chunks.
-  function paving(s,t,a,b){
+  function paving(s,t,a,b,stone){
    if(!ribbons.has(stone))ribbons.set(stone,{p:[],uv:[],i:[]});
    const data=ribbons.get(stone),{p,uv,i}=data;
    data.rural??=[];
@@ -283,7 +253,7 @@ export function landscape(scene,c){
    const m=c.metres((s+t)/2),sec=sector(m),stadium=m>=track;
    const a=width(c.metres(s))/2,b=width(c.metres(t))/2;
    if(!stadium&&sec?.stars){
-    paving(s,t,a,b);
+    paving(s,t,a,b,stones[pavingType(sec,c.event.finish)]);
    }else strip(stadium?trackMat:road,s,t,-a,a,-b,b,9);
    for(let k of [-1,1]){
     // Underlap the displaced outer stones so daylight cannot leak through the verge.
@@ -355,16 +325,18 @@ export function landscape(scene,c){
        const lean=.016*Math.sin(d+k);
        obj(panel,zinc,d,offset(d),foot,1,1,delta.length()/2,yaw,lean,pitch);
        if(d>s&&sec&&(forest||Math.sin(s*.023)>.38)&&Math.sin(s*.191+1.15*k)>.77){
-        obj(flags[Math.cos(s+k)>0?0:1],cloth,d,offset(d),foot,1,1,1,yaw+(k<0?Math.PI:0),lean*k,pitch*k);
+        obj(flags.draped[Math.cos(s+k)>0?0:1],flags.railCloth,d,offset(d),foot,1,1,1,yaw+(k<0?Math.PI:0),lean*k,pitch*k);
        }
       }
      }else obj(plane,banner('ROUBAIX    ◆    HAUTS-DE-FRANCE'),s,l,.52,4.1,1,1,Math.PI/2);
-     fansAt(s,l+k*.54,k,-.08);
+     const ground=city&&!stadium?.09:-.045;
+     group.userData.fans.push(...fanRow(at,s,l,k,ground));
+     fansAt(s,l+k*.85,k,ground);
      if(stadium||forest||r()<.32)fansAt(s+.21,l+k*1.19,k,stadium?.52:.075,true);
      if(r()<.105){
       obj(box,black,s,l+k*.93,1.75,.035,3.8,.035);
-      const colors=c.event===paris&&r()<.5?[0x173b87,0xffffff,0xdf2836]:[0x181818,0xffd433,0xdf2836];
-      colors.forEach((v,i)=>obj(plane,mat('flag'+v,v),s,l+k*(1.15+i*.39),3.37,.405,.78,1,.22,.07));
+      const nation=c.event===paris&&r()<.5?1:0;
+      obj(flags.flying[nation],flags.poleCloth,s,l+k*.93,3.37,1,1,1,(k===1?Math.PI:0)+.23);
      }
     }
     if(city&&!stadium){
@@ -400,8 +372,8 @@ export function landscape(scene,c){
        }
        const post=k*(edge+5.25);
        obj(box,rail,s-2,post,2.4,.046,5.05,.046);
-       const flag=plants()<.5?[0x173b87,0xffffff,0xdf2836]:[0x181818,0xffd433,0xdf2836];
-       flag.forEach((v,i)=>obj(plane,mat('flag'+v,v),s-2+i*.24,post+k*(.21+i*.4),4.47,.5,.75,1,-k*.53,.04));
+       obj(flags.flying[plants()<.5?1:0],flags.poleCloth,s-2,post,4.47,1.1,1,1,(k===1?Math.PI:0)+.53);
+       group.userData.fans.push(...fanRow(at,s+3,k*(edge+3.46),k,-.14));
        fansAt(s+3,k*(edge+4.38),k,-.14);
       }else if(!sec&&Math.cos(s*.021+1.81*k)>.29){
        const l=k*(edge+4.47);
@@ -573,10 +545,11 @@ export function landscape(scene,c){
     if(!src)continue;
     mesh.castShadow=mesh.userData.shadow&&distance<36;
     if(src===panel)mesh.geometry=distance>28?distantPanel:panel;
-    if(crowds.includes(src))mesh.geometry=distance>32?background:src;
     mesh.visible=distance<150&&(!(tufts.includes(src)||src===rubble||src===rape||src===branch)||distance<74);
    }
   }
+  flags.position.value.copy(at(s).pos);
+  animateFans(chunks,s,cam);
   for(const [j,g] of chunks)if(j<first||j>n+6){
    scene.remove(g);g.children.forEach(o=>o.isInstancedMesh?o.dispose():o.geometry.dispose());chunks.delete(j);
   }

@@ -1,0 +1,319 @@
+import * as T from 'three';
+
+const V=T.Vector3,UP=new V(0,1,0),{sin,cos,PI}=Math;
+const {clamp,smoothstep}=T.MathUtils;
+const jackets=[0x213241,0x353639,0x272932,0x7d2827,0x38545c,0x232e41,0x34363c,0x265792,0x44483c,0x403039,0xb82e23,0xe5b523,0x69716c,0xd1cdc2];
+const pants=[0x263244,0x323640,0x364459,0x1d212b,0x605445,0x48515a];
+const hairTones=[0x594f4b,0x49352c,0x463634,0x221b18,0x765540,0x736b65,0x65554b,0x44332b,0x76706a,0x3e302a,0x362a23,0x78553b,0x615448,0xb7afaa,0x392c27,0x3d2c20,0x553229,0x7d6146,0x7a6556,0x27231f];
+const skin=[0xc78e6a,0xb78060,0xe0aa88,0xe4b591,0xc38963];
+// Portraits in the existing supporter atlas, measured at the temples and
+// jaw. The cap, scalp and back of the head remain solid at oblique angles.
+const portraits=[
+ [68,38,64,87],[217,44,66,79],[342,22,61,83],[496,42,66,80],
+ [639,55,61,76],[778,40,61,87],[940,43,61,72],[1076,54,71,77],
+ [1216,49,71,83],[1362,43,68,93],[39,551,69,85],[216,556,66,88],
+ [349,554,68,84],[491,566,71,82],[617,543,69,84],[765,578,62,75],
+ [924,550,70,91],[1086,578,68,84],[1219,550,68,84],[1386,562,65,84]
+];
+
+export function fanRow(at,s,l,k,y){
+ // The seed belongs to this four-metre bay, independent of how many other
+ // chunks are visible and in which direction the camera is facing.
+ let seed=(Math.imul(Math.round(s*8),0x6c8e9cf5)^Math.imul(Math.round(l*40),0x29b3c65d))>>>0;
+ const r=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ const pick=a=>a[Math.floor(r()*a.length)];
+ const out=[];
+ for(let i=0;i<5;i++){
+  if(r()<.29)continue;
+  const d=s+(i-2)*.774+(r()-.5)*.215;
+  const railGap=.29+r()*.167;
+  const {pos,a}=at(d,l+k*railGap,y);
+  const style=pick(['clap','clap','clap','wave','pump','phone','phone','lean','lean','pockets','watch']);
+  const brim=r()<.66,coat=pick(jackets),portrait=pick(portraits),hair=hairTones[portraits.indexOf(portrait)];
+  out.push({
+   d,k,pos,railGap,yaw:a+k*PI/2,
+   style,portrait,hair,brim,coat,jeans:pick(pants),hand:pick(skin),
+   hat:r()<.36?pick(jackets):0,scarf:r()<.38?pick([0x272932,0x115493,0xe0a225,0xc23320,0xdedbcf]):0,
+   size:.91+r()*.145,breadth:.882+.194*r(),phase:r()*6.28,rate:.73+.6*r(),
+   lean:.073+r()*.13,delay:1.6-r()*4.6,side:r()<.5?1:-1
+  });
+ }
+ return out;
+}
+
+// Event time drives the entire pose, including which wheel a fan follows.
+// An orbit or a paused photo therefore evaluates exactly the same joints.
+export function fanPose(f,s,time){
+ const delta=f.d-s+f.delay;
+ const reaction=1-smoothstep(Math.abs(delta),3,18);
+ const follow=f.k*Math.atan2(delta,3.8);
+ const beat=time*f.rate*6.28+f.phase;
+ const clap=.5+.5*cos(beat*2.75);
+ const effort=.21+.79*reaction;
+ return {
+  lean:(f.style==='pockets'?.04:f.lean)+.068*reaction+.022*sin(beat*.63),
+  yaw:.38*follow+.083*sin(f.phase),
+  head:.66*follow+.064*sin(beat*.47)-.16*f.k,
+  rock:.026*effort*sin(beat*.68),
+  nod:.11+.045*effort*sin(beat*1.3),
+  bounce:effort*(.009+.009*cos(beat*1.42))+(f.style==='pump'?.039*effort*clap:0),
+  reach:.12+.88*reaction,
+  clap:.02+clap*(.048+.117*effort),
+  wave:sin(beat*1.48),pump:sin(beat*1.72)
+ };
+}
+
+// Two-bone solve. Project the requested elbow direction onto the circle
+// of feasible positions, avoiding elastic forearms when a hand goes up.
+export function solveArm(shoulder,wrist,side){
+ const a=.307,b=.268;
+ const dir=wrist.clone().sub(shoulder);
+ const d=clamp(dir.length(),.082,a+b-.001);
+ dir.normalize();
+ wrist.copy(shoulder).addScaledVector(dir,d);
+ const h=(a*a-b*b+d*d)/(2*d);
+ const pole=new V(side*.78,-1,-.46);
+ pole.addScaledVector(dir,-pole.dot(dir)).normalize();
+ return shoulder.clone().addScaledVector(dir,h).addScaledVector(pole,Math.sqrt(Math.max(0,a*a-h*h)));
+}
+
+// Tailored rings, in metres when assembled. The ripples are baked into
+// the normals, not added draw calls for individual jacket folds.
+function loft(rows,n=12,fold=0){
+ const xyz=[],colors=[],uv=[],tri=[];
+ for(const [j,[y,w,d,z=0,light=1]] of rows.entries()){
+  for(let i=0;i<=n;i++){
+   const u=i/n,angle=2*PI*(u-.5);
+   const v=1+fold*(sin(5*angle+y*11)+.53*cos(8*angle-y*27));
+   xyz.push(w*sin(angle)*v,y,z+d*cos(angle)*v);
+   colors.push(light,light,light);uv.push(u,(y-rows[0][0])/(rows.at(-1)[0]-rows[0][0]));
+   const h=xyz.length/3-1;
+   if(i&&j)tri.push(h-n-2,h-n-1,h,h-n-2,h,h-1);
+  }
+ }
+ const g=new T.BufferGeometry();
+ for(const [name,arr,m] of [['position',xyz,3],['color',colors,3],['uv',uv,2]])
+  g.setAttribute(name,new T.Float32BufferAttribute(arr,m));
+ g.setIndex(tri);g.computeVertexNormals();
+ const norm=g.attributes.normal;
+ for(let j=0;j<rows.length;j++){
+  const h=j*(n+1),v=new V().fromBufferAttribute(norm,h).add(new V().fromBufferAttribute(norm,h+n)).normalize();
+  for(const a of [h,h+n])norm.setXYZ(a,v.x,v.y,v.z);
+ }
+ return g;
+}
+
+function jacket(){
+ const rows=[[-.03,.139,.11,0,.41],[0,.19,.143,0,.69]];
+ for(let j=0;j<5;j++){
+  const w=.186+j*.006,depth=.139-.001*j;
+  rows.push([.014+j*.1,w,depth,0,.86],[.058+j*.1,w+.004,depth+.002],[.101+j*.1,w-.003,depth-.004,0,.74]);
+ }
+ rows.push([.545,.24,.155],[.59,.221,.125],[.626,.15,.113],[.673,.129,.124,-.01,.78],[.689,.089,.092,0,.51]);
+ return loft(rows,16,.041);
+}
+
+// Use a clean patch of folds from the existing jacket atlas for cloth
+// microstructure. Seams, pockets, zips and shoulder straps follow the UVs.
+function garment(style,images){
+ const m=new T.MeshStandardMaterial({roughness:.79,vertexColors:true});
+ m.customProgramCacheKey=()=>'winter-'+style;
+ m.onBeforeCompile=shader=>{
+  shader.uniforms.supporterCoats={value:images.supporters};
+  shader.vertexShader='varying vec3 cloth;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+   #include <begin_vertex>
+   cloth=vec3(uv,fract(dot(instanceMatrix[3].xz,vec2(.72,.19))));
+  `);
+  shader.fragmentShader='varying vec3 cloth; uniform sampler2D supporterCoats;\n'+shader.fragmentShader
+   .replace('#include <color_fragment>',`
+    #include <color_fragment>
+    float h=cloth.y, x=cloth.x-.5;
+    vec2 weave=abs(fract(vec2(x*2.7,h*1.27)+cloth.z)-.5)*2.;
+    vec2 field=vec2(109.,125.)+weave*vec2(44.,31.);
+    vec3 sheet=texture2D(supporterCoats,vec2(field.x/1536.,1.-field.y/1024.)).rgb;
+    float fold=clamp(sqrt(sheet.g)*3.11,.26,1.5);
+    float rib=sin(97.*h+6.*sin(x*21.+h*5.1)+cloth.z);
+    diffuseColor.rgb*=mix(.9,fold,.64)*(.98+.09*rib);
+    ${style==='jacket'?`
+     float zip=abs(x+.002*sin(17.*h));
+     float edge=abs(abs(x)-.122-.029*h);
+     float welt=1.-smoothstep(.004,.008,edge);
+     float pocket=welt*(1.-smoothstep(.29,.31,h))*smoothstep(.056,.067,h);
+     float strap=(1.-smoothstep(.012,.019,edge))*smoothstep(.43,.64,h)*step(.65,cloth.z);
+     float tape=1.-smoothstep(.004,.011,zip);
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.008,.009,.012),max(tape,max(pocket,strap))*.92);
+     diffuseColor.rgb+=vec3(.079)*(1.-smoothstep(.001,.0026,zip));
+     diffuseColor.rgb*=.72+.28*smoothstep(.04,.31,h);
+     diffuseColor.rgb*=1.-.41*smoothstep(.72,.99,h);
+     if(abs(x-.09)<.024&&abs(h-.723)<.012)diffuseColor.rgb=vec3(.46);
+    `:style==='cap'?`
+     float seam=abs(sin(x*19.));
+     diffuseColor.rgb*=.79+.21*smoothstep(.022,.11,seam);
+     if(abs(x)<.066&&abs(h-.5)<.084)diffuseColor.rgb=vec3(.44);
+    `:style==='scarf'?`
+     diffuseColor.rgb*=.82+.14*cos(h*82.)+.07*sin(x*311.);
+     if(cloth.z>.65&&abs(h-.42)<.072)diffuseColor.rgb=vec3(.55,.53,.44);
+    `:`
+     float cuff=smoothstep(.87,.916,h);
+     diffuseColor.rgb*=1.-cuff*.64;
+    `}
+   `);
+ };
+ return m;
+}
+
+function portraitBatch(supporters,capacity){
+ const head=loft([
+  [-.109,.025,.048,.047],[-.091,.055,.077,.022],[-.053,.081,.099,.009],
+  [-.026,.087,.107,.005],[.009,.088,.109],[.041,.09,.11],[.093,.082,.093],
+  [.122,.058,.068],[.138,.009,.017]
+ ],16);
+ const faces=new T.InstancedBufferAttribute(new Float32Array(capacity*4),4);
+ head.setAttribute('portrait',faces);
+ const material=new T.MeshBasicMaterial({map:supporters});
+ material.customProgramCacheKey=()=>'supporter-portrait';
+ material.onBeforeCompile=shader=>{
+  shader.vertexShader='attribute vec4 portrait; varying vec3 projectionUV;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+   #include <begin_vertex>
+   vec2 st=vec2(.5+position.x*4.86,(.138-position.y)*3.95);
+   vec2 card=(portrait.xy+portrait.zw*st)/vec2(1536.,1024.);
+   projectionUV=vec3(card.x,1.-card.y,smoothstep(.007,.062,position.z));
+  `);
+  shader.fragmentShader='varying vec3 projectionUV;\n'+shader.fragmentShader
+   .replace('#include <map_fragment>', '')
+   .replace('#include <color_fragment>',`
+    #include <color_fragment>
+    vec4 print=texture2D(map,projectionUV.xy);
+    diffuseColor.rgb=mix(diffuseColor.rgb,print.rgb*.82,projectionUV.z*print.a);
+   `);
+ };
+ return {head,faces,material};
+}
+
+export function supporters(scene,images,air){
+ const capacity=96,parts=[];
+ const cloth=new T.MeshLambertMaterial({vertexColors:true});
+ const plain=new T.MeshLambertMaterial();
+ const {head,faces,material}=portraitBatch(images.supporters,capacity);
+ const ears=batch(new T.SphereGeometry(1,7,4),plain,2);
+ function batch(g,m=cloth,n=1,shadow=false){
+  const b=new T.InstancedMesh(g,m,capacity*n);
+  b.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  b.frustumCulled=false;b.castShadow=shadow;b.receiveShadow=true;b.count=0;
+  b.name='Live supporters';
+  parts.push(b);scene.add(b);return b;
+ }
+ const body=batch(jacket(),garment('jacket',images),1,true);
+ const leg=batch(loft([[.02,.067,.067,0,.45],[.09,.076,.073],[.36,.08,.092,.03],[.45,.086,.092,.03],[.48,.077,.081,.03,.69],[.66,.102,.107,0,.85],[.89,.105,.119,0,.49]],8,.046),cloth,2,true);
+ const shoe=batch(loft([[0,.054,.126,0,.6],[.028,.064,.148],[.063,.059,.127],[.106,.049,.078,-.027]],8),cloth,2);
+ const face=batch(head,material,1,true);
+ const cap=batch(loft([[.028,.096,.112,0,.6],[.038,.098,.117],[.053,.096,.111],[.102,.085,.094],[.129,.048,.054],[.142,.002,.006]],14),garment('cap',images));
+ const brim=batch(new T.SphereGeometry(1,10,5),plain);
+ const collar=batch(loft([[-.06,.111,.111,0,.6],[-.027,.134,.119],[.006,.115,.118,0,.78],[.041,.124,.112],[.058,.081,.082,0,.71]],10,.039),garment('scarf',images));
+ const sleeve=batch(loft([[-.19,.011,.011],[-.08,.056,.06],[.045,.072,.073],[.36,.068,.071],[.53,.056,.056,0,.77],[.65,.067,.067],[.87,.06,.062],[.968,.057,.058,0,.78],[1.02,.04,.04],[1.03,.023,.022,0,.6]],9,.065),garment('sleeve',images),4,true);
+ const palms=batch(loft([[-.019,.024,.021],[.005,.034,.022],[.044,.045,.02],[.078,.042,.016],[.087,.031,.011]],8),cloth,2);
+ const digit=batch(new T.SphereGeometry(1,5,4),plain,10);
+ const phone=batch(new T.BoxGeometry(.083,.16,.015),plain);
+ const lens=batch(new T.CylinderGeometry(.009,.009,.006,8),plain,2);
+ const matrix=new T.Matrix4(),local=new T.Matrix4(),scale=new V(),colour=new T.Color(),rotation=new T.Quaternion();
+ const euler=new T.Euler();
+ function angles(x,y,z){return rotation.setFromEuler(euler.set(x,y,z,'YXZ'))}
+ function place(part,c,base,p,q,x=1,y=1,z=1){
+  local.compose(p,q,scale.set(x,y,z));
+  matrix.multiplyMatrices(base,local);
+  part.setMatrixAt(part.count,matrix);
+  part.setColorAt(part.count++,colour.set(c));
+ }
+ function bone(a,b,base,coat){
+  const axis=b.clone().sub(a),length=axis.length();
+  place(sleeve,coat,base,a,rotation.setFromUnitVectors(UP,axis.normalize()),1,length,1);
+ }
+ const root=new T.Matrix4(),trunk=new T.Matrix4(),torso=new T.Matrix4(),palm=new T.Matrix4(),skull=new T.Matrix4();
+ const centre=new V(),p=new V();
+ function draw(f,m,detail){
+  const {size,coat,hand,style,side}=f;
+  root.compose(f.pos,angles(0,f.yaw,0),scale.setScalar(size));
+  for(const k of [-1,1]){
+   const ankle=k*.122;
+   place(leg,f.jeans,root,p.set(ankle,.048,k*.055),angles(0,0,k*.041));
+   place(shoe,0x383435,root,p.set(ankle,.01,k*.055+.035),angles(0,k*.15,0));
+  }
+  trunk.compose(centre.set(0,.841+m.bounce,.013),angles(0,m.yaw,m.rock),scale.setScalar(1));
+  trunk.premultiply(root);
+  torso.compose(centre.set(0,0,0),angles(m.lean,0,0),scale.setScalar(1));
+  torso.premultiply(trunk);
+  place(body,coat,torso,p.set(0,0,0),angles(0,0,0),f.breadth);
+  place(collar,f.scarf||coat,torso,p.set(0,.66,.012),angles(-.08,0,.05));
+  const chin=new V(0,.787,.055).applyAxisAngle(new V(1,0,0),m.lean);
+  skull.compose(chin,angles(m.nod,m.head-m.yaw,0),scale.set(.937,.97,1));
+  skull.premultiply(trunk);
+  const [x,y,w,h]=f.portrait;
+  faces.setXYZW(face.count,f.k>0?x+w:x,y,f.k>0?-w:w,h);
+  place(face,f.hair,skull,p.set(0,0,0),angles(0,0,0));
+  if(detail)for(const k of [-1,1])place(ears,hand,skull,p.set(k*.086,-.013,.002),angles(0,0,k*.105),.015,.031,.019);
+  if(f.hat){
+   place(cap,f.hat,skull,p.set(0,0,0),angles(0,0,0));
+   if(f.brim)place(brim,f.hat,skull,p.set(0,.038,.113),angles(.065,0,0),.085,.009,.061);
+  }
+  const framing=.623+.023*m.wave;
+  if(style==='phone'){
+   place(phone,0x11151c,trunk,p.set(0,framing+.054,.51),angles(-.082,0,0));
+   if(detail)for(const dy of [.09,.111])place(lens,0x727882,trunk,p.set(.021,framing+dy,.516),angles(PI/2,0,0));
+  }
+  for(const k of [-1,1]){
+   const shoulder=new V(k*.195*f.breadth,.555,.008).applyAxisAngle(new V(1,0,0),m.lean);
+   const wrist=new V(k*.206,1.10/size-.841-m.bounce,.415);
+   // Resting hands stay on the tube as the shoulders turn to follow a rider.
+   wrist.z=(f.railGap/size+k*.206*sin(m.yaw))/cos(m.yaw);
+   let tilt=PI*.56,turn=k*.18,roll=0,fist=false;
+   if(style==='clap'){
+    wrist.set(k*m.clap,.442+.036*m.pump,.457);
+    tilt=.056;turn=-k*PI/2;
+   }else if(style==='phone'){
+    wrist.set(k*.057,framing,.485);tilt=.18;turn=-k*.65;
+   }else if(style==='pockets'||(style==='watch'&&side===k)){
+    wrist.set(k*.131,.103,.11);tilt=2.75;turn=-k*.29;fist=true;
+   }else if((style==='wave'||style==='pump')&&side===k){
+    fist=style==='pump';
+    const high=clamp(m.reach+.18*m.pump,.13,1);
+    wrist.set(k*(.291+(fist?.033:.13)*m.wave),.45+high*(fist?.527:.59),.46-high*.17);
+    tilt=.145;turn=k*.3;roll=fist?.14:-.39*m.wave;
+   }
+   const elbow=solveArm(shoulder,wrist,k);
+   bone(shoulder,elbow,trunk,coat);bone(elbow,wrist,trunk,coat);
+   if(style==='pockets'||(style==='watch'&&side===k))continue;
+   palm.compose(wrist,angles(tilt,turn,roll),scale.setScalar(.91));palm.premultiply(trunk);
+   place(palms,hand,palm,p.set(0,0,0),angles(0,0,0),1,detail?1:1.36,fist?1.52:1);
+   if(detail){
+    for(let i=0;i<4;i++){
+     const off=i-1.5,len=(style==='phone'?.027:.039)-Math.abs(off)*.004;
+     place(digit,hand,palm,p.set(off*.021,fist?.069:.072+len,fist?.022:0),angles(fist?1.43:-.12,0,-.076*off),.01,len,.01);
+    }
+    place(digit,hand,palm,p.set(-k*.037,.047,.015),angles(.18,0,k*.61),.012,.035,.012);
+   }
+  }
+ }
+ return function update(chunks,s,cam){
+  const compact=air.compact?.value,now=air.elapsed.value;
+  for(const batch of parts)batch.count=0;
+  const reach=compact?19:33;
+  const forward=cam.getWorldDirection(new V()),relative=new V();
+  const halfAngle=Math.atan(Math.tan(cam.fov*PI/360)*Math.hypot(cam.aspect,1));
+  for(const group of chunks.values()){
+   for(const f of group.userData.fans){
+    if(body.count>=capacity)break;
+    const dist=f.pos.distanceToSquared(cam.position);
+    if(dist>reach*reach)continue;
+    relative.subVectors(f.pos,cam.position);relative.y+=1.07;
+    if(relative.dot(forward)+1.4<relative.length()*Math.cos(halfAngle))continue;
+    draw(f,fanPose(f,s,now),dist<(compact?25:144));
+   }
+  }
+  for(const batch of parts){
+   batch.visible=batch.count>0;
+   if(!batch.visible)continue;
+   batch.instanceMatrix.needsUpdate=batch.instanceColor.needsUpdate=true;
+  }
+  faces.needsUpdate=true;
+ };
+}

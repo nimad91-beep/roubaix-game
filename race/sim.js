@@ -42,12 +42,22 @@ export class Race{
   this.assist=assist;this.time=0;this.results=[];
   const {field}=c.event;
   const starters=field.filter(r=>r.bib!==bib).sort((a,b)=>b.stones+b.stamina-a.stones-a.stamina);
-  starters.splice(8,0,field.find(r=>r.bib===bib));
+  // Road stages roll off inside the peloton. Reserve the front rows for
+  // a sprint in the stadium. Distances are physical, even in express mode.
+  const start=c.at(c.start),sprint=c.start>=c.event.track;
+  const narrow=!sprint&&c.start!==0;
+  const lanes=sprint?5:narrow?3:4;
+  const place=sprint?8:narrow?51:60;
+  starters.splice(place,0,field.find(r=>r.bib===bib));
   this.pack=starters.map((r,i)=>{
-   const x=c.at(c.start)-Math.floor(i/3)*3.1-(i*2.39%1)*1.03;
-   return {...r,x,m:c.metres(x),lane:((i+2)%3-1)*.94+Math.sin(i*81)*.115,v:11.5,energy:100,kickLeft:100,draft:0};
+   const rank=i-place,row=Math.floor(rank/lanes),slot=rank-row*lanes;
+   const file=(lanes===4?[.5,-.5,1.5,-1.5]:[0,1,-1,2,-2])[slot]*(Math.sin(row*14)>0?-1:1);
+   const shift=slot===0?0:slot*.31+.12*Math.sin(i*2.39);
+   const x=start-row*2.72-shift;
+   const lane=lanes===4?file*.78+.04*Math.sin(i*81):file*1.03+.09*Math.sin(i*81)+.113*Math.sin(.82*row);
+   return {...r,x,before:x,m:c.metres(x),lane,v:11.5,energy:100,kickLeft:100,draft:0};
   });
-  this.player=this.pack[8];this.place=9;
+  this.player=this.pack[place];this.place=place+1;
  }
  tick(dt,input){
   const {player,pack,course:c}=this;
@@ -56,12 +66,15 @@ export class Race{
   this.time+=dt;
   for(let i=0;i<pack.length;i++){
    const r=pack[i],me=r===player;
+   // The front of the pack has already advanced. Only the positions at
+   // the start of this step are guaranteed to be sorted.
+   r.before=r.x;
    if(r.done)continue;
    const s=sector(r.m),stars=s?.stars||0,margin=(width(r.m)-.78)/2;
    let wheel,block,gap=Infinity,draft=0;
    for(let j=i-1;j>=0;j--){
     const a=pack[j],g=a.x-r.x;
-    if(g>12)break;
+    if(a.before-r.x>12)break;
     if(a.done)continue;
     const dx=Math.abs(a.lane-r.lane);
     if(dx<.68&&!block){block=a;gap=g}
@@ -85,7 +98,7 @@ export class Race{
    const lane=clamp(r.lane+side*dt,-margin,margin);
    let clear=true;
    for(let j=i-1;j>=0;j--){
-    if(pack[j].x-r.x>1.94)break;
+    if(pack[j].before-r.x>1.94)break;
     if(!pack[j].done&&Math.abs(pack[j].lane-lane)<.68)clear=false;
    }
    for(let j=i+1;j<pack.length&&r.x-pack[j].x<1.94;j++)
@@ -107,7 +120,7 @@ export class Race{
    let x=r.x+r.v*dt;
    for(let j=i-1;j>=0;j--){
     const a=pack[j];
-    if(a.x-x>2.25)break;
+    if(a.before-x>1.91)break;
     if(!a.done&&Math.abs(a.lane-r.lane)<.68){
      x=Math.min(x,Math.max(r.x,a.x-1.91));
     }

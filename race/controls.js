@@ -34,10 +34,12 @@ export function controller($,screen,disconnect){
   previousDir=dir;
   if(mode==='race'){
    if(tap('Menu'))$('pause').click();
+   else if(tap('View'))$('camera').dispatchEvent(new Event('peloton'));
    else if(tap('X')||tap('R1'))$('camera').click();
   }else if(mode==='photo'){
    if(tap('B')||tap('Menu'))$('closePhoto').click();
    else if(tap('Y'))$('aerial').click();
+   else if(tap('View'))$('peloton').click();
    else if(tap('X'))$('zoom').click();
    else if(tap('A'))$('savePhoto').click();
    else if(tap('R1')||move&&dir==='right')$('angle').click();

@@ -1,27 +1,36 @@
 import * as T from 'three';
 const smooth=T.MathUtils.smoothstep;
 
-// Longitudinal channels recessed into the shell, with a second set of
-// exhaust openings separated by a structural bridge across the crown.
+// Aero shell with paired asymmetric intake and exhaust ports. Width and
+// depth contract independently near the rim, so the vents end in a lip.
 export function shell(){
  const p=[],uv=[],tri=[],colors=[];
- const across=92,rings=40;
+ const across=84,rings=38;
  for(let j=0;j<=rings;j++){
-  const t=j/rings,angle=(t-.5)*Math.PI*1.14;
+  const t=j/rings,angle=(t-.5)*Math.PI*1.155;
+  const zeta=Math.sin(angle),arc=Math.cos(angle);
   for(let i=0;i<=across;i++){
    const u=i/across,lat=(u-.5)*Math.PI;
-   const side=Math.sin(lat),width=Math.cos(lat),arc=Math.cos(angle);
-   const taper=smooth(t,.028,.14)*(1-smooth(t,.83,.975));
-   const channel=Math.abs(Math.sin(lat*11));
-   const vent=(1-smooth(channel,.37,.69))*taper*(1-smooth(Math.abs(side),.73,.86))*
-      (1-smooth(t,.3,.44)+smooth(t,.54,.66));
-   const depth=.018*vent;
-   const f=Math.sin(angle);
-   const x=.108*side*(1-.09*f*f);
-   const y=(.103-depth)*width*arc-.016*width*Math.max(0,-f)-.017*side*side;
-   const z=(.153-depth)*width*f-.013-.015*(1-t)*width;
+   const side=Math.sin(lat),width=Math.cos(lat),s=Math.abs(side);
+   const slit=(center,w,y,h)=>{
+    const d=Math.hypot((s-center)/w,(t-y)/h);
+    return 1-smooth(d,.66,1.08);
+   };
+   const front=slit(.236+.12*(1-t),.113,.789,.181);
+   const scoop=slit(.652-.23*(1-t),.097,.78,.154);
+   const crown=slit(0,.075,.561,.112);
+   const rear=slit(.204+.21*t,.15,.231,.184);
+   const sides=slit(.618+.05*t,.111,.227,.157);
+   const exhaust=slit(.884+.047*t,.061,.33,.213);
+   const vent=Math.max(front,scoop,crown,rear,sides,exhaust);
+   const depth=.014*vent;
+   const tail=Math.max(0,-zeta);
+   const x=(.108-.007*vent)*side*(1-.076*zeta*zeta);
+   const y=(.102-depth)*width*arc-.027*width*tail-.019*side*side+.004*Math.cos(8*lat)*arc;
+   const z=(.142-depth)*width*zeta-.002-.018*(1-t)*width;
    p.push(x,y,z);uv.push(u,t);
-   const shade=(1-.985*smooth(vent,.18,.77))*(1-.86*smooth(Math.abs(side),.87,.91));
+   const shade=(1-.996*smooth(vent,.09,.69))*(1-.94*smooth(s,.933,.969))*
+      (.24+.76*smooth(t,.032,.078))*(1-.79*smooth(t,.963,.995));
    colors.push(shade,shade,shade);
    const h=p.length/3-1;
    if(i&&j)tri.push(h-across-2,h,h-across-1,h-across-2,h-1,h);
@@ -31,7 +40,6 @@ export function shell(){
  for(const [key,data,n] of [['position',p,3],['uv',uv,2],['color',colors,3]])g.setAttribute(key,new T.Float32BufferAttribute(data,n));
  g.setIndex(tri);g.computeVertexNormals();return g;
 }
-
 // The skin between the shorts and the calf spans two bones. Each instance
 // supplies the relative thigh rotation around the knee in lower-leg space.
 export function kneeFlex(mesh){
@@ -60,7 +68,8 @@ export function kneeFlex(mesh){
 
 // Dirt is attached to the local surface so it follows the rider through a turn.
 export function finish(material,air,weight,flex=null){
- material.customProgramCacheKey=()=> 'race-kit-'+weight+(flex?'-flex':'');
+ const surface=material.userData.surface;
+ material.customProgramCacheKey=()=> 'race-kit-'+weight+(flex?'-flex':'')+(surface||'');
  material.onBeforeCompile=shader=>{
   if(flex)flex.deform(shader);
   shader.uniforms.roadFilm=air.wetness;shader.uniforms.soiling=air.kitDirt;
@@ -85,7 +94,75 @@ export function finish(material,air,weight,flex=null){
    }
   `+shader.fragmentShader.replace('#include <color_fragment>',`
     #include <color_fragment>
-    ${weight===.89?`
+    ${surface==='wheel'?`
+     float r=length(localCloth.yz);
+     float phase=atan(localCloth.z,localCloth.y)*.15915494;
+     // Small reflective foil marks on the rim, clear of the bead.
+     float band=smoothstep(.285,.289,r)*(1.-smoothstep(.306,.31,r));
+     float glyph=fract(phase*3.+(r-.3)*2.5);
+     float foil=(1.-smoothstep(.022,.024,glyph))+smoothstep(.031,.033,glyph)*(1.-smoothstep(.04,.042,glyph));
+     float lettering=smoothstep(.044,.045,glyph)*(1.-smoothstep(.118,.119,glyph))*
+      (1.-smoothstep(.005,.007,abs(r-.297)))*smoothstep(.12,.22,fract(glyph*93.));
+     diffuseColor.rgb+=vec3(.31)*(foil+lettering)*band;
+     float tire=smoothstep(.334,.35,r);
+     diffuseColor.rgb+=tire*(.012+.033*fleck(localCloth*160.))*vec3(1.,.876,.69);
+    `:surface==='paint'?`
+     // Racing stripe and diagonal paint flashes on the down tube and fork.
+     float down=abs(localCloth.y-localCloth.z*1.16-.355);
+     float mask=(1.-smoothstep(.038,.054,down))*smoothstep(-.01,.021,localCloth.z);
+     float along=localCloth.z+.19*localCloth.y;
+     float stripe=smoothstep(.175,.18,along)*(1.-smoothstep(.338,.343,along));
+     float clear=step(.251,along)*step(.82,fract(24.*along));
+     float dark=1.-smoothstep(.21,.32,dot(diffuseColor.rgb,vec3(.3,.6,.1)));
+     vec3 logo=mix(vec3(.026),vec3(.79),dark);
+     diffuseColor.rgb=mix(diffuseColor.rgb,logo,.87*mask*stripe*(1.-clear));
+     if(localCloth.z>.4&&localCloth.y<.56){
+      float flash=step(.65,fract(localCloth.y*35.))*step(.452,localCloth.y)*step(localCloth.y,.512);
+      diffuseColor.rgb=mix(diffuseColor.rgb,logo,flash*.73);
+     }
+    `:surface==='bottle'?`
+     float label=smoothstep(-.063,-.061,localCloth.y)*(1.-smoothstep(-.014,-.011,localCloth.y));
+     float flash=1.-smoothstep(.004,.006,abs(localCloth.y+.04+.31*localCloth.z));
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.031,.036,.059),label*(1.-flash));
+     diffuseColor.rgb+=.24*flash;
+    `:surface==='sock'?`
+     float shin=localCloth.y;
+     float rib=.87+.13*cos(garmentUV.x*263.);
+     float welt=1.-smoothstep(.004,.006,abs(shin+.018));
+     float pair=1.-smoothstep(.001,.002,abs(shin+.008));
+     float icon=1.-smoothstep(.001,.002,abs(abs(shin-.029)-.007+.35*abs(localCloth.x)));
+     diffuseColor.rgb*=rib*(1.-.91*max(welt,max(pair,icon)));
+     diffuseColor.rgb*=1.-.44*smoothstep(.146,.213,shin);
+    `:surface==='leather'?`
+     float z=localCloth.z;
+     float toe=smoothstep(.055,.078,z);
+     vec2 grid=fract(localCloth.xz*154.+.5)-.5;
+     float holes=(1.-smoothstep(.12,.22,length(grid)))*toe;
+     float trim=1.-smoothstep(.001,.0024,abs(localCloth.y+.011-.24*max(0.,z-.063)));
+     float heel=1.-smoothstep(.0008,.002,abs(z+.067-.65*localCloth.y));
+     diffuseColor.rgb*=1.-.68*holes-.34*max(trim,heel);
+     diffuseColor.rgb*=.79+.2*smoothstep(-.012,.025,localCloth.y)+.07*fleck(localCloth*478.);
+    `:surface==='face'?`
+     vec3 face=localCloth;
+     float grain=fleck(face*721.);
+     float x=abs(face.x);
+     float underEye=1.-smoothstep(-.032,-.017,face.y);
+     float underJaw=1.-smoothstep(-.104,-.055,face.y);
+     float facial=smoothstep(.048,.089,face.z);
+     float lipY=face.y+.058+.005*pow(x/.023,2.);
+     float lips=(1.-smoothstep(.007,.009,abs(lipY)))*(1.-smoothstep(.018,.024,x))*facial;
+     float beardEdge=face.y+.075-.65*x+.003*(grain-.5);
+     float stubble=(1.-smoothstep(-.008,.014,beardEdge))*(1.-lips)*underEye;
+     float moustache=(1.-smoothstep(.002,.006,abs(lipY-.011)))*(1.-smoothstep(.017,.024,x))*facial;
+     float beard=(stubble+moustache)*(.28+.26*grain);
+     float strands=fleck(face*vec3(713.,139.,485.));
+     float hairline=face.y+.042+.006*strands+.006*sin(face.x*84.)-.74*max(0.,face.z+.044);
+     float hair=smoothstep(-.002,.005,hairline)*(1.-smoothstep(-.028,.01,face.z));
+     diffuseColor.rgb*=vec3(1.,.945,.94)*(.93+.14*grain);
+     diffuseColor.rgb*=1.-.33*underJaw;
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.024,.014,.011),beard);
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.024,.013,.009)*(.34+strands),hair);
+    `:surface==='alloy'||surface==='strap'||surface==='lens'?'':weight===.89?`
      float mottling=fleck(localCloth*114.)-.5;
      diffuseColor.rgb*=1.+.081*mottling;
      diffuseColor.rgb*=vec3(1.,.945,.94);
@@ -104,9 +181,19 @@ export function finish(material,air,weight,flex=null){
      ink*=smoothstep(.071,.083,chevron);
      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.85),ink*.93);
     `:weight===.28?`
-     float band=abs(localCloth.x)-.048;
-     float transfer=(1.-smoothstep(.001,.0027,abs(band)))*smoothstep(.07,.105,abs(localCloth.z));
-     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.85),transfer*.72);
+     // Painted side panels, twin foil chevrons and trim at the rim.
+     float x=abs(localCloth.x);
+     float z=localCloth.z;
+     float lateral=smoothstep(.071,.088,x);
+     float line=localCloth.y+.23*z;
+     float band=smoothstep(.002,.004,line)*(1.-smoothstep(.026,.028,line))*lateral;
+     float decal=1.-smoothstep(.001,.003,abs(line-.015));
+     float arrow=z+abs(line-.015)*.85;
+     float chevrons=(1.-smoothstep(.002,.004,abs(abs(arrow-.012)-.007)))*band;
+     float paint=smoothstep(.015,.085,max(max(diffuseColor.r,diffuseColor.g),diffuseColor.b));
+     float trim=1.-smoothstep(.001,.0025,abs(x-.012-.087*abs(z)));
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.016,.022,.03),band*.88);
+     diffuseColor.rgb+=paint*vec3(.84,.84,.83)*(.75*chevrons+.46*trim+.36*decal*lateral*step(z,-.016));
     `:''}
     float saturation=soiling*${weight.toFixed(2)};
     vec3 pos=localCloth*vec3(1.,.79,1.);
@@ -136,9 +223,9 @@ export function shield(){
  for(let j=0;j<=6;j++){
   const t=j/6;
   for(let i=0;i<=36;i++){
-   const s=i/18-1,x=s*(.084+.004*t);
-   const y=.028*t+(1-t)*(-.031+.024*Math.exp(-s*s*51)+.018*s**4);
-   p.push(x,y,.115-.063*s*s-.011*(1-t));
+   const s=i/18-1,x=s*(.079+.006*t);
+   const y=(.021-.012*s*s)*t+(1-t)*(-.027+.026*Math.exp(-s*s*41)+.016*s**4);
+   p.push(x,y,.116-.067*s*s-.008*(1-t));
    uv.push(i/36,t);
    const n=p.length/3-1;
    if(i&&j)indices.push(n-38,n-37,n,n-38,n,n-1);
@@ -167,7 +254,11 @@ export function polish(m,images,air,kind){
    float rim=pow(max(0.,1.-abs(dot(normal,eyeDir))),3.);
    ${kind==='lens'?`
     float horizonBand=smoothstep(-.48,.06,ray.y);
-    outgoingLight=mix(vec3(.012,.008,.024),vec3(.024,.135,.234),horizonBand)+sky*vec3(.23,.66,1.1)+rim*vec3(.53,.079,.023);
+    vec3 dye=mix(vec3(.12,.009,.022),vec3(.048,.021,.129),smoothstep(.04,.31,rim));
+    vec3 mirrored=vec3(.033,.27,.39)*horizonBand+sky*vec3(.43,.88,1.25);
+    float edge=smoothstep(.012,.046,abs(ray.y+.13));
+    outgoingLight=dye*(.5+.72*edge)+mirrored+rim*vec3(.33,.077,.022);
+    outgoingLight*=.45+.55*smoothstep(.04,.2,garmentUV.y);
    `:`
     outgoingLight+=sky*(.094+.67*rim)*smoothstep(.028,.12,max(max(diffuseColor.r,diffuseColor.g),diffuseColor.b));
    `}

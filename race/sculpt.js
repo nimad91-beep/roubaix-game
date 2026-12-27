@@ -52,17 +52,49 @@ export function waist(){
 }
 export function face(){
  const colors=[];
- const g=loft([[-.112,.014,.017,.058],[-.104,.032,.03,.052],[-.084,.05,.05,.037],[-.066,.062,.069,.021],[-.033,.072,.089,.006],[-.009,.076,.098],[.026,.078,.099],[.063,.068,.084],[.091,.02,.026]],
- (p,s,f,v)=>{
-   const beard=bump(v-.19,.18)*(.42+.47*Math.abs(s));
-   const cheek=bump(v-.39,.12)*bump(Math.abs(s)-.59,.23);
-   const shade=(.73+.27*bump(v-.34,.27))*(1-.5*beard)*(1-.38*bump(v-.48,.076));
-   colors.push(shade*(1+.18*cheek),shade*(1-.17*cheek),shade*(1-.08*cheek));
-   if(f<0)return;
-   p.z+=.021*bump(s,.145)*bump(v-.405,.107)+.008*bump(Math.abs(s)-.54,.18)*bump(v-.394,.08)
-     -.007*bump(Math.abs(s)-.45,.22)*bump(v-.55,.09)+.005*bump(s,.33)*bump(v-.228,.04);
-   p.z+=.006*bump(s,.23)*bump(v-.12,.056)-.004*bump(s,.21)*bump(v-.27,.021);
- },52,5);
+ // Sampling concentrated around the front seam and the jaw. All of the
+ // bridge, alae, cheeks, chin and lips are one continuous skin surface.
+ const g=loft([
+  [-.109,.009,.012,.062],[-.105,.023,.024,.057],[-.099,.034,.033,.05],
+  [-.09,.043,.045,.039],[-.08,.052,.054,.03],[-.071,.058,.061,.026],
+  [-.066,.061,.064,.023],[-.062,.062,.066,.021],[-.058,.064,.067,.021],
+  [-.053,.066,.07,.018],[-.046,.068,.074,.016],[-.039,.069,.079,.011],
+  [-.034,.07,.083,.009],[-.029,.071,.085,.008],[-.019,.074,.092,.002],
+  [-.004,.074,.099,-.003],[.022,.076,.1,-.002],[.05,.074,.095,-.005],
+  [.077,.056,.073,-.005],[.095,.019,.027,-.004],[.1,.003,.004,-.003]
+ ],(p,s,f,v)=>{
+   const x=Math.abs(p.x),y=p.y;
+   let r=1,g=1,b=1;
+   if(f>0){
+    const cheek=bump(x-.042,.022)*bump(y+.032,.016);
+    const hollow=bump(x-.045,.019)*bump(y+.055,.017);
+    const chin=bump(x,.023)*bump(y+.091,.012);
+    const socket=bump(x-.036,.018)*bump(y,.011);
+    const fold=bump(x-.014+(.035+y)*.48,.004)*bump(y+.052,.015);
+    const bridge=bump(x,.0105)*bump(y+.012,.027);
+    const tip=bump(x,.012)*bump(y+.03,.008);
+    const wing=bump(x-.012,.006)*bump(y+.034,.005);
+    const nostril=bump(x-.009,.004)*bump(y+.037,.0027);
+    const width=bump(x,.019);
+    const bow=y+.058+.005*(x/.023)**2;
+    const lip=width*(bump(bow-.005,.0032)+bump(bow+.005,.0042));
+    const corner=bump(x-.021,.005)*bump(y+.064,.007);
+    const mouth=bump(bow,.0034)*(1-T.MathUtils.smoothstep(x,.014,.024));
+    p.z+=.011*cheek-.005*hollow+.006*chin-.006*socket-.0022*fold;
+    p.z+=.021*bridge+.020*tip+.012*wing-.002*nostril;
+    p.z+=.006*bump(x,.023)*bump(y+.057,.019)+.004*lip-.003*mouth-.002*corner;
+    p.z-=.002*bump(x,.003)*bump(y+.046,.006);
+    p.x*=1+.044*bump(y+.07,.016);
+    // Warm cheeks and lips with self-shadow under the nose, visor and jaw.
+    const shade=(1-.23*hollow-.29*fold-.34*corner-.16*socket)*(1-.96*nostril)*
+      (1-.32*bump(y+.039,.006)*bump(x,.02))*(1-.98*mouth);
+    r=shade*(1+.2*cheek-.19*lip);
+    g=shade*(1-.14*cheek-.57*lip);
+    b=shade*(1-.05*cheek-.43*lip);
+   }
+   const shade=.68+.32*bump(y+.046,.045);
+   colors.push(shade*r,shade*g,shade*b);
+ },56,2);
  g.setAttribute('color',new T.Float32BufferAttribute(colors,3));return g;
 }
 export function textile(){
