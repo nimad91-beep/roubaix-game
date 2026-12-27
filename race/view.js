@@ -1,3 +1,4 @@
+import {atmosphere} from './weather.js';
 import {wake} from './dust.js';
 import {lens} from './lens.js';
 import {jersey,bibShorts} from './tailor.js';
@@ -96,9 +97,10 @@ export function display(canvas){
   if(lastRace)render(lastRace,lastView);
  }
  resize();addEventListener('resize',resize);
- let scene,world,draw,sun,course;
+ let scene,world,draw,sun,course,light;
  function setup(c){
   if(scene){
+   world.images.day.dispose();
    const garbage=new Set();
    scene.traverse(o=>{
     if(o.isInstancedMesh)garbage.add(o);
@@ -108,13 +110,13 @@ export function display(canvas){
    garbage.forEach(o=>o.dispose());sun.shadow.dispose();
   }
   course=c;scene=new T.Scene();scene.fog=new T.FogExp2(0xc6ced1,.0085);
-  scene.add(new T.HemisphereLight(0xf6faff,0xa69b85,2.12));
+  const hemi=new T.HemisphereLight(0xf6faff,0xa69b85,2.12);scene.add(hemi);
   scene.add(new T.DirectionalLight(0xd8ebff,.46).translateX(7).translateY(4).translateZ(-8));
   sun=new T.DirectionalLight(0xfff2de,1.58);scene.add(sun,sun.target);
   sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
   Object.assign(sun.shadow.camera,{left:-22,right:22,top:22,bottom:-22,near:.5,far:115});
   sun.shadow.normalBias=.019;sun.shadow.bias=-.00015;
-  world=landscape(scene,c);draw=bunch(scene,world,c);
+  world=landscape(scene,c);light=atmosphere(scene,world,hemi,sun);draw=bunch(scene,world,c);
  }
  function render(race,view=0){
   lastRace=race;lastView=view;
@@ -135,7 +137,7 @@ export function display(canvas){
    camera.fov=Math.min(84,46/Math.min(1,camera.aspect));camera.updateProjectionMatrix();
   }
   const focus=world.at(s+7).pos;
-  sun.target.position.copy(focus);sun.position.copy(focus).add(new T.Vector3(-24,36,16));
+  light(race,focus);
   world.update(s,camera,!!view.high);draw(race,preview,typeof view==='object');
   expose(scene,camera,typeof view==='object'?Math.hypot(view.radius,view.eye-.89):view===2?8:4.2);
  }
