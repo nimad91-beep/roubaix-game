@@ -74,3 +74,23 @@ export function jersey(r,ronde){
  }
  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;return map;
 }
+
+export function bibShorts(r){
+ const canvas=document.createElement('canvas');canvas.width=768;canvas.height=256;
+ const g=canvas.getContext('2d');
+ g.fillStyle='#191d29';g.fillRect(0,0,768,256);
+ const mid=g.createLinearGradient(0,0,0,256);
+ mid.addColorStop(0,'#1c1e28');mid.addColorStop(.58,'#303342');mid.addColorStop(1,'#111420');
+ g.fillStyle=mid;g.fillRect(208,0,352,256);
+ for(const side of [-1,1]){
+  g.save();g.translate(384,0);g.scale(side,1);
+  g.beginPath();g.moveTo(107,0);g.bezierCurveTo(115,106,65,123,76,256);
+  g.lineTo(198,256);g.lineTo(198,0);g.closePath();
+  g.fillStyle='#11151c';g.fill();g.strokeStyle='#525461';g.lineWidth=2;g.stroke();
+  g.setLineDash([2,3]);g.translate(4,0);g.lineWidth=1;g.stroke();g.restore();
+ }
+ g.fillStyle='#f6f1e7';g.textAlign='center';g.font='italic 900 29px Arial';
+ g.fillText(r.team.name.split('–').at(-1).toUpperCase(),384,99,154);
+ g.fillStyle=r.team.accent;g.fillRect(347,107,74,3);
+ const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;return map;
+}
