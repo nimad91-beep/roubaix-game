@@ -14,7 +14,7 @@ export function createCyclist(kitColor, accentColor) {
   const frameMat = new THREE.MeshStandardMaterial({ color: bikeColor, roughness: 0.25, metalness: 0.5 });
   const kitMat = new THREE.MeshStandardMaterial({ color: kitColor, roughness: 0.85 });
   const accentMat = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.6 });
-  const shortsMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.9 });
+  const shortsMat = new THREE.MeshStandardMaterial({ color: 0x20212a, roughness: 0.9 });
   const shoeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
   const skinMat = new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.7 });
 
@@ -241,12 +241,20 @@ export function createCyclist(kitColor, accentColor) {
    const t=Math.abs(i);
    const v=oval(helmet,darkMat,[i*.033,.029-.007*t,-.14+.014*t*t],[.011,.052,.022]);
    v.rotation.x=.37;v.rotation.z=-i*.09;
+   const intake=oval(helmet,darkMat,[i*.032,.021-.004*t,.131-.007*t*t],[.009,.031,.011]);
+   intake.rotation.x=-.38;intake.rotation.y=i*.26;
    oval(helmet,darkMat,[i*.03,.095-.005*t*t,-.017],[.008,.013,.077]);
   }
   // Sunglasses
-  const glasses = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.03, 0.02), darkMat);
-  glasses.position.copy(headPos).add(new THREE.Vector3(0, 0.01, 0.08));
-  rider.add(glasses);
+  const visor=new THREE.MeshStandardMaterial({color:0x175476,metalness:.15,roughness:.16});
+  oval(head,skinMat,[0,-.055,.046],[.059,.047,.044]);
+  oval(head,skinMat,[0,-.022,.098],[.015,.026,.015]).rotation.x=-.37;
+  oval(head,new THREE.MeshStandardMaterial({color:0x824839}),[0,-.053,.091],[.022,.004,.004]);
+  for(const k of [-1,1]){
+    const lens=oval(head,visor,[k*.043,.002,.078],[.052,.027,.014]);
+    lens.rotation.y=k*.45;
+    oval(head,darkMat,[k*.043,.023,.078],[.054,.005,.016]).rotation.y=k*.45;
+  }
 
   // ─── Arms ───
   // Shoulder to hand on hood
@@ -259,14 +267,20 @@ export function createCyclist(kitColor, accentColor) {
     const g = new THREE.Group();
     // Upper arm
     const elbowPos = shoulder.clone().lerp(hand, 0.5).add(new THREE.Vector3(shoulder.x*.23, -0.106, -0.117));
-    g.add(tube(shoulder, elbowPos, 0.05, kitMat));
-    g.add(tube(elbowPos.clone().lerp(shoulder,.14),elbowPos,.051,accentMat));
-    oval(g,skinMat,elbowPos.toArray(),[.04,.041,.045]);
-    g.add(tube(elbowPos, hand, 0.034, skinMat));
-    // Hand
-    const handMesh = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), darkMat);
-    handMesh.position.copy(hand);
-    g.add(handMesh);
+    function segment(a,b,profile,material){
+      const axis=b.clone().sub(a);
+      const mesh=new THREE.Mesh(form(profile.map(([t,w,h])=>[t*axis.length(),w,h])),material);
+      mesh.position.copy(a);
+      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),axis.normalize());
+      mesh.castShadow=true;g.add(mesh);
+    }
+    segment(shoulder,elbowPos,[[-.19,.01,.01],[0,.06,.062],[.22,.058,.065],[.52,.053,.058],[.78,.045,.047],[.89,.042,.044],[.91,.032,.033]],kitMat);
+    segment(shoulder,elbowPos,[[.77,.046,.048],[.86,.044,.046]],accentMat);
+    oval(g,skinMat,elbowPos.toArray(),[.041,.046,.046]);
+    segment(elbowPos,hand,[[0,.039,.043],[.2,.042,.047],[.45,.036,.038],[.8,.025,.026],[1,.025,.024]],skinMat);
+    segment(elbowPos,hand,[[.81,.027,.028],[.91,.028,.03]],darkMat);
+    oval(g,darkMat,hand.toArray(),[.034,.036,.052]);
+    for(let i=0;i<3;i++)oval(g,skinMat,[hand.x,hand.y-i*.014,hand.z+.041-i*.005],[.026,.008,.012]);
     return g;
   }
 
