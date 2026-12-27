@@ -37,6 +37,12 @@ export function jersey(r,ronde){
  else{
   rect(trim,0,180,768,19);rect(ink,0,204,768,4);
  }
+ for(const x of [0,768]){
+  rect('#151c2660',x-3,24,6,400);
+  print(r.team.name.split('–')[0].toUpperCase(),48,x,157,221,ink);
+  print('PRO CYCLING',17,x,235,152,ink);
+  for(const k of [-1,1])rect(ink,x+k*84-17,94,34,8);
+ }
  rect('#121622',0,424,768,88);
  rect('#15152440',217,241,334,156);
  for(const x of [225,330,438,542])rect('#ffffff60',x,239,2,160);
@@ -52,5 +58,19 @@ export function jersey(r,ronde){
  for(let i=0;i<=80;i++)grad.addColorStop(i/80,'rgba(16,21,30,'+(.055+.05*Math.sin(i*1.67))+')');
  rect(grad,0,0,768,512);
  for(let i=0;i<512;i+=4)rect('#131a2912',0,i,768,1);
+ // Shallow sewn folds from the side panels and spray from the back wheel.
+ for(let i=0;i<22;i++){
+  const side=i%2?1:-1,x=384+side*167,y=121+i*13;
+  g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x-side*42,y+13,x-side*(54+35*Math.cos(i)),y-6);
+  g.lineTo(x,y+7);g.fillStyle='#11131e26';g.fill();
+  g.strokeStyle='#ffffff1a';g.stroke();
+ }
+ let seed=r.bib+1;
+ function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
+ for(let i=0;i<880;i++){
+  const w=.5+rand()**3*3;
+  g.fillStyle=i%3?'#49362665':'#c3ac8d70';
+  g.fillRect(384+(rand()-rand())*215,430-340*rand()**2,w,w*1.35);
+ }
  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;return map;
 }
