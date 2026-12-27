@@ -2,7 +2,7 @@
 from pathlib import Path
 import sys,os,time
 from playwright.sync_api import sync_playwright
-views={'Aerial':(242930,{'high':True,'angle':.54,'radius':15,'eye':13}),'Mill':(226610,{'high':True,'angle':-.32,'radius':21,'eye':10}),'Sow':(143510,{'high':True,'angle':.45,'radius':15,'eye':12}),'High':(242930,{'angle':.54,'radius':15,'eye':13}),'Bank':(212082,{'angle':.16,'radius':9,'eye':7}),'Chase':(212149,{'angle':-.32,'radius':3.54,'eye':1.13}),'Detail':(164598,{'angle':.74,'radius':1.91,'eye':1.19}),'Breakaway':(164717,{'angle':2.84,'radius':2.95,'eye':1.16}),'Arenberg':(164659,0),'Carrefour':(244526,0),'Templeuve':(226610,0),'Compiegne':(850,0),'Roubaix':(259665,0),'Bunch':(164540,{'angle':-.49,'radius':2.55,'eye':1.24}),'Mons':(212148,0),'Fields':(242930,0),'Sprint':(259568,{'angle':.56,'radius':2.68,'eye':1.22})}
+views={'Storm':(242930,0,'rain',47),'Sun':(242930,0,'sun',4),'Mud':(164598,{'angle':.74,'radius':1.91,'eye':1.19},'rain',46),'WetForest':(164659,0,'rain',40),'Clearing':(226610,0,'dynamic',88),'Aerial':(242930,{'high':True,'angle':.54,'radius':15,'eye':13}),'Mill':(226610,{'high':True,'angle':-.32,'radius':21,'eye':10}),'Sow':(143510,{'high':True,'angle':.45,'radius':15,'eye':12}),'High':(242930,{'angle':.54,'radius':15,'eye':13}),'Bank':(212082,{'angle':.16,'radius':9,'eye':7}),'Chase':(212149,{'angle':-.32,'radius':3.54,'eye':1.13}),'Detail':(164598,{'angle':.74,'radius':1.91,'eye':1.19}),'Breakaway':(164717,{'angle':2.84,'radius':2.95,'eye':1.16}),'Arenberg':(164659,0),'Carrefour':(244526,0),'Templeuve':(226610,0),'Compiegne':(850,0),'Roubaix':(259665,0),'Bunch':(164540,{'angle':-.49,'radius':2.55,'eye':1.24}),'Mons':(212148,0),'Fields':(242930,0),'Sprint':(259568,{'angle':.56,'radius':2.68,'eye':1.22})}
 out=Path(os.getenv('OUTPUT','captures'))
 out.mkdir(exist_ok=True,parents=True)
 with sync_playwright() as pw:
@@ -16,7 +16,7 @@ with sync_playwright() as pw:
  p.wait_for_function('window.go !== undefined')
  for key in sys.argv[1:] or views:
   start=time.time()
-  p.evaluate('([m,v])=>go(m,v)',views[key])
+  p.evaluate('args=>go(...args)',views[key])
   p.screenshot(path=str(out/(key+'.jpg')),quality=95)
   print(key,round(time.time()-start,1),flush=True)
  browser.close()
