@@ -1,3 +1,4 @@
+import {plot,farms} from './farms.js';
 import {spring} from './spring.js';
 import {spectators,verge,branchwork,meadow,camper} from './roadside.js';
 import * as T from 'three';
@@ -100,6 +101,7 @@ export function landscape(scene,c){
  const tower=new T.CylinderGeometry(.76,1,1,22);
  const cone=new T.ConeGeometry(1,1,20);
  const field=color=>mat('grass'+color,new T.Color(color).multiplyScalar(2.4),images.turf);
+ const fieldBand=farms(images);
  const rows=mat('rows',0xffffff,images.turf,{vertexColors:true});
  const wire=mat('wire',0x64594c);
  const shoulder=mat('earth',0xe8dfce,images.earth);
@@ -254,28 +256,32 @@ export function landscape(scene,c){
      // Use the same height function on both sides of each 40 m boundary.
      // Keep the road level independent of the surrounding drainage banks.
      if(!ribbons.has(rows))ribbons.set(rows,{p:[],uv:[],i:[],colors:[]});
-     const data=ribbons.get(rows),base=data.p.length/3;
+     const data=ribbons.get(rows),lines=[];
      const stations=[0,.42,1.05,1.48,2.1,2.74,3.8,5.4,7,9,12,16,21,28,37,48,62,81,104,132];
      for(const [d,half] of [[s,a],[t,b]]){
-      const m=c.metres(d),bend=Math.abs(at(d+12).a-at(d-12).a);
+      const bend=Math.abs(at(d+12).a-at(d-12).a);
       const far=1-.86*clamp((bend-.09)*3.3,0,1);
       const level=Math.sin(d*.061+1.9*k)*.11+.074*Math.cos(d*.17);
       const depth=.35+.26*Math.sin(d*.027+k)**2;
       const shape=[-.05,.01+level*.24,.041+level*.55,-.11,-depth,-.13,-.055+level,-.14+level,-.16+level];
-      const swale=[0x8c9248,0x717e39,0x788e3e,0x617b34,0x423e22,0x49642b,0x82934a,0x8f9a4f,0x8d984b];
-      const tone=[0x789641,0x9ca14d,0x695132,0x809d52,0x625337][Math.abs(Math.floor(m/320)+k*17)%5];
+      const swale=[0x8c9248,0x717e39,0x788e3e,0x617b34,0x423e22,0x49642b,0x82934a];
+      const line=[];lines.push(line);
       for(let j=0;j<stations.length;j++){
        const x=stations[j],l=half+.44+Math.min(x,9)+Math.max(0,x-9)*far;
        const ripple=.58*Math.sin(d*.023+k+x*.104)+.41*Math.cos(d*.056-x*.12);
        const y=shape[j]??(-.19+level+clamp((x-8)/28,0,1)*(ripple*1.6-.015*x));
-       data.p.push(...at(d,k*l,y).pos.toArray());
+       const {pos}=at(d,k*l,y);
+       if(x>=3.8)line.push({pos,d,x:l-half-.44});
+       if(x>3.8)continue;
+       data.p.push(...pos.toArray());
        data.uv.push(l/8,d/11);
-       const col=new T.Color(swale[j]??tone).multiplyScalar(2.24*(.94+.14*ripple+.08*Math.sin(2.9*x+d*.077)));
+       const col=new T.Color(swale[j]).multiplyScalar(2.24*(.94+.14*ripple+.08*Math.sin(2.9*x+d*.077)));
        data.colors.push(col.r,col.g,col.b);
-       const h=data.p.length/3-1,n=stations.length;
+       const h=data.p.length/3-1,n=7;
        if(d===t&&j)data.i.push(h-n-1,h-n,h-1,h-1,h-n,h);
       }
      }
+     fieldBand(ribbons,plot((s+t)*.5,k,c),lines);
     }
    }
   }
@@ -354,11 +360,11 @@ export function landscape(scene,c){
       if(r()<.6)sapling(s,k*(12+r()*6),14+r()*2,1,1);
       sapling(s,k*23,17,r()*2,0);
      }else{
-      const gold=m>242000&&m<244800?k<0:Math.sin(m*.003+k*7)>.49;
+      const gold=plot(s,k,c).type==='flower';
       if(gold&&!(sec&&m>212040&&m<212275)&&!(m>244510&&m<244605)){
        obj(rape,blade,s,k*8,-.25,4.1,.98,4.08);
        obj(rape,blade,s,k*12.7,-.34,5.6,.89,4.27);
-       obj(box,mat('crop',0xc6ac3c),s,k*13.4,-.038,6.45,.31,4.64);
+       obj(rape,blade,s,k*17.8,-.4,5.6,.81,4.26);
       }
       if(Math.sin(m*.013+k*14)>.69&&!gold){
        obj(plane,leaves,s,k*5,.48,6.5,2.43,1,Math.PI/2);
@@ -483,9 +489,10 @@ export function landscape(scene,c){
    arch(line,c.end===259700?'ROUBAIX     /     ARRIVÉE':c.end===270800?'OUDENAARDE    /    FINISH':'FINISH',8);
    obj(box,white,line,0,.03,7,.035,.28,0,-at(line).bank);
   }
-  for(const [m,{p,uv,i,colors}] of ribbons){
+  for(const [m,{p,uv,i,colors,plot:coords}] of ribbons){
    const g=new T.BufferGeometry();
    g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(i);g.computeVertexNormals();
+   if(coords)g.setAttribute("fieldPosition",new T.Float32BufferAttribute(coords,3));
    if(colors)g.setAttribute("color",new T.Float32BufferAttribute(colors,3));
    const mesh=new T.Mesh(g,m);mesh.receiveShadow=true;group.add(mesh);
   }
@@ -496,10 +503,11 @@ export function landscape(scene,c){
   }
   scene.add(group);chunks.set(n,group);
  }
- function update(s,cam){
+ function update(s,cam,aerial=false){
   sky.position.copy(cam.position);sky.position.y-=2;sky.rotation.y=.72;
   const n=Math.floor(s/40);
-  for(let j=n-1;j<=n+6;j++)if(!chunks.has(j))make(j);
+  const first=n-(aerial?3:1);
+  for(let j=first;j<=n+6;j++)if(!chunks.has(j))make(j);
   for(const [j,g] of chunks){
    const distance=j*40-s;
    for(const mesh of g.children){
@@ -510,7 +518,7 @@ export function landscape(scene,c){
     mesh.visible=distance<150&&(!(tufts.includes(src)||src===rape||src===branch)||distance<74);
    }
   }
-  for(const [j,g] of chunks)if(j<n-1||j>n+6){
+  for(const [j,g] of chunks)if(j<first||j>n+6){
    scene.remove(g);g.children.forEach(o=>o.isInstancedMesh?o.dispose():o.geometry.dispose());chunks.delete(j);
   }
  }
