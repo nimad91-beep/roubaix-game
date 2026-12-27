@@ -1,3 +1,4 @@
+import {conditions} from './weather.js';
 import {controller} from './controls.js';
 import {paris,ronde} from './events.js';
 import {modes,Race} from './sim.js';
@@ -18,7 +19,7 @@ function checkpoint(){
    if(saved()?.mode===$('mode').value)localStorage.removeItem(storageKey);
    return;
   }
-  const state={mode:$('mode').value,time:race.time,bib:race.player.bib,assist:race.assist,
+  const state={weather:race.weather,mode:$('mode').value,time:race.time,bib:race.player.bib,assist:race.assist,
    pack:race.pack.map(({bib,x,lane,v,energy,kickLeft,crank,done})=>({bib,x,lane,v,energy,kickLeft,crank,done}))};
   localStorage.setItem(storageKey,JSON.stringify(state));savedAt=race.time;
  }catch{/* Local storage may be disabled in private browsing. */}
@@ -28,7 +29,7 @@ function continueRide(){
  $('mode').value=state.mode;choose();
  const rider=field.find(r=>r.bib===state.bib);
  $('team').value=teams.indexOf(rider.team);riders();$('rider').value=state.bib;ratings();
- $('assist').checked=state.assist;start();
+ $('weather').value=state.weather||'dynamic';$('assist').checked=state.assist;start();
  race.time=savedAt=state.time;
  const roster=new Map(race.pack.map(r=>[r.bib,r]));
  race.pack=state.pack.map(r=>Object.assign(roster.get(r.bib),r,{m:race.course.metres(r.x)}));
@@ -72,11 +73,12 @@ function instructions(){
  $('note').textContent=$('assist').checked?'Steer into a gap, then hold Sprint to pass. Follow another rider to save energy.':'Hold Ride to pedal. Release to recover. Use the arrows to find a wheel or move out to pass.';
 }
 $('assist').onchange=instructions;
+$('weather').onchange=()=>{preview();$('weather').focus()};
 function preview(){
  playing=false;cancelAnimationFrame(frame);
  $('menu').hidden=false;$('hud').hidden=$('overlay').hidden=true;
  const demo=event===paris?new Race(['Arenberg',164660,165100,1],21):new Race(['Oude Kwaremont',251970,252300,1,ronde],131);
- render(demo,-1);instructions();
+ demo.weather=$('weather').value;render(demo,-1);instructions();
  $('mode').focus({preventScroll:true});
  const state=saved();$('continue').hidden=!state;
  if(state)$('continue').textContent='Continue · '+modes[state.mode][0]+' · '+Math.floor(state.time/60)+' min';
@@ -84,6 +86,7 @@ function preview(){
 function start(){
  $('start').blur();keys.clear();view=0;savedAt=0;
  race=new Race(modes[$('mode').value],+$('rider').value,$('assist').checked);
+ race.weather=$('weather').value;
  $('menu').hidden=true;$('hud').hidden=false;
  resume();
 }
@@ -94,7 +97,7 @@ function pause(){
  if(!race||!playing)return;
  checkpoint();playing=false;keys.clear();cancelAnimationFrame(frame);
  const p=race.player,done=p.done;
- $('tag').textContent=race.course.title;
+ $('tag').textContent=race.course.title+' · '+conditions(race.weather,race.time).label;
  $('heading').textContent=done?(race.place===1?'Victory!':'Finished in place '+race.place):'Race paused';
  $('detail').textContent=done?p.name+' · '+Math.floor(done/60)+' min '+Math.floor(done%60)+' s · '+(race.place===1?'First over the line':(done-race.results[0].done).toFixed(1)+' s behind '+race.results[0].name):
  (race.assist?'Assist on · Your rider pedals and follows wheels automatically. Hold R2 for extra effort.':'Assist off · Hold R2 to ride. Release to coast and recover.')+' Sprint uses the blue bar.';
@@ -188,7 +191,7 @@ function hud(){
  $('energy').style.width=p.energy+'%';$('kick').style.width=p.kickLeft+'%';
  $('progress').style.width=Math.min(100,Math.max(0,100*(m-c.start)/(c.end-c.start)))+'%';
  $('draft').textContent=p.sprint?'Sprint!':p.draft>.15?'Draft  '+Math.round(p.draft*100)+'%':race.place===1?'Leading':'In the wind';
- $('distance').textContent=dist(c.end-m)+' left  ·  '+Math.round(altitude(m))+' m alt.  ·  '+Math.floor(race.time/60)+':'+String(Math.floor(race.time%60)).padStart(2,'0');
+ $('distance').textContent=dist(c.end-m)+' left  ·  '+Math.round(altitude(m))+' m  ·  '+conditions(race.weather,race.time).label+'  ·  '+Math.floor(race.time/60)+':'+String(Math.floor(race.time%60)).padStart(2,'0');
  $('zone').textContent=m>=track?(m>=259200?'Velodrome · final lap':'Velodrome · bell ahead'):s?'#'+s.num+'  '+s.name+'  '+'★'.repeat(s.stars):a&&a.start<c.end?a.name+' in '+dist(a.start-m):c.end===259700?'Roubaix · velodrome ahead':c.end===270800?'Oudenaarde':'Finish ahead';
  const hint=p.energy<12?'Ease off and recover':p.kickLeft<4?'Release Sprint to recharge':race.time<7?(race.assist?'Pedalling for you • Steer to pass':'Hold Ride or W to pedal'):event===paris&&p.m>164290&&p.m<164400?'Arenberg chicane':c.goal-p.x<185?'Sprint for the line!':'';
  $('hint').textContent=hint;$('hint').hidden=!hint;
