@@ -20,10 +20,10 @@ function bunch(scene,world,course){
  function number(r){
   if(plates.has(r.bib))return plates.get(r.bib);
   const bib=new T.Mesh(model.pelvis.geometry,model.fabric(0xffffff,bibShorts(r),true));
-  bib.castShadow=true;bib.matrixAutoUpdate=false;scene.add(bib);shorts.set(r.bib,bib);
+  bib.receiveShadow=bib.castShadow=true;bib.matrixAutoUpdate=false;scene.add(bib);shorts.set(r.bib,bib);
   const map=jersey(r,course.event.finish!==259700);
   const plate=new T.Mesh(model.torso.geometry,model.fabric(0xffffff,map));
-  plate.castShadow=true;
+  plate.receiveShadow=plate.castShadow=true;
   plate.matrixAutoUpdate=false;scene.add(plate);plates.set(r.bib,plate);return plate;
  }
  model.group.traverse(o=>{
@@ -32,7 +32,7 @@ function bunch(scene,world,course){
   const color=o.material.color.getHex(),channel=color===kit?'color':color===trim?'accent':null;
   if(!meshes.has(key)){
    const mat=o.material.clone();if(channel)mat.color.set(0xffffff);
-   const inst=new T.InstancedMesh(o.geometry,mat,channel?256:48);inst.castShadow=o.castShadow;inst.frustumCulled=false;
+   const inst=new T.InstancedMesh(o.geometry,mat,channel?256:48);inst.receiveShadow=inst.castShadow=o.castShadow;inst.frustumCulled=false;
    scene.add(inst);meshes.set(key,inst);
   }
   const inst=meshes.get(key);
@@ -111,7 +111,7 @@ export function display(canvas){
   scene.add(new T.HemisphereLight(0xf6faff,0xa69b85,2.12));
   scene.add(new T.DirectionalLight(0xd8ebff,.46).translateX(7).translateY(4).translateZ(-8));
   sun=new T.DirectionalLight(0xfff2de,1.58);scene.add(sun,sun.target);
-  sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);
+  sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
   Object.assign(sun.shadow.camera,{left:-22,right:22,top:22,bottom:-22,near:.5,far:115});
   sun.shadow.normalBias=.019;sun.shadow.bias=-.00015;
   world=landscape(scene,c);draw=bunch(scene,world,c);
