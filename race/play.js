@@ -73,12 +73,13 @@ function instructions(){
  $('note').textContent=$('assist').checked?'Steer into a gap, then hold Sprint to pass. Follow another rider to save energy.':'Hold Ride to pedal. Release to recover. Use the arrows to find a wheel or move out to pass.';
 }
 $('assist').onchange=instructions;
+$('quality').onchange=()=>{preview();$('quality').focus()};
 $('weather').onchange=()=>{preview();$('weather').focus()};
 function preview(){
  playing=false;cancelAnimationFrame(frame);
  $('menu').hidden=false;$('hud').hidden=$('overlay').hidden=true;
  const demo=event===paris?new Race(['Arenberg',164660,165100,1],21):new Race(['Oude Kwaremont',251970,252300,1,ronde],131);
- demo.weather=$('weather').value;render(demo,-1);instructions();
+ demo.handheld=$('quality').value==='deck';demo.weather=$('weather').value;render(demo,-1);instructions();
  $('mode').focus({preventScroll:true});
  const state=saved();$('continue').hidden=!state;
  if(state)$('continue').textContent='Continue · '+modes[state.mode][0]+' · '+Math.floor(state.time/60)+' min';
@@ -86,7 +87,7 @@ function preview(){
 function start(){
  $('start').blur();keys.clear();view=0;savedAt=0;
  race=new Race(modes[$('mode').value],+$('rider').value,$('assist').checked);
- race.weather=$('weather').value;
+ race.handheld=$('quality').value==='deck';race.weather=$('weather').value;
  $('menu').hidden=true;$('hud').hidden=false;
  resume();
 }
@@ -168,6 +169,7 @@ $('savePhoto').onclick=()=>{
 };
 addEventListener('keydown',e=>{
  if(!photo.hidden){
+  if(e.repeat)return;
   if(e.code==='Escape')$('closePhoto').click();
   if(e.code==='KeyC')$('angle').click();
   return;
@@ -195,7 +197,8 @@ function hud(){
  $('zone').textContent=m>=track?(m>=259200?'Velodrome · final lap':'Velodrome · bell ahead'):s?'#'+s.num+'  '+s.name+'  '+'★'.repeat(s.stars):a&&a.start<c.end?a.name+' in '+dist(a.start-m):c.end===259700?'Roubaix · velodrome ahead':c.end===270800?'Oudenaarde':'Finish ahead';
  const hint=p.energy<12?'Ease off and recover':p.kickLeft<4?'Release Sprint to recharge':race.time<7?(race.assist?'Pedalling for you • Steer to pass':'Hold Ride or W to pedal'):event===paris&&p.m>164290&&p.m<164400?'Arenberg chicane':c.goal-p.x<185?'Sprint for the line!':'';
  $('hint').textContent=hint;$('hint').hidden=!hint;
- document.querySelectorAll('[data-key]').forEach(b=>b.classList.toggle('on',keys.has(b.dataset.key)));
+ const deck=padState(),held={ArrowLeft:deck.steer<0,ArrowRight:deck.steer>0,ArrowUp:deck.pedal,ArrowDown:deck.brake,ShiftLeft:deck.sprint};
+ document.querySelectorAll('[data-key]').forEach(b=>b.classList.toggle('on',keys.has(b.dataset.key)||held[b.dataset.key]));
 }
 function loop(t){
  if(!playing)return;
