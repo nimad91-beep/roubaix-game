@@ -1,3 +1,13 @@
+import farm_furrows from './maps/farm_furrows.js';
+import farm_furrowsN from './maps/farm_furrowsN.js';
+import farm_soil from './maps/farm_soil.js';
+import farm_soilN from './maps/farm_soilN.js';
+import leafy_grass from './maps/leafy_grass.js';
+import leafy_grassN from './maps/leafy_grassN.js';
+import sparse_grass from './maps/sparse_grass.js';
+import sparse_grassN from './maps/sparse_grassN.js';
+import withered_grass from './maps/withered_grass.js';
+import withered_grassN from './maps/withered_grassN.js';
 import supportersaa from './maps/supportersaa.js';
 import supportersab from './maps/supportersab.js';
 import supportersac from './maps/supportersac.js';
@@ -42,14 +52,14 @@ function paint(w,h,draw,grain=0){
 const rect=(g,c,...args)=>{g.fillStyle=c;g.fillRect(...args)};
 
 // Decode once. The same image sources back every stage and are bundled for offline use.
-const source={grove,supporters,pave,relief,grass,wall,roof,bark,depth,tarmac,sky,earth};
+const source={farm_furrows,farm_furrowsN,farm_soil,farm_soilN,leafy_grass,leafy_grassN,sparse_grass,sparse_grassN,withered_grass,withered_grassN,grove,supporters,pave,relief,grass,wall,roof,bark,depth,tarmac,sky,earth};
 const photos={};
 await Promise.all(Object.entries(source).map(async ([name,url])=>{
  const im=new Image();im.src=url;await im.decode();photos[name]=im;
 }));
 function scan(name){
  const t=new T.Texture(photos[name]);
- if(!['relief','depth'].includes(name))t.colorSpace=T.SRGBColorSpace;
+ if(!name.endsWith('N')&&!['relief','depth'].includes(name))t.colorSpace=T.SRGBColorSpace;
  t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=6;t.needsUpdate=true;
  return t;
 }
