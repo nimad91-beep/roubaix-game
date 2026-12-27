@@ -411,6 +411,6 @@ export function createCyclist(kitColor, accentColor) {
     
   }
 
-  return { group, update, torso, pelvis, fabric };
+  return { group, update, torso, pelvis, fabric, contacts:[[legL.foot,pedalLeft],[legR.foot,pedalRight]] };
 }
 
