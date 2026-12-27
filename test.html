@@ -3,5 +3,5 @@
 import {Race,modes} from './race/sim.js';
 import {display} from './race/view.js';
 let render=display(document.querySelector('canvas'));
-window.go=(m,v)=>{let r=new Race(['',m,259700,1],21);render(r,v)};if(!location.search)go(164580,0)
+window.go=(m,v,weather="dynamic",time=0)=>{let r=new Race(['',m,259700,1],21);r.weather=weather;r.time=time;render(r,v)};if(!location.search)go(164580,0)
 </script>
