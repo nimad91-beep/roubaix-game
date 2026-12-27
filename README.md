@@ -60,3 +60,13 @@ The source maps in `race/maps` are WebP encodings of [Poly Haven CC0 assets](htt
 | Sky | [Farmland Overcast](https://polyhaven.com/a/farmland_overcast) |
 
 Additional visual references include frames from [GCN's sector ride](https://www.youtube.com/watch?v=H47XSYhei9E) for the bridge, profiles and cobbles, and [the Paris–Roubaix Challenge](https://www.youtube.com/watch?v=1lau0WyUoY8) for the village and farmland transitions. The race photos and footage are visual references only.
+
+## Third visual build
+
+Run `npm install --no-save esbuild three@0.160.0` and `node scripts/offline.mjs` to build **Roubaix-3.html**. The resulting single file includes the engine, route data and textures. Open it in a WebGL browser. The WebGL 2 renderer uses a multisampled colour and depth buffer, short-range contact shading and depth-dependent lens blur. WebGL 1 uses the direct camera path. High pixel densities and large displays increase GPU load.
+
+The supporter and grove textures are original AI-generated transparent image sheets. They are separate from the Poly Haven materials above. Spectators use staggered static cutouts. Canopies overlap around three-dimensional trunks. Expect repetitions and thin profiles from some angles. Pavé uses a displaced surface, camber and a soil underlap. Houses have window surrounds, shutters, flues and gutters. Neither façades nor individual trees are surveyed replicas.
+
+The rider mesh now includes shaped sleeves and forearms, hands, front helmet vents and wraparound lenses. The procedural team templates include front graphics, fabric shading and road spray. Faces and kit designs are still simplified.
+
+For reproducible visual checks, install Python Playwright and its Chromium browser, then run `python scripts/capture.py Arenberg Bunch Compiegne Carrefour Templeuve Roubaix` from the repository root. Set CHROME to use an existing Chromium executable. WIDTH and OUTPUT control resolution and destination. The harness uses the actual renderer with a newly initialised pack at each location. It does not simulate the preceding race or reproduce the historical race order.
