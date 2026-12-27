@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import {read} from '../race/controls.js';
+import {conditions} from '../race/weather.js';
+const pad=(index=-1,x=0,value=1)=>({axes:[x,0],buttons:Array.from({length:17},(_,j)=>({pressed:j===index&&value===1,value:j===index?value:0}))});
+assert.equal(read(null).steer,0);
+assert.equal(read(pad(-1,.11)).steer,0);
+assert.equal(read(pad(-1,1)).steer,1);
+assert.equal(read(pad(-1,-1)).steer,-1);
+assert.equal(read(pad(14)).steer,-1);
+assert.equal(read(pad(15)).steer,1);
+assert(read(pad(0)).sprint);
+for(const button of [1,6,13])assert(read(pad(button)).brake);
+for(const button of [7,12])assert(read(pad(button)).pedal);
+assert(read(pad(7,0,.24)).pedal);
+assert(!read(pad(7,0,.04)).pedal);
+for(const [i,name] of [[2,'X'],[3,'Y'],[9,'Menu'],[4,'L1'],[5,'R1']])assert(read(pad(i)).held.has(name));
+for(const mode of ['dynamic','cloudy','rain','sun']){
+ let prev=conditions(mode,0);
+ for(let i=1;i<=2400;i++){
+  const w=conditions(mode,i/10);
+  for(const key of ['rain','light','wet','cloud']){
+   assert(w[key]>=0&&w[key]<=1);assert(Math.abs(prev[key]-w[key])<.025);
+  }
+  prev=w;
+ }
+}
+assert(conditions('dynamic',45).rain>.95);
+assert.equal(conditions('dynamic',79).rain,0);
+assert(conditions('dynamic',79).wet>.8);
+assert.equal(conditions('dynamic',112).wet,0);
+console.log('Controller inputs and weather transitions passed.');
