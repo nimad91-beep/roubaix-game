@@ -10,4 +10,4 @@ const {outputFiles}=await build({
 const script=outputFiles[0].text.replaceAll('</script','<\\/script');
 const start=html.indexOf('<script type="importmap">');
 if(start<0)throw new Error('Expected the module imports in index.html');
-await writeFile(process.argv[2]||'Roubaix-2.html',html.slice(0,start)+'<script type="module">/*'+license+'*/\n'+script+'</script></body></html>');
+await writeFile(process.argv[2]||'Roubaix-3.html',html.slice(0,start)+'<script type="module">/*'+license+'*/\n'+script+'</script></body></html>');
