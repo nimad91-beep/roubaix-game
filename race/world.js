@@ -1,3 +1,4 @@
+import {spring} from './spring.js';
 import {spectators,verge,branchwork} from './roadside.js';
 import * as T from 'three';
 import {paris} from './events.js';
@@ -57,7 +58,7 @@ export function landscape(scene,c){
  };
  scene.add(sky);
  const banner=t=>mats[t]||mat(t,0xffffff,label(t));
- const stone=mat('stone',0xfffefb,images.pave,{normalMap:images.relief,normalScale:new T.Vector2(.82,.82),roughness:.79});
+ const stone=mat('stone',0xfffefb,images.pave,{displacementMap:images.depth,displacementScale:.042,displacementBias:-.024,normalMap:images.relief,normalScale:new T.Vector2(.82,.82),roughness:.79});
  // Keep tracks pale and dirty the margins. Sample in road space to avoid
  // repeating the same colour variation at each texture seam.
  stone.onBeforeCompile=shader=>{
@@ -69,17 +70,17 @@ export function landscape(scene,c){
    float x=abs(st.x-1.0);
    vec3 mud=texture2D(dirt,st*vec2(.55,.28)).rgb;
    float edge=smoothstep(.72,1.06,x+.075*sin(st.y*3.1));
-   float dust=.095+.06*smoothstep(.21,.5,x)-.055*smoothstep(.65,.83,x);
-   diffuseColor.rgb*=vec3(1.05,1.09,1.18)*(.92+mud.g*.86);
+   float dust=.17+.09*smoothstep(.21,.49,x)-.13*smoothstep(.65,.87,x);
+   diffuseColor.rgb*=vec3(1.05,1.09,1.18)*(1.02+mud.g*.95);
    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.62,.56,.47),dust*(1.-gap));
-   diffuseColor.rgb=mix(diffuseColor.rgb,mud,clamp(.65*gap*gap+edge*.85,0.,1.));
+   diffuseColor.rgb=mix(diffuseColor.rgb,mud,clamp(.32*gap*gap+edge*.78,0.,1.));
   `);
  };
  const road=mat('road',0xfffdfa,images.road,{bumpMap:images.tarmac,bumpScale:.022});
  const trackMat=mat('track',0xffffff,images.concrete);
  const rail=mat('rail',0x999b97),white=mat('white',0xfffdf1),black=mat('black',0x202428);
- const trees=mat('tree',0xffffff,images.tree,{alphaTest:.41});
- const crowds=[3,46,850,993].map(seed=>spectators(seed));
+ const {trees,boughs,viewers,stands}=spring(images);
+ const crowds=[3,46].map(seed=>spectators(seed));
  const background=spectators(223,true);
  const people=mat('people',0xffffff,null,{vertexColors:true,side:T.FrontSide});
  const branch=branchwork(),trunk=new T.CylinderGeometry(.61,1,1,8);
@@ -106,17 +107,33 @@ export function landscape(scene,c){
    if(!batches.has(key))batches.set(key,{geo,m,ms:[]});
    batches.get(key).ms.push(new T.Matrix4().compose(pos,new T.Quaternion().setFromEuler(new T.Euler(0,a+angle,tilt,'YXZ')),new V(w,height,depth)));
   }
+  const variants=rng(n*3187+9819);
+  function sapling(s,l,h,angle,kind=0){
+   const w=[.54,.285,.78][kind]*h;
+   const col=boughs[Math.floor(variants()*3)];
+   obj(trees[kind],col,s,l,h/2-.63,w,h,1,angle);
+   obj(trees[kind],col,s,l,h/2-.63,w*.92,h,1,angle+Math.PI*.5);
+  }
   function fansAt(s,l,k,y,grand=false){
-   const geo=grand?background:crowds[Math.floor(r()*crowds.length)];
-   obj(geo,people,s,l,y,.99,.96+r()*.13,1,k*Math.PI/2);
+   const pitch=k*Math.PI/2;
+   const first=Math.abs(Math.floor(s/4)+k*5+(grand?3:0))%4;
+   if(!grand&&variants()<.16)obj(crowds[first%2],people,s,l+k*.48,y,.98,.98,1,pitch);
+   const count=2;
+   for(let j=0;j<count;j++){
+    const row=(first+j*2+Math.floor(variants()*2))%4;
+    const h=(grand?1.76:1.8)+variants()*.2;
+    const d=s+(j-.5)*2+(variants()-.5)*.11;
+    const mat=stands[Math.floor(variants()*stands.length)];
+    obj(viewers[row][k===1?0:1],mat,d,l+k*(grand?.1:.005),y+h/2-.03,2.38,h,1,pitch+k*(.16+variants()*.10));
+   }
   }
   function oak(s,l,h){
-   const w=.43*h;
-   obj(trunk,wood,s,l,h*.34-.4,h*.018,h*.69,h*.018,r()*3,.04*(r()-.5));
-   obj(branch,people,s,l,-.28,w,h,w,r()*6);
-   for(let axis=0;axis<3;axis++){
-    const angle=r()*.4+axis*1.04;
-    obj(plane,axis===0?leaves:foliage,s+r()*1.7-1,l+r()*2-1,h*(.62+r()*.19),w*1.69,h*.57,1,angle);
+   const w=.4*h,theta=r()*3;
+   obj(trunk,wood,s,l,h*.228-.4,h*.014,h*.49,h*.015,theta,.014*(r()-.5));
+   obj(branch,people,s,l,-.28,w*.65,h*.66,w*.65,theta);
+   for(let axis=0;axis<2;axis++){
+    const angle=theta+axis*1.57;
+    obj(trees[2],boughs[1+axis],s,l,h*.5-.47,h*(.58+r()*.15),h,1,angle);
    }
   }
   function building(s,k,l,height,style,pub=false){
@@ -167,6 +184,24 @@ export function landscape(scene,c){
    }
    i.push(j,j+1,j+2,j+2,j+1,j+3);
   }
+  // Sample the measured stone height at sub-stone intervals, separately
+  // from the low-resolution field mesh. UVs remain continuous across chunks.
+  function paving(s,t,a,b){
+   if(!ribbons.has(stone))ribbons.set(stone,{p:[],uv:[],i:[]});
+   const {p,uv,i}=ribbons.get(stone);
+   const across=72,along=Math.ceil((t-s)*22);
+   for(let row=0;row<=along;row++){
+    const v=row/along,d=mix(s,t,v),half=mix(a,b,v);
+    const {pos,a:turn}=at(d);
+    const sin=Math.sin(turn),cos=Math.cos(turn);
+    for(let j=0;j<=across;j++){
+     const x=2*j/across-1,l=x*half,base=p.length/3;
+     p.push(pos.x-l*cos,pos.y-.05*x*x,pos.z+l*sin);
+     uv.push(1+x,d/1.49);
+     if(j&&row)i.push(base-across-2,base-across-1,base,base-across-2,base,base-1);
+    }
+   }
+  }
   function arch(s,title,w){
    for(let k of [-1,1])obj(box,black,s,k*w/2,2,.22,4,.32);
    obj(plane,banner(title),s,0,4,w+.3,1,1,Math.PI);
@@ -186,10 +221,7 @@ export function landscape(scene,c){
    const m=c.metres((s+t)/2),sec=sector(m),stadium=m>=track;
    const a=width(c.metres(s))/2,b=width(c.metres(t))/2;
    if(!stadium&&sec?.stars){
-    for(let i=0;i<8;i++){
-     const x=i/4-1,y=x+.25;
-     strip(stone,s,t,x*a,y*a,x*b,y*b,1.48,-.045*x*x,-.045*y*y,i/4,i/4+.25);
-    }
+    paving(s,t,a,b);
    }else strip(stadium?trackMat:road,s,t,-a,a,-b,b,9);
    for(let k of [-1,1]){
     strip(shoulder,s,t,k*a,k*(a+.44),k*b,k*(b+.44),2,sec?.stars?-.045:0,-.05,0,.24);
@@ -200,7 +232,7 @@ export function landscape(scene,c){
     }
     if(!stadium){
      
-     const shade=[0xb8c656,0xacc562,0xffe128,0xad8157,0x90b766][Math.abs(Math.floor(m/320)+k*17)%5];
+     const shade=[0xb8c656,0xacc562,0xecc847,0xad8157,0x90b766][Math.abs(Math.floor(m/320)+k*17)%5];
      // Do not let the far edge of a strip fold back through a tight bend.
      const reach=d=>Math.abs(at(d+12).a-at(d-12).a)>.25?18:115;
      const near=reach(s),far=reach(t);
@@ -214,7 +246,7 @@ export function landscape(scene,c){
    if(c.event!==paris&&m>=225600&&m<226200){
     for(const side of [-1,1]){
      obj(box,field(0x415427),s,side*3.4,.51,1.22,1.1+r()*.65,4.2);
-     if(r()<.45)obj(plane,trees,s,side*5,4.62,8,10,1,1.2);
+     if(r()<.45)sapling(s,side*5,10,1.2,0);
     }
    }
    const fans=stadium||forest||sec&&(m-sec.start<140||sec.end-m<120||Math.sin(m*.031)>.58)||city;
@@ -249,11 +281,11 @@ export function landscape(scene,c){
      obj(grass,blade,s,k*(edge+.68),-.079,1.14,.12+r()*.27,4.02);
      if(forest){
       oak(s+r()*1.6,k*(4.4+r()*2),13+r()*8);
-      obj(plane,leaves,s,k*(6+r()*3),1+r()*.86,8,3+r()*2.2,1,1.25+r()*.7);
-      obj(plane,trees,s,k*(10+r()*6),6,16,15,1,r()*2);
-      obj(plane,trees,s,k*(18+r()*6),6,22,18,1,Math.PI/2);
-      if(r()<.6)obj(plane,foliage,s,k*(12+r()*6),4+r()*2,10,7,1,Math.PI/2+r());
-      obj(plane,trees,s,k*23,6,16,15,1,r()*2);
+      obj(plane,leaves,s,k*(6+r()*3),.2+r()*.86,8,1.8+r()*1.7,1,1.25+r()*.7);
+      sapling(s,k*(10+r()*6),14+r()*7,r()*2,Math.floor(r()*3));
+      sapling(s,k*(18+r()*6),19+r()*5,.5,2);
+      if(r()<.6)sapling(s,k*(12+r()*6),14+r()*2,1,1);
+      sapling(s,k*23,17,r()*2,0);
      }else{
       const gold=m>242000&&m<244800?k<0:Math.sin(m*.003+k*7)>.49;
       if(gold&&!(m>244510&&m<244605)){
@@ -281,7 +313,7 @@ export function landscape(scene,c){
        }
       }
       const height=8+r()*12;
-      obj(plane,trees,s,k*(46+r()*22),height/2-2,height,height,1,Math.PI/2);
+      sapling(s,k*(46+r()*22),height,.4,Math.floor(r()*3));
      }
     }
    }
@@ -312,7 +344,7 @@ export function landscape(scene,c){
     obj(box,slate,s,7,.35,4.8,1,4.2);
     fansAt(s,6.9,1,1.12,true);
     fansAt(s,7.8,1,1.66,true);
-    if(s%8===0)obj(plane,trees,s,17,3+r()*2,16,9+r()*5,1,Math.PI/2);
+    if(s%8===0)sapling(s,17,13+r()*6,.41,2);
    }
   }
   for(const sec of SECTORS){
@@ -338,7 +370,7 @@ export function landscape(scene,c){
     obj(box,slate,d,0,4.89,14,.62,3.74);
     for(let i=-6;i<=6;i+=.3)obj(box,rail,d-1.87,i,5.8,.052,1.38,.05);
     for(const y of [5.26,6.43])obj(box,rail,d-1.87,0,y,12.6,.076,.08);
-    for(let i of [-4,0,4])obj(background,people,d,i,5.22,1,1,1,Math.PI);
+    for(let i of [-4,0,4])obj(viewers[1+i/4][0],stands[1],d,i,6.1,4,1.82,1,Math.PI);
    }
    if(onChunk(226656)){
     const d=c.at(226656);
@@ -390,7 +422,7 @@ export function landscape(scene,c){
   }
   for(const {geo,m,ms} of batches.values()){
    const mesh=new T.InstancedMesh(geo,m,ms.length);ms.forEach((a,i)=>mesh.setMatrixAt(i,a));
-   mesh.castShadow=m===trees||m===brick||m===people||m===wood||m===foliage||m===roof||m===slate;mesh.receiveShadow=m!==blade;
+   mesh.castShadow=boughs.includes(m)||stands.includes(m)||m===brick||m===people||m===wood||m===foliage||m===roof||m===slate;mesh.receiveShadow=m!==blade;
    mesh.userData.source=geo;mesh.userData.shadow=mesh.castShadow;group.add(mesh);
   }
   scene.add(group);chunks.set(n,group);
