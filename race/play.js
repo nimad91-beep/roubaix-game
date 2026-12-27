@@ -1,3 +1,4 @@
+import {controller} from './controls.js';
 import {paris,ronde} from './events.js';
 import {modes,Race} from './sim.js';
 let event=paris, {teams,field,trace}=event;
@@ -76,6 +77,7 @@ function preview(){
  $('menu').hidden=false;$('hud').hidden=$('overlay').hidden=true;
  const demo=event===paris?new Race(['Arenberg',164660,165100,1],21):new Race(['Oude Kwaremont',251970,252300,1,ronde],131);
  render(demo,-1);instructions();
+ $('mode').focus({preventScroll:true});
  const state=saved();$('continue').hidden=!state;
  if(state)$('continue').textContent='Continue · '+modes[state.mode][0]+' · '+Math.floor(state.time/60)+' min';
 }
@@ -95,10 +97,11 @@ function pause(){
  $('tag').textContent=race.course.title;
  $('heading').textContent=done?(race.place===1?'Victory!':'Finished in place '+race.place):'Race paused';
  $('detail').textContent=done?p.name+' · '+Math.floor(done/60)+' min '+Math.floor(done%60)+' s · '+(race.place===1?'First over the line':(done-race.results[0].done).toFixed(1)+' s behind '+race.results[0].name):
- 'W / ↑ to pedal, A and D to steer, Shift to sprint, S / ↓ to brake. C changes view. P pauses. On a controller use the left stick, RT, A and B.';
+ (race.assist?'Assist on · Your rider pedals and follows wheels automatically. Hold R2 for extra effort.':'Assist off · Hold R2 to ride. Release to coast and recover.')+' Sprint uses the blue bar.';
  const [x,y]=trace[Math.max(0,Math.min(trace.length-1,Math.round(p.m/500)))];
  $('dot').setAttribute('cx',x);$('dot').setAttribute('cy',y);
  $('overlay').hidden=false;$('resume').hidden=!!done;
+ $(done?'openPhoto':'resume').focus();
 }
 $('start').onclick=$('restart').onclick=start;$('resume').onclick=resume;$('quit').onclick=preview;
 $('pause').onclick=pause;$('camera').onclick=()=>view=(view+1)%3;
@@ -122,6 +125,8 @@ $('openPhoto').onclick=()=>{
 $('closePhoto').onclick=()=>{
  photo.hidden=true;drag=null;$('overlay').hidden=$('hud').hidden=false;render(race,view);
 };
+const padState=controller($,()=>!photo.hidden?'photo':!$('menu').hidden?'menu':playing?'race':'pause',pause);
+$('angle').addEventListener('reverse',()=>{shot.angle-=Math.PI/4;shoot()});
 $('angle').onclick=()=>{shot.angle+=Math.PI/4;shoot()};
 $('aerial').onclick=()=>{
  if(shot.high){
@@ -168,6 +173,7 @@ addEventListener('keydown',e=>{
  if(!e.repeat&&['Escape','KeyP'].includes(e.code)){
   if(playing)pause();else if(!race.player.done)resume();return;
  }
+ if(!playing&&e.code==='KeyF'&&!e.repeat)$('openPhoto').click();
  if(!playing)return;
  if(e.code==='KeyC'&&!e.repeat)$('camera').click();
  keys.add(e.code);if(e.code.startsWith('Arrow'))e.preventDefault();
@@ -190,13 +196,12 @@ function hud(){
 }
 function loop(t){
  if(!playing)return;
- const pad=navigator.getGamepads?.()?.[0];
- const stick=pad?.axes[0]||0;
+ const pad=padState();
  const down=(a,b)=>keys.has(a)||keys.has(b);
- const input={pedal:down('KeyW','ArrowUp')||pad?.buttons[7]?.pressed,
- brake:down('KeyS','ArrowDown')||pad?.buttons[1]?.pressed,
- sprint:down('ShiftLeft','ShiftRight')||pad?.buttons[0]?.pressed,
- steer:Number(down('KeyD','ArrowRight'))-Number(down('KeyA','ArrowLeft'))+(Math.abs(stick)>.15?stick:0)};
+ const input={pedal:down('KeyW','ArrowUp')||pad.pedal,
+ brake:down('KeyS','ArrowDown')||pad.brake,
+ sprint:down('ShiftLeft','ShiftRight')||pad.sprint,
+ steer:Number(down('KeyD','ArrowRight'))-Number(down('KeyA','ArrowLeft'))||pad.steer};
  let dt=Math.min(.25,(t-last)/1000);last=t;
  while(dt>1e-6){const step=Math.min(dt,.04);race.tick(step,input);dt-=step}
  if(race.course.start===0&&race.time-savedAt>=15)checkpoint();
