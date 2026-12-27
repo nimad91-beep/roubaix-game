@@ -1,11 +1,11 @@
-import {kneeFlex,finish} from './equipment.js';
+import {kneeFlex,finish,polish} from './equipment.js';
 import {atmosphere} from './weather.js';
 import {wake} from './dust.js';
 import {lens} from './lens.js';
 import {jersey,bibShorts} from './tailor.js';
 import * as T from 'three';
 import {createCyclist} from './bike.js';
-import {landscape} from './world.js';
+import {landscape,pavingHeight} from './world.js';
 
 
 function bunch(scene,world,course){
@@ -31,19 +31,22 @@ function bunch(scene,world,course){
  model.group.traverse(o=>{
   if(!o.isMesh||o===model.pelvis||o===model.torso)return;
   const key=(o.geometry.parameters?JSON.stringify(o.geometry.parameters):o.geometry.uuid)+o.geometry.type+o.material.id;
-  const color=o.material.color.getHex(),channel=color===kit?'color':color===trim?'accent':null;
+  const color=o.material.color.getHex(),channel=o.material.userData.skin?'skin':o.material.userData.frame?'frame':color===kit?'color':color===trim?'accent':null;
   if(!meshes.has(key)){
    const mat=o.material.clone();if(channel)mat.color.set(0xffffff);
    const inst=new T.InstancedMesh(o.geometry,mat,channel?256:48);inst.receiveShadow=inst.castShadow=o.castShadow;inst.frustumCulled=false;
    if(o.userData.upper)inst.userData.flex=kneeFlex(inst);
    if(mat.isMeshStandardMaterial&&o.geometry.type==='BufferGeometry'){
-    finish(mat,world.climate,mat.vertexColors?.28:mat.color.getHex()===0xd89a73?.89:1.04,inst.userData.flex);
+    finish(mat,world.climate,channel==='skin'?.89:mat.userData.sleeve?.94:mat.vertexColors?.28:1.04,inst.userData.flex);
    }
+   if(mat.userData.polish)polish(mat,world.images,world.climate,mat.userData.polish);
    scene.add(inst);meshes.set(key,inst);
   }
   const inst=meshes.get(key);
   parts.push({o,inst,channel});
  });
+ const skinTones=[0xd89972,0xca8861,0xe6b28b,0xb87755,0xd99872];
+ const frames=[0x172333,0xe2e4df,0x263646,0x141518];
  const col=new T.Color(),rotation=new T.Quaternion();
  return function draw(race,preview,photo){
   for(const inst of meshes.values())inst.count=0;
@@ -58,8 +61,14 @@ function bunch(scene,world,course){
    const {pos,a,bank}=world.at(r.x,r.lane);
    const angle=r.crank??(r.x*.69+r.bib);
    model.group.position.copy(pos);
-   if(course.event.sector(r.m)?.stars)model.group.position.y+=.004*Math.sin(29*r.x)-.045*(r.lane/1.73)**2;
-   model.group.rotation.set(-Math.atan2(world.at(r.x+1,r.lane).pos.y-pos.y,1),a,-Math.atan(bank)+Math.sin(angle)*(r.sprint?.082:.023),'YXZ');
+   let rise=world.at(r.x+1,r.lane).pos.y-pos.y;
+   if(course.event.sector(r.m)?.stars){
+    const half=course.event.width(r.m)*.5;
+    const front=pavingHeight(r.x+.52,r.lane,half),rear=pavingHeight(r.x-.52,r.lane,half);
+    model.group.position.y+=.5*(front+rear)+.003*Math.sin(29*r.x);
+    rise+=(front-rear)/1.04;
+   }
+   model.group.rotation.set(-Math.atan(rise),a,-Math.atan(bank)+Math.sin(angle)*(r.sprint?.082:.023),'YXZ');
    model.update(angle,r.v,r.x,r.sprint,r.bib%13);model.group.updateMatrixWorld(true);
    {
     const plate=number(r);plate.visible=true;
@@ -67,6 +76,7 @@ function bunch(scene,world,course){
     plate.matrix.copy(model.torso.matrixWorld);plate.matrixWorldNeedsUpdate=true;
    }
    for(const {o,inst,channel} of parts){
+    if(o.userData.small&&!photo&&gap>(race.handheld?9:17))continue;
     const j=inst.count++;
     if(j>=inst.instanceMatrix.count){
      const bigger=new T.InstancedBufferAttribute(new Float32Array(j*32),16);
@@ -82,7 +92,9 @@ function bunch(scene,world,course){
      const sign=rotation.w<0?-1:1;
      inst.userData.flex.q.setXYZW(j,sign*rotation.x,sign*rotation.y,sign*rotation.z,sign*rotation.w);
     }
-    if(channel)inst.setColorAt(j,col.set(r.bib===1?(channel==='color'?'#ffffff':'#18924b'):(r.bib===21&&course.event.finish===259700&&channel==='color'?'#1460a7':r.team[channel])));
+    if(channel==='skin')inst.setColorAt(j,col.set(skinTones[r.bib%5]));
+    else if(channel==='frame')inst.setColorAt(j,col.set(frames[r.bib%5]??r.team.color));
+    else if(channel)inst.setColorAt(j,col.set(r.bib===1?(channel==='color'?'#ffffff':'#18924b'):(r.bib===21&&course.event.finish===259700&&channel==='color'?'#1460a7':r.team[channel])));
    }
   }
   dust.finish();

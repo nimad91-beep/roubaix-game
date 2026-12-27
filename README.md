@@ -2,6 +2,32 @@
 
 A playable 3D cycling prototype. Start with **Lidl–Trek / Mads Pedersen**, turn on riding assistance, and try the one-minute Roubaix velodrome sprint. Move sideways to find clear road before sprinting. Sit close behind a wheel to conserve energy. The blue bar is a short burst reserve. Release Sprint to refill it.
 
+## Roubaix 7
+
+Open [the standalone game](builds/Roubaix-7.html) in a WebGL 2 browser. Start **Arenberg challenge** for the forest rails, or **Carrefour to Roubaix** with **Sunny and dry** for the open pavé. The first cobbles start about 300 route metres into either stage. Pause and press F to inspect the details. Drag to orbit and press **Save photo** to export a JPEG.
+
+The new steel barriers are two-metre panels with bent tubular corners, hooks, narrow pickets and paired feet. They turn and pitch along the verge. Some carry folded French or Belgian flags. The pavement mesh and the rider use the same crown and wheel ruts. Grass, grit, damp soil and worn stone blend across the shoulders. The broken green centre strip is reserved for selected rural Roubaix sectors.
+
+Rider updates include a continuous forearm, shaped jersey pockets and collar, vented helmets with reflective finishes, wraparound glasses, revised shoes and a sprint pose that keeps the hands on the hoods. The bikes have twin stays, drop bars, disc rotors, tyre sidewalls and a derailleur. Skin colours, helmet proportions and bicycle finishes are illustrative. The riders are generic. Crowd images repeat and the terrain remains an approximation.
+
+The wake combines wheel-level powder, ejected grit and slower wind-blown haze. Wetness suppresses lingering dust and shortens the spray. The effects use race time, including in paused photos. Race rules, handling and route data are unchanged.
+
+The [2024 race gallery](https://bikeraceinfo.com/classics/paris-roubaix/pr2024.html) informed the steel barriers, verge, rider posture and farm tracks. The [2022 gallery](https://bikeraceinfo.com/classics/paris-roubaix/pr2022.html), including Pauline Ballet’s dry-sector photograph, informed the dust and light. These photographs were viewed as references only.
+
+Build with Node 22+ using `npm install --no-save esbuild three@0.160.0` and `node scripts/offline.mjs`. The output is `builds/Roubaix-7.html`. Run the following from the repository root with Python Playwright and Chromium available for the last two commands.
+
+```sh
+node scripts/visuals.mjs
+node scripts/controls.mjs
+node scripts/rig.mjs
+node scripts/fields.mjs
+LONG=1 node race/test.mjs
+python scripts/deck.py builds/Roubaix-7.html
+python scripts/capture.py Arenberg Pave Dust Detail WetForest Breakaway Rails
+```
+
+Set `CHROME` to an installed Chromium executable if needed. If local file navigation is restricted, serve this directory and set `CAPTURE_URL=http://127.0.0.1:8000/test.html` for the capture script. The offline test supplies the bundled document from memory with the browser network disabled.
+
 ## Run locally
 
 From the repository root, run `python3 -m http.server 8000` and open [the game](http://localhost:8000/). The app uses vendored Three.js r160 and ES modules. A WebGL-capable browser is required. Serve this checkout over HTTP. Opening the source index directly can block imports.
@@ -64,7 +90,7 @@ Additional visual references include frames from [GCN's sector ride](https://www
 
 ## Third visual build
 
-Run `npm install --no-save esbuild three@0.160.0` and `node scripts/offline.mjs` to build **Roubaix-6.html**. The resulting single file includes the engine, route data and textures. Open it in a WebGL browser. The WebGL 2 renderer uses a multisampled colour and depth buffer, short-range contact shading and depth-dependent lens blur. WebGL 1 uses the direct camera path. High pixel densities and large displays increase GPU load.
+Run `npm install --no-save esbuild three@0.160.0` and `node scripts/offline.mjs` to build **builds/Roubaix-7.html**. The resulting single file includes the engine, route data and textures. Open it in a WebGL browser. The WebGL 2 renderer uses a multisampled colour and depth buffer, short-range contact shading and depth-dependent lens blur. WebGL 1 uses the direct camera path. High pixel densities and large displays increase GPU load.
 
 The supporter and grove textures are original AI-generated transparent image sheets. They are separate from the Poly Haven materials above. Spectators use staggered static cutouts. Canopies overlap around three-dimensional trunks. Expect repetitions and thin profiles from some angles. Pavé uses a displaced surface, camber and a soil underlap. Houses have window surrounds, shutters, flues and gutters. Neither façades nor individual trees are surveyed replicas.
 

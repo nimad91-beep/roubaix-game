@@ -37,6 +37,11 @@ export function back(p,s,f,v,theta){
  // Scapulae, spinal channel, lumbar compression folds and pocket hem.
  p.z-=rear*(.019*bump(v-.74,.2)*bump(Math.abs(s)-.48,.29)-.005*bump(s,.145)*bump(v-.68,.18));
  p.z-=rear*.013*bump(v-.34,.17);
+ // Three loaded rear pockets, gathered at the elastic top edge.
+ const panel=bump(v-.351,.104)*rear**2;
+ const seam=bump(Math.abs(s)-.39,.036);
+ p.z-=panel*(.013+.011*bump(s,.23)-.012*seam);
+ p.z-=.006*rear*bump(v-.473,.009);
  const fold=.0042*Math.sin(74*v+5*s+2*Math.cos(theta*3))*bump(v-.33,.19)*Math.abs(s)
             +.0027*Math.sin(101*v-8*s)*bump(v-.8,.1)+.004*rear*bump(v-.515,.008);
  p.x+=s*fold;p.z+=f*fold;
@@ -46,12 +51,19 @@ export function waist(){
  (p,s,f,v)=>{p.z+=Math.max(0,-f)*(.008*bump(s,.1)-.005*bump(Math.abs(s)-.5,.27))*bump(v-.43,.31)});
 }
 export function face(){
- return loft([[-.112,.014,.017,.058],[-.104,.032,.03,.052],[-.084,.05,.05,.037],[-.066,.062,.069,.021],[-.033,.072,.089,.006],[-.009,.076,.098],[.026,.078,.099],[.063,.068,.084],[.091,.02,.026]],
+ const colors=[];
+ const g=loft([[-.112,.014,.017,.058],[-.104,.032,.03,.052],[-.084,.05,.05,.037],[-.066,.062,.069,.021],[-.033,.072,.089,.006],[-.009,.076,.098],[.026,.078,.099],[.063,.068,.084],[.091,.02,.026]],
  (p,s,f,v)=>{
+   const beard=bump(v-.19,.18)*(.42+.47*Math.abs(s));
+   const cheek=bump(v-.39,.12)*bump(Math.abs(s)-.59,.23);
+   const shade=(.73+.27*bump(v-.34,.27))*(1-.5*beard)*(1-.38*bump(v-.48,.076));
+   colors.push(shade*(1+.18*cheek),shade*(1-.17*cheek),shade*(1-.08*cheek));
    if(f<0)return;
    p.z+=.021*bump(s,.145)*bump(v-.405,.107)+.008*bump(Math.abs(s)-.54,.18)*bump(v-.394,.08)
      -.007*bump(Math.abs(s)-.45,.22)*bump(v-.55,.09)+.005*bump(s,.33)*bump(v-.228,.04);
- },44,4);
+   p.z+=.006*bump(s,.23)*bump(v-.12,.056)-.004*bump(s,.21)*bump(v-.27,.021);
+ },52,5);
+ g.setAttribute('color',new T.Float32BufferAttribute(colors,3));return g;
 }
 export function textile(){
  const n=256,data=new Uint8Array(n*n*4),rough=new Uint8Array(data.length);

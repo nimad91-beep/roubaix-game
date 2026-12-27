@@ -47,9 +47,9 @@ export function lens(renderer){
    }
   }
   c/=wt;
-  c*=1.-.036*occlusion*(1.-smoothstep(8.,22.,d));
+  c*=1.-.047*occlusion*(1.-smoothstep(8.,22.,d));
   vec2 v=coord-.5;
-  c*=1.11-.48*dot(v,v);
+  c*=1.15-.47*dot(v,v);
   c=mix(c,vec3(dot(c,vec3(.2126,.7152,.0722))),.085);
   c=min(c,.73)+.27*(1.-exp(-max(c-.73,0.)/.27));
   gl_FragColor=vec4(c,1.);

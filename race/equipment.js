@@ -64,11 +64,12 @@ export function finish(material,air,weight,flex=null){
  material.onBeforeCompile=shader=>{
   if(flex)flex.deform(shader);
   shader.uniforms.roadFilm=air.wetness;shader.uniforms.soiling=air.kitDirt;
-  shader.vertexShader='varying vec3 localCloth;\n'+shader.vertexShader.replace('#include <project_vertex>',`
-   localCloth=position;
+  shader.vertexShader='varying vec2 garmentUV; varying vec3 localCloth;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+   localCloth=position; garmentUV=uv;
    #include <project_vertex>
   `);
   shader.fragmentShader=`
+   varying vec2 garmentUV;
    varying vec3 localCloth;
    uniform float roadFilm,soiling;
    float fleck(vec3 v){
@@ -84,6 +85,29 @@ export function finish(material,air,weight,flex=null){
    }
   `+shader.fragmentShader.replace('#include <color_fragment>',`
     #include <color_fragment>
+    ${weight===.89?`
+     float mottling=fleck(localCloth*114.)-.5;
+     diffuseColor.rgb*=1.+.081*mottling;
+     diffuseColor.rgb*=vec3(1.,.945,.94);
+    `:weight===.91?`
+     float lateral=abs(localCloth.x);
+     float occlusion=smoothstep(.113,.17,lateral)*smoothstep(-.04,.16,localCloth.y);
+     float hem=exp(-pow(abs(localCloth.y+.014)*184.,2.));
+     diffuseColor.rgb*=1.-.42*occlusion-.23*hem;
+    `:weight===.94?`
+     float weave=.95+.05*cos(garmentUV.x*290.);
+     float seam=smoothstep(.004,.012,abs(garmentUV.y-.375));
+     diffuseColor.rgb*=weave*(.72+.28*seam);
+     vec2 logo=vec2(fract(garmentUV.x*2.+.5)-.5,garmentUV.y-.63);
+     float chevron=abs(logo.x)+abs(logo.y+.35*logo.x)*4.;
+     float ink=1.-smoothstep(.17,.18,chevron);
+     ink*=smoothstep(.071,.083,chevron);
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.85),ink*.93);
+    `:weight===.28?`
+     float band=abs(localCloth.x)-.048;
+     float transfer=(1.-smoothstep(.001,.0027,abs(band)))*smoothstep(.07,.105,abs(localCloth.z));
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.85),transfer*.72);
+    `:''}
     float saturation=soiling*${weight.toFixed(2)};
     vec3 pos=localCloth*vec3(1.,.79,1.);
     float grit=dropMask(pos*162.)+.87*dropMask(pos*79.)+.36*dropMask(pos*44.);
@@ -91,10 +115,63 @@ export function finish(material,air,weight,flex=null){
     float zone=${weight===.91?'(.25+.68*backWheel)*(1.-smoothstep(-.055,.23,pos.y))':'(.63+.34*backWheel)'};
     float spray=clamp(saturation*zone*(.11+.095*fleck(pos*47.)+1.6*grit),0.,.92);
     diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.19*roadFilm),vec3(.099,.068,.039),spray);
+  `).replace('#include <opaque_fragment>',`
+   vec3 N=inverseTransformDirection(normal,viewMatrix);
+   float graze=clamp(1.-abs(dot(normal,normalize(vViewPosition))),0.,1.);
+   float skyLight=smoothstep(-.38,.73,N.y);
+   outgoingLight*=.73+.49*skyLight;
+   outgoingLight+=vec3(.69,.81,1.)*graze*graze*(.013+.09*skyLight);
+   #include <opaque_fragment>
   `).replace('#include <roughnessmap_fragment>',`
    #include <roughnessmap_fragment>
    roughnessFactor=max(.18,roughnessFactor*(1.-.29*roadFilm));
   `);
  };
  return material;
+}
+
+// A continuous curved shield with a nose cutout, swept temples and brow.
+export function shield(){
+ const p=[],indices=[],uv=[];
+ for(let j=0;j<=6;j++){
+  const t=j/6;
+  for(let i=0;i<=36;i++){
+   const s=i/18-1,x=s*(.084+.004*t);
+   const y=.028*t+(1-t)*(-.031+.024*Math.exp(-s*s*51)+.018*s**4);
+   p.push(x,y,.115-.063*s*s-.011*(1-t));
+   uv.push(i/36,t);
+   const n=p.length/3-1;
+   if(i&&j)indices.push(n-38,n-37,n,n-38,n,n-1);
+  }
+ }
+ const g=new T.BufferGeometry();
+ g.setAttribute('position',new T.Float32BufferAttribute(p,3));
+ g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+ g.setIndex(indices);g.computeVertexNormals();return g;
+}
+
+// Reflections use the same panoramas as the sky. Avoid a full environment
+// convolution for small glossy equipment, especially on handheld devices.
+export function polish(m,images,air,kind){
+ const prev=m.onBeforeCompile,key=m.customProgramCacheKey();
+ m.customProgramCacheKey=()=>key+'-'+kind;
+ m.onBeforeCompile=shader=>{
+  prev.call(m,shader);
+  Object.assign(shader.uniforms,{horizon:{value:images.day},cloudiness:air.skyMix});
+  shader.fragmentShader='uniform sampler2D horizon; uniform float cloudiness;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   vec3 eyeDir=normalize(vViewPosition);
+   vec3 ray=inverseTransformDirection(reflect(-eyeDir,normal),viewMatrix);
+   vec2 lookup=vec2(atan(ray.z,ray.x)*.159155+.5,asin(clamp(ray.y,-1.,1.))*.31831+.5);
+   vec3 sky=texture2D(horizon,lookup).rgb;
+   sky=mix(sky,vec3(.39,.46,.54),cloudiness*.7)*smoothstep(-.17,.23,ray.y);
+   float rim=pow(max(0.,1.-abs(dot(normal,eyeDir))),3.);
+   ${kind==='lens'?`
+    float horizonBand=smoothstep(-.48,.06,ray.y);
+    outgoingLight=mix(vec3(.012,.008,.024),vec3(.024,.135,.234),horizonBand)+sky*vec3(.23,.66,1.1)+rim*vec3(.53,.079,.023);
+   `:`
+    outgoingLight+=sky*(.094+.67*rim)*smoothstep(.028,.12,max(max(diffuseColor.r,diffuseColor.g),diffuseColor.b));
+   `}
+   #include <opaque_fragment>
+  `);
+ };
 }

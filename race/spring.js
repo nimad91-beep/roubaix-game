@@ -10,7 +10,7 @@ function cut(bounds,heads=0,reverse=false){
   if(heads){
    const body=Math.sin(Math.PI*u*heads)**2;
    const lean=T.MathUtils.smoothstep(v,.24,.68);
-   position.setZ(i,lean*.14+body*(.05+.13*Math.sin(Math.PI*v)));
+   position.setZ(i,lean*.155+body*(.012+.033*Math.sin(Math.PI*v)));
   }
   uv.setXY(i,(x+(reverse?1-u:u)*w)/1536,1-(y+(1-v)*h)/1024);
  }
@@ -28,6 +28,15 @@ export function spring(images){
  for(const [i,m] of stands.entries()){
   m.customProgramCacheKey=()=>"crowd"+i;
   m.onBeforeCompile=shader=>{
+   // Bias the heads gently toward the viewer in either direction of
+   // travel, keeping the spectators behind the rail in reverse photos.
+   shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`
+    #include <begin_vertex>
+    vec3 along=normalize(instanceMatrix[0].xyz);
+    vec3 viewDelta=cameraPosition-instanceMatrix[3].xyz;
+    float turn=clamp(dot(viewDelta,along)*.083,-.22,.22);
+    transformed.z-=turn*position.x*2.3;
+   `);
    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
     #include <map_fragment>
     vec3 cloth=diffuseColor.rgb;

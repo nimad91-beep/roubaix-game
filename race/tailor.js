@@ -39,9 +39,10 @@ export function jersey(r,ronde){
  }
  for(const x of [0,768]){
   rect('#151c2660',x-3,24,6,400);
-  print(r.team.name.split('–')[0].toUpperCase(),48,x,157,221,ink);
+  print(r.team.name.split('–')[0].toUpperCase(),45,x,116,216,ink);
+  print(r.team.name.split('–').slice(1).join(' ').toUpperCase(),21,x,145,176,ink);
   print('PRO CYCLING',17,x,235,152,ink);
-  for(const k of [-1,1])rect(ink,x+k*84-17,94,34,8);
+  for(const k of [-1,1])rect(ink,x+k*84-17,66,34,8);
  }
  rect('#121622',0,424,768,88);
  rect('#15152440',217,241,334,156);
