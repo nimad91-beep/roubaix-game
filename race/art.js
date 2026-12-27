@@ -1,3 +1,4 @@
+import day from './maps/day.js';
 import farm_furrows from './maps/farm_furrows.js';
 import farm_furrowsN from './maps/farm_furrowsN.js';
 import farm_soil from './maps/farm_soil.js';
@@ -52,7 +53,7 @@ function paint(w,h,draw,grain=0){
 const rect=(g,c,...args)=>{g.fillStyle=c;g.fillRect(...args)};
 
 // Decode once. The same image sources back every stage and are bundled for offline use.
-const source={farm_furrows,farm_furrowsN,farm_soil,farm_soilN,leafy_grass,leafy_grassN,sparse_grass,sparse_grassN,withered_grass,withered_grassN,grove,supporters,pave,relief,grass,wall,roof,bark,depth,tarmac,sky,earth};
+const source={day,farm_furrows,farm_furrowsN,farm_soil,farm_soilN,leafy_grass,leafy_grassN,sparse_grass,sparse_grassN,withered_grass,withered_grassN,grove,supporters,pave,relief,grass,wall,roof,bark,depth,tarmac,sky,earth};
 const photos={};
 await Promise.all(Object.entries(source).map(async ([name,url])=>{
  const im=new Image();im.src=url;await im.decode();photos[name]=im;
