@@ -1,3 +1,4 @@
+import {lens} from './lens.js';
 import {jersey} from './tailor.js';
 import * as T from 'three';
 import {createCyclist} from './bike.js';
@@ -9,6 +10,10 @@ function bunch(scene,world,course){
  const model=createCyclist(kit,trim),parts=[];
  const shadow=new T.Mesh(new T.PlaneGeometry(1.23,2.58),new T.MeshBasicMaterial({map:world.images.shadow,transparent:true,depthWrite:false,opacity:.73}));
  shadow.rotation.x=-Math.PI/2;shadow.position.y=.013;model.group.add(shadow);
+ for(const z of [-.52,.52]){
+  const contact=shadow.clone();contact.scale.set(.19,.28,1);
+  contact.position.set(0,.022,z);model.group.add(contact);
+ }
  const meshes=new Map(),plates=new Map();
  function number(r){
   if(plates.has(r.bib))return plates.get(r.bib);
@@ -53,6 +58,10 @@ function bunch(scene,world,course){
     if(j>=inst.instanceMatrix.count){
      const bigger=new T.InstancedBufferAttribute(new Float32Array(j*32),16);
      bigger.array.set(inst.instanceMatrix.array);inst.instanceMatrix=bigger;
+     if(inst.instanceColor){
+      const colors=new T.InstancedBufferAttribute(new Float32Array(j*6),3);
+      colors.array.set(inst.instanceColor.array);inst.instanceColor=colors;
+     }
     }
     inst.setMatrixAt(j,o.matrixWorld);
     if(channel)inst.setColorAt(j,col.set(r.bib===1?(channel==='color'?'#ffffff':'#18924b'):(r.bib===21&&course.event.finish===259700&&channel==='color'?'#1460a7':r.team[channel])));
@@ -71,6 +80,7 @@ export function display(canvas){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
  renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.55));
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+ const expose=lens(renderer);
  let lastRace,lastView;
  const camera=new T.PerspectiveCamera(54,1,.09,500);
  function resize(){
@@ -90,7 +100,8 @@ export function display(canvas){
    garbage.forEach(o=>o.dispose());sun.shadow.dispose();
   }
   course=c;scene=new T.Scene();scene.fog=new T.FogExp2(0xc6ced1,.0085);
-  scene.add(new T.HemisphereLight(0xf6faff,0xa69b85,1.96));
+  scene.add(new T.HemisphereLight(0xf6faff,0xa69b85,2.12));
+  scene.add(new T.DirectionalLight(0xd8ebff,.46).translateX(7).translateY(4).translateZ(-8));
   sun=new T.DirectionalLight(0xfff2de,1.58);scene.add(sun,sun.target);
   sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);
   Object.assign(sun.shadow.camera,{left:-22,right:22,top:22,bottom:-22,near:.5,far:115});
@@ -102,10 +113,10 @@ export function display(canvas){
   if(course!==race.course)setup(race.course);
   const p=race.player,s=p.x,l=p.lane,preview=view===-1;
   const shake=course.event.sector(p.m)?.stars&&p.v>3?.018*Math.sin(race.time*72):0;
-  const [back,height,look,aim]=preview?[4.3,1.43,1,1.02]:view===1?[-.52,1.39,12,1.06]:view===2?[7,4.6,6,.45]:[3.95,1.96,4.3,.86];
+  const [back,height,look,aim]=preview?[4.3,1.43,1,1.02]:view===1?[-.52,1.39,12,1.06]:view===2?[7,4.6,6,.45]:[4.18,1.79,4.3,.84];
   camera.position.copy(world.at(s-back,preview?-1.33:l*.92,height+shake).pos);
   camera.lookAt(world.at(s+look,preview?-.76:l*.66,aim).pos);
-  camera.fov=preview?31:view===1?73:54;camera.updateProjectionMatrix();
+  camera.fov=preview?31:view===1?73:view===2?54:47;camera.updateProjectionMatrix();
   if(typeof view==='object'){
    const {angle,radius,eye}=view;
    const laneLimit=course.event.width(p.m)/2+.21;
@@ -118,7 +129,7 @@ export function display(canvas){
   const focus=world.at(s+7).pos;
   sun.target.position.copy(focus);sun.position.copy(focus).add(new T.Vector3(-24,36,16));
   world.update(s,camera);draw(race,preview,typeof view==='object');
-  renderer.render(scene,camera);
+  expose(scene,camera,typeof view==='object'?view.radius:view===2?8:4.2);
  }
  return render;
 }
