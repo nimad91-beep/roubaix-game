@@ -1,3 +1,4 @@
+import {loft,waist,face,back,textile} from './sculpt.js';
 import {form} from './tailor.js';
 import * as THREE from 'three';
 
@@ -12,9 +13,9 @@ export function createCyclist(kitColor, accentColor) {
   const darkMat = new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 0.9 });
   const metalMat = new THREE.MeshStandardMaterial({ color: 0x474952, roughness: 0.3, metalness: 0.8 });
   const frameMat = new THREE.MeshStandardMaterial({ color: bikeColor, roughness: 0.25, metalness: 0.5 });
-  const kitMat = new THREE.MeshStandardMaterial({ color: kitColor, roughness: 0.85 });
+  const fabric=textile(),kitMat=fabric(kitColor);
   const accentMat = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.6 });
-  const shortsMat = new THREE.MeshStandardMaterial({ color: 0x20212a, roughness: 0.9 });
+  const shortsMat = fabric(0x191c29,null,true);
   const shoeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
   const skinMat = new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.7 });
 
@@ -169,12 +170,14 @@ export function createCyclist(kitColor, accentColor) {
     group.add(hood);
   }
 
-  // Bottles
-  for (const side of [-1, 1]) {
-    const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.15, 12), accentMat);
-    bottle.position.set(side * 0.04, 0.45, 0.15);
-    bottle.rotation.x = -0.3;
-    group.add(bottle);
+  // Bidons sit inside the frame triangle, one on each tube.
+  for(const [y,z,pitch] of [[.458,-.05,-.36],[.496,.104,.77]]){
+    const mount=new THREE.Group();mount.position.set(0,y,z);mount.rotation.x=pitch;group.add(mount);
+    const bottle=new THREE.Mesh(loft([[-.094,.034,.034],[.022,.036,.036],[.036,.031,.031],[.05,.036,.036],[.07,.035,.035],[.079,.026,.026]],undefined,16,1),accentMat);
+    mount.add(bottle);
+    for(const [h,r,d] of [[.083,.032,.014],[.096,.011,.014],[-.015,.038,.009]]){
+      const cap=new THREE.Mesh(new THREE.CylinderGeometry(r,r,d,16),darkMat);cap.position.y=h;mount.add(cap);
+    }
   }
 
   // ─── Rider ───
@@ -183,22 +186,21 @@ export function createCyclist(kitColor, accentColor) {
 
   // Pelvis (on saddle)
   const pelvisPos = ST.clone().add(new THREE.Vector3(0, 0.158, -0.012));
-  const pelvis = new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 16), shortsMat);
+  const pelvis=new THREE.Mesh(waist(),shortsMat);
   pelvis.position.copy(pelvisPos);
-  pelvis.scale.set(1.29, .96, 1.07);
   pelvis.castShadow = true;
   rider.add(pelvis);
 
   // Cut the torso around the lumbar spine, shoulder blades and collar.
-  const shoulderPos=new THREE.Vector3(0,1.148,.224);
+  const shoulderPos=new THREE.Vector3(0,1.158,.218);
   const torsoDir=shoulderPos.clone().sub(pelvisPos).normalize();
-  const torso=new THREE.Mesh(form([
+  const torso=new THREE.Mesh(loft([
     [-.285,.035,.04],[-.244,.123,.106],[-.204,.142,.124],[-.169,.138,.119],
     [-.144,.137,.126],[-.133,.135,.117],[-.096,.125,.116],[-.084,.13,.119],
     [-.064,.126,.112],[-.018,.132,.115], [.029,.153,.127,-.007],
     [.09,.168,.135,-.005],[.15,.18,.131],[.2,.192,.107],
     [.239,.169,.089],[.261,.12,.069],[.275,.057,.051],[.281,.005,.006]
-  ],32),kitMat);
+  ],back,44,4),kitMat);
   torso.position.copy(pelvisPos).lerp(shoulderPos,.5);
   torso.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),torsoDir);
   torso.castShadow=true;rider.add(torso);
@@ -207,8 +209,8 @@ export function createCyclist(kitColor, accentColor) {
    o.position.set(...xyz);o.scale.set(...scale);parent.add(o);return o;
   }
   for(const k of [-1,1]){
-   oval(pelvis,shortsMat,[.037*k,0,-.01],[.055,.084,.085]);
-   oval(rider,kitMat,[k*.171,1.132,.205],[.062,.07,.081]);
+
+   oval(rider,kitMat,[k*.162,1.14,.203],[.062,.07,.081]);
   }
   // Neck + Head
   const neckPos = shoulderPos.clone().add(new THREE.Vector3(0, 0.054, 0.04));
@@ -217,9 +219,8 @@ export function createCyclist(kitColor, accentColor) {
   rider.add(neck);
 
   const headPos = neckPos.clone().add(new THREE.Vector3(0, 0.086, 0.063));
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.09, 14, 12), skinMat);
+  const head=new THREE.Mesh(face(),skinMat);
   head.position.copy(headPos);
-  head.scale.set(0.87, 1.19, 1.17);
   head.castShadow = true;
   rider.add(head);
 
@@ -230,16 +231,16 @@ export function createCyclist(kitColor, accentColor) {
    const strap=oval(head,darkMat,[k*.078,-.027,.023],[.007,.065,.008]);strap.rotation.x=-.48;
    oval(head,darkMat,[k*.08,-.003,.055],[.009,.009,.056]);
   }
-  const helmet=new THREE.Mesh(form([
+  const helmet=new THREE.Mesh(loft([
    [-.042,.078,.115,-.024],[-.026,.105,.148,-.018],[.012,.11,.15,-.012],
    [.05,.103,.135,-.011],[.073,.089,.111,-.01],[.094,.055,.084],[.104,.004,.006]
-  ],24),accentMat);
+  ],(p,s,f,v,t)=>{const slot=.008*Math.cos(17*t)*Math.max(0,v-.16);p.z+=slot*f;p.y+=slot},56),accentMat);
   helmet.position.copy(headPos).add(new THREE.Vector3(0,.039,-.005));
   helmet.rotation.x=.14;helmet.castShadow=true;rider.add(helmet);
   oval(helmet,darkMat,[0,-.029,-.05],[.101,.016,.119]);
   for(let i=-2;i<=2;i++){
    const t=Math.abs(i);
-   const v=oval(helmet,darkMat,[i*.033,.029-.007*t,-.14+.014*t*t],[.011,.052,.022]);
+   const v=oval(helmet,darkMat,[i*.033,.029-.007*t,-.157+.008*t*t],[.011,.046,.017]);
    v.rotation.x=.37;v.rotation.z=-i*.09;
    const intake=oval(helmet,darkMat,[i*.032,.021-.004*t,.131-.007*t*t],[.009,.031,.011]);
    intake.rotation.x=-.38;intake.rotation.y=i*.26;
@@ -247,9 +248,9 @@ export function createCyclist(kitColor, accentColor) {
   }
   // Sunglasses
   const visor=new THREE.MeshStandardMaterial({color:0x175476,metalness:.15,roughness:.16});
-  oval(head,skinMat,[0,-.055,.046],[.059,.047,.044]);
-  oval(head,skinMat,[0,-.022,.098],[.015,.026,.015]).rotation.x=-.37;
-  oval(head,new THREE.MeshStandardMaterial({color:0x824839}),[0,-.053,.091],[.022,.004,.004]);
+
+
+  oval(head,new THREE.MeshStandardMaterial({color:0x824839}),[0,-.065,.095],[.022,.004,.004]);
   for(const k of [-1,1]){
     const lens=oval(head,visor,[k*.043,.002,.078],[.052,.027,.014]);
     lens.rotation.y=k*.45;
@@ -258,15 +259,15 @@ export function createCyclist(kitColor, accentColor) {
 
   // ─── Arms ───
   // Shoulder to hand on hood
-  const shoulderL = shoulderPos.clone().add(new THREE.Vector3(-0.177, -0.02, 0));
-  const shoulderR = shoulderPos.clone().add(new THREE.Vector3(0.177, -0.02, 0));
+  const shoulderL = shoulderPos.clone().add(new THREE.Vector3(-0.164, -0.02, 0));
+  const shoulderR = shoulderPos.clone().add(new THREE.Vector3(0.164, -0.02, 0));
   const handL = barCenter.clone().add(new THREE.Vector3(-0.19, 0.02, 0.06));
   const handR = barCenter.clone().add(new THREE.Vector3(0.19, 0.02, 0.06));
 
   function arm(shoulder, hand) {
     const g = new THREE.Group();
     // Upper arm
-    const elbowPos = shoulder.clone().lerp(hand, 0.5).add(new THREE.Vector3(shoulder.x*.23, -0.106, -0.117));
+    const elbowPos = shoulder.clone().lerp(hand, 0.5).add(new THREE.Vector3(shoulder.x*.135, -0.106, -0.117));
     function segment(a,b,profile,material){
       const axis=b.clone().sub(a);
       const mesh=new THREE.Mesh(form(profile.map(([t,w,h])=>[t*axis.length(),w,h])),material);
@@ -297,25 +298,34 @@ export function createCyclist(kitColor, accentColor) {
   function createLeg(hip, side) {
     const legGroup = new THREE.Group();
 
-    const upperLeg = new THREE.Mesh(form([[-.24,.006,.02],[-.202,.074,.091],[-.123,.082,.09],[-.038,.077,.081],[.072,.061,.063],[.085,.06,.062],[.179,.046,.048],[.218,.041,.047],[.24,.008,.01]]), shortsMat);
-    upperLeg.castShadow = true;
-    legGroup.add(upperLeg);
-    const kneeCap=oval(upperLeg,skinMat,[0,.171,0],[.052,.083,.057]);
-    const gripper=new THREE.Mesh(new THREE.CylinderGeometry(.062,.066,.028,12),accentMat);
-    gripper.position.y=.088;upperLeg.add(gripper);
-
-    const lowerLeg = new THREE.Mesh(form([[-.232,.008,.012],[-.19,.045,.045],[-.128,.05,.058],[-.082,.049,.054],[.007,.034,.04],[.13,.027,.029],[.205,.027,.027]]), skinMat);
-    lowerLeg.castShadow = true;
-    legGroup.add(lowerLeg);
-    const sock=new THREE.Mesh(new THREE.CylinderGeometry(.032,.042,.177,16),shoeMat);
-    sock.position.y=.127;lowerLeg.add(sock);
-
-    const foot = new THREE.Mesh(new THREE.SphereGeometry(.052,10,8), shoeMat);
-    foot.scale.set(.84,.72,2.1);foot.castShadow = true;
-    legGroup.add(foot);
-    const sole=oval(foot,darkMat,[0,-.038,0],[.052,.011,.05]);
-    oval(foot,metalMat,[0,.041,.002],[.042,.006,.007]);
-    oval(foot,metalMat,[0,.034,.02],[.04,.006,.005]);
+    const upperLeg=new THREE.Mesh(loft([
+     [-.258,.009,.012],[-.222,.064,.08],[-.157,.081,.099],[-.084,.079,.094],
+     [-.012,.075,.088],[.046,.066,.075],[.081,.061,.066],[.093,.059,.065],[.099,.054,.059]
+    ],(p,s,f,v)=>{p.x+=side*.008*Math.sin(v*Math.PI);p.z+=.009*Math.cos(v*6)*s*s}),shortsMat);
+    upperLeg.castShadow=true;legGroup.add(upperLeg);
+    const cuff=new THREE.Mesh(loft([[.07,.064,.07],[.075,.064,.069],[.09,.061,.067],[.095,.06,.066]]),accentMat);
+    upperLeg.add(cuff);
+    const knee=new THREE.Mesh(loft([[.08,.056,.06],[.119,.058,.06],[.155,.048,.051],[.192,.048,.052],[.213,.049,.051],[.239,.039,.037],[.256,.008,.01]],
+      (p,s,f,v)=>{p.x+=side*.006*s*s*Math.sin(v*6);p.z-=Math.max(0,-f)*.006*Math.sin(v*7)}),skinMat);
+    upperLeg.add(knee);
+    const lowerLeg=new THREE.Mesh(loft([
+      [-.244,.018,.02],[-.204,.046,.048],[-.161,.043,.045],[-.114,.049,.058,.006],
+      [-.066,.046,.057,.009],[-.012,.037,.048,.008],[.04,.031,.034],[.122,.023,.027],[.188,.028,.032],[.218,.021,.022]
+    ],(p,s,f,v)=>{p.x+=side*.006*Math.sin(v*6);p.z+=f*.004*Math.sin(5*s)*Math.sin(v*Math.PI)}),skinMat);
+    lowerLeg.castShadow=true;legGroup.add(lowerLeg);
+    const sock=new THREE.Mesh(loft([[.016,.037,.046,.008],[.023,.038,.045,.008],[.039,.034,.04,.007],[.11,.027,.031],[.176,.029,.035],[.208,.028,.035],[.228,.018,.026]]),fabric(0xf5f2e9));
+    lowerLeg.add(sock);
+    for(const y of [.027,.038]){
+     const band=new THREE.Mesh(new THREE.CylinderGeometry(.038,.038,.005,24),darkMat);
+     band.scale.z=1.2;band.position.set(0,y,.007);lowerLeg.add(band);
+    }
+    const foot=new THREE.Group();legGroup.add(foot);
+    const shoe=new THREE.Mesh(loft([[-.027,.04,.123],[-.016,.045,.128],[.004,.044,.127],[.018,.041,.107,-.015],[.035,.037,.071,-.046],[.058,.032,.054,-.059],[.066,.028,.041,-.059]],
+     (p,s,f)=>{p.x+=.006*side*f}),shoeMat);
+    shoe.castShadow=true;foot.add(shoe);
+    oval(foot,darkMat,[0,-.027,0],[.043,.009,.127]);
+    for(const z of [.02,.049])oval(foot,metalMat,[0,.034-z*.26,z],[.039,.004,.008]);
+    oval(foot,darkMat,[side*.036,.024,-.011],[.008,.011,.011]);
 
     return { group: legGroup, upperLeg, lowerLeg, foot, hip: hip.clone(), side };
   }
@@ -329,7 +339,11 @@ export function createCyclist(kitColor, accentColor) {
 
   function solveLeg(leg, pedalPos) {
     const hip = leg.hip;
-    const foot = pedalPos;
+    // Express the ankle in the moving pelvis frame so the cleat stays on the pedal.
+    leg.foot.rotation.x=.08+.15*(BB.y-pedalPos.y)/CRANK_RADIUS;
+    const local=pedalPos.clone().sub(rider.position).applyAxisAngle(new THREE.Vector3(0,0,1),-rider.rotation.z);
+    leg.foot.position.set(0,.039,-.04).applyEuler(leg.foot.rotation).add(local);
+    const foot=new THREE.Vector3(0,.052,-.057).applyEuler(leg.foot.rotation).add(leg.foot.position);
 
     // Distance hip to foot
     const toFoot = new THREE.Vector3().subVectors(foot, hip);
@@ -363,9 +377,6 @@ export function createCyclist(kitColor, accentColor) {
     leg.lowerLeg.position.copy(knee).add(foot).multiplyScalar(0.5);
     leg.lowerLeg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), lowerDir.clone().normalize());
 
-    // Position foot
-    leg.foot.position.copy(foot).add(new THREE.Vector3(0, .018, -.035));
-    leg.foot.rotation.x=.08+.15*(BB.y-foot.y)/CRANK_RADIUS;
   }
 
   function update(crankAngle, speed, distance, sprint) {
@@ -390,16 +401,16 @@ export function createCyclist(kitColor, accentColor) {
       BB.z + Math.sin(crankAngle + Math.PI) * CRANK_RADIUS
     );
 
-    solveLeg(legR, pedalR);
-    solveLeg(legL, pedalL);
+
 
     // Subtle torso bob with pedaling
     const bob = Math.sin(crankAngle * 2) * 0.005;
     rider.position.y = bob+(sprint?.045:0);
     rider.rotation.z=Math.sin(crankAngle)*(sprint?.047:.012);
+    solveLeg(legR,pedalR);solveLeg(legL,pedalL);
     
   }
 
-  return { group, update, torso };
+  return { group, update, torso, pelvis, fabric };
 }
 
