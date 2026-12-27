@@ -1,0 +1,70 @@
+const buttons=['A','B','X','Y','L1','R1','L2','R2','View','Menu','L3','R3','↑','↓','←','→'];
+const axis=n=>Math.abs(n)>.18?Math.sign(n)*Math.min(1,(Math.abs(n)-.18)/.82):0;
+export function read(pad){
+ const held=new Set();
+ pad?.buttons.forEach((b,i)=>{if(b.pressed||b.value>.17)held.add(buttons[i]||'Button '+i)});
+ const x=axis(pad?.axes[0]||0),y=axis(pad?.axes[1]||0);
+ const steer=held.has('←')?-1:held.has('→')?1:x;
+ return {held,x,y,steer,pedal:held.has('R2')||held.has('↑'),brake:held.has('L2')||held.has('B')||held.has('↓'),sprint:held.has('A')};
+}
+
+export function controller($,screen,disconnect){
+ let prev=new Set(),active=null,previousDir='',next=0;
+ const set=(id,msg)=>{if($(id).textContent!==msg)$(id).textContent=msg};
+ function poll(time){
+  requestAnimationFrame(poll);
+  let pads=[];
+  try{pads=Array.from(navigator.getGamepads?.()||[]).filter(p=>p&&p.connected!==false)}catch{}
+  const inputs=pads.map(p=>({p,...read(p)}));
+  const last=inputs.find(o=>o.p.index===active?.p.index);
+  if(active&&!last&&screen()==='race')disconnect();
+  const nextPad=inputs.find(o=>(o.held.size||o.x||o.y)&&o!==last&&!last?.held.size)||last||inputs[0];
+  if(nextPad?.p.index!==active?.p.index)prev=new Set();
+  active=nextPad;
+  const mode=screen();
+  if(!active){
+   if(mode==='pause')set('padStatus','No gamepad detected · Press a face button or check your Steam Input layout.');
+   prev=new Set();previousDir='';return;
+  }
+  const {held,x,y,p}=active;
+  const tap=b=>held.has(b)&&!prev.has(b);
+  const dir=held.has('↑')||y<-.55?'up':held.has('↓')||y>.55?'down':held.has('←')||x<-.55?'left':held.has('→')||x>.55?'right':'';
+  const move=dir&&(dir!==previousDir||time>=next);
+  if(move)next=time+(dir===previousDir?155:390);
+  previousDir=dir;
+  if(mode==='race'){
+   if(tap('Menu'))$('pause').click();
+   else if(tap('X')||tap('R1'))$('camera').click();
+  }else if(mode==='photo'){
+   if(tap('B')||tap('Menu'))$('closePhoto').click();
+   else if(tap('Y'))$('aerial').click();
+   else if(tap('X'))$('zoom').click();
+   else if(tap('A'))$('savePhoto').click();
+   else if(tap('R1')||move&&dir==='right')$('angle').click();
+   else if(tap('L1')||move&&dir==='left')$('angle').dispatchEvent(new Event('reverse'));
+  }else{
+   if(mode==='pause'){
+    const status=[...held,x?'Stick '+(x<0?'←':'→'):'',y?'Stick '+(y<0?'↑':'↓'):''].filter(Boolean).join(' + ');
+    set('padStatus',(p.mapping==='standard'?'Gamepad connected':'Non-standard layout')+' · '+(status||'Press a button to test'));
+   }
+   const items=Array.from($(mode==='pause'?'overlay':'menu').querySelectorAll('select,input,button')).filter(b=>b.getClientRects().length&&!b.disabled);
+   let i=items.indexOf(document.activeElement);
+   if(mode==='pause'&&$('resume').hidden===false&&(tap('Menu')||tap('B')))$('resume').click();
+   else if(mode==='pause'&&tap('Y'))$('openPhoto').click();
+   else if(mode==='menu'&&tap('Menu'))$('start').click();
+   else if(items.length){
+    if(i<0)i=0;
+    const current=items[i];
+    if(move&&(dir==='up'||dir==='down'))items[(i+(dir==='up'?-1:1)+items.length)%items.length].focus();
+    else if(current.tagName==='SELECT'&&(move||tap('A'))){
+     current.selectedIndex=(current.selectedIndex+(dir==='left'?-1:1)+current.length)%current.length;
+     current.dispatchEvent(new Event('change'));
+    }else if(tap('A'))current.click();
+    else if(!items.includes(document.activeElement))current.focus();
+   }
+  }
+  prev=held;
+ }
+ requestAnimationFrame(poll);
+ return ()=>active||read(null);
+}
