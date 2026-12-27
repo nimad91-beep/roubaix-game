@@ -58,7 +58,7 @@ function bunch(scene,world,course){
   let wakes=0;
   for(const r of race.pack){
    const gap=r.x-race.player.x,d=Math.abs(gap);
-   if(gap<(wide?-116:photo?-24:preview?-1.2:-1.6)||gap>145||r.done&&r!==race.player)continue;
+   if(gap<(wide?-116:photo?-24:preview?-1.2:-9)||gap>145||r.done&&r!==race.player)continue;
    if(d<9&&wakes<24){dust.wheel(r,race.time);wakes++}
    const {pos,a,bank}=world.at(r.x,r.lane);
    // An orbital photo can pass through another rider. Skip only models
@@ -166,7 +166,7 @@ export function display(canvas){
   const wide=view===3||!!view.peloton;
   const p=race.player,s=p.x,l=p.lane,preview=view===-1;
   const shake=course.event.sector(p.m)?.stars&&p.v>3?.018*Math.sin(race.time*72):0;
-  const [back,height,look,aim]=preview?[4.3,1.43,1,1.02]:view===1?[-.52,1.39,12,1.06]:view===2?[7,4.6,6,.45]:[4.18,1.79,4.3,.84];
+  const [back,height,look,aim]=preview?[4.3,1.43,1,1.02]:view===1?[-.52,1.39,12,1.06]:view===2?[7,4.6,6,.45]:[5.2,2.58,3.2,.77];
   camera.position.copy(world.at(s-back,preview?-1.33:l*.92,height+shake).pos);
   camera.lookAt(world.at(s+look,preview?-.76:l*.66,aim).pos);
   camera.fov=preview?31:view===1?73:view===2?54:47;camera.updateProjectionMatrix();
@@ -186,7 +186,7 @@ export function display(canvas){
   }
   // Measure to the rider after limiting the camera to the available road width.
   const portrait=typeof view==='object'&&!view.high&&!wide;
-  const distance=portrait?camera.position.distanceTo(world.at(s,l,1.08).pos):wide?30:typeof view==='object'?Math.hypot(view.radius,view.eye-.89):view===2?8:4.2;
+  const distance=portrait?camera.position.distanceTo(world.at(s,l,1.08).pos):wide?30:typeof view==='object'?Math.hypot(view.radius,view.eye-.89):view===2?8:preview?4.2:5.4;
   const focus=world.at(s+7).pos;
   light(race,focus);
   world.update(s,camera,wide||!!view.high);draw(race,preview,typeof view==='object',wide,camera.position);

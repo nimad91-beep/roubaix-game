@@ -1,3 +1,4 @@
+import {textureOrigin,smoothRows} from './ribbons.js';
 import {pavingType,stoneMaterials,asphalt} from './pavement.js';
 import {chips,vergeMaterial} from './shoulder.js';
 import {supporters,fanRow} from './supporters.js';
@@ -255,12 +256,18 @@ export function landscape(scene,c){
    }
    if(pub)obj(plane,banner("L’ARBRE     •     RESTAURANT"),s,k*(front-.23),3.12,6.5,.78,1,k*Math.PI/2);
   }
+  group.userData.ends=new Map();
+  function mark(data,d,count){
+   (data.edges??=[]).push([data.p.length/3,count,d===begin||d===end]);
+  }
   function strip(m,s,t,left,right,u,v,repeat=5,low=0,high=0,from=0,to=Math.max(1,Math.abs(right-left)/repeat)){
    if(!ribbons.has(m))ribbons.set(m,{p:[],uv:[],i:[]});
    const {p,uv,i}=ribbons.get(m),j=p.length/3;
+   const origin=textureOrigin(s,repeat);
    for(let [d,l,b] of [[s,left,right],[t,u,v]]){
+    mark(ribbons.get(m),d,2);
     p.push(...at(d,l,low).pos.toArray(),...at(d,b,high).pos.toArray());
-    uv.push(from,d/repeat,to,d/repeat);
+    uv.push(from,d/repeat-origin,to,d/repeat-origin);
    }
    i.push(j,j+1,j+2,j+2,j+1,j+3);
   }
@@ -270,9 +277,10 @@ export function landscape(scene,c){
    if(!ribbons.has(stone))ribbons.set(stone,{p:[],uv:[],i:[]});
    const data=ribbons.get(stone),{p,uv,i}=data;
    data.rural??=[];
-   const across=72,along=Math.ceil((t-s)*22);
+   const across=72,along=Math.ceil((t-s)*22),origin=textureOrigin(s,1.49);
    for(let row=0;row<=along;row++){
     const v=row/along,d=mix(s,t,v),half=mix(a,b,v);
+    if(!row||row===along)mark(data,d,across+1);
     const {pos,a:turn}=at(d);
     const sin=Math.sin(turn),cos=Math.cos(turn);
     const m=c.metres(d);
@@ -282,7 +290,7 @@ export function landscape(scene,c){
      const height=pavingHeight(d,l,half);
      data.rural.push(rural,height);
      p.push(pos.x-l*cos,pos.y+height,pos.z+l*sin);
-     uv.push(1+x,d/1.49);
+     uv.push(1+x,d/1.49-origin);
      if(j&&row)i.push(base-across-2,base-across-1,base,base-across-2,base,base-1);
     }
    }
@@ -311,6 +319,15 @@ export function landscape(scene,c){
    for(let k of [-1,1]){
     // Underlap the displaced outer stones so daylight cannot leak through the verge.
     if(sec?.stars)strip(shoulder,s,t,k*(a-.23),k*(a+.06),k*(b-.23),k*(b+.06),2,-.091,-.045,0,.15);
+    // Connect differently displaced cobble and asphalt cross sections
+    // with an apron just beneath the transition.
+    if(k===1&&sec?.stars){
+     for(const d of [c.at(sec.start),c.at(sec.end)]){
+      if(d!==s&&d!==t)continue;
+      const half=width(c.metres(d))/2;
+      strip(shoulder,d-.12,d+.12,-half,half,-half,half,2,-.10,-.10);
+     }
+    }
     strip(sec?.stars?margin:shoulder,s,t,k*a,k*(a+.44),k*b,k*(b+.44),2,sec?.stars?-.045:0,-.05,0,.24);
     const edge=stadium?12:9;
     if(stadium){
@@ -323,7 +340,10 @@ export function landscape(scene,c){
      const data=ribbons.get(rows),lines=[];
      const stations=[0,.42,1.05,1.48,2.1,2.74,3.8,5.4,7,9,12,16,21,28,37,48,62,81,104,132];
      for(const [d,half] of [[s,a],[t,b]]){
-      const bend=Math.abs(at(d+12).a-at(d-12).a);
+      // Only the inside of a turn folds back on itself. Keep fields
+      // beyond the outside verge so the sky cannot show underneath.
+      const bend=-k*(at(d+12).a-at(d-12).a);
+      mark(data,d,7);
       const far=1-.86*clamp((bend-.09)*3.3,0,1);
       const level=Math.sin(d*.061+1.9*k)*.11+.074*Math.cos(d*.17);
       const depth=.35+.26*Math.sin(d*.027+k)**2;
@@ -338,14 +358,14 @@ export function landscape(scene,c){
        if(x>=3.8)line.push({pos,d,x:l-half-.44});
        if(x>3.8)continue;
        data.p.push(...pos.toArray());
-       data.uv.push(l/1.53,d/1.8);
+       data.uv.push(l/1.53,d/1.8-textureOrigin(s,1.8));
        const col=new T.Color(swale[j]).multiplyScalar(3.43*(.94+.14*ripple+.08*Math.sin(2.9*x+d*.077)));
        data.colors.push(col.r,col.g,col.b);
        const h=data.p.length/3-1,n=7;
        if(d===t&&j)data.i.push(h-n-1,h-n,h-1,h-1,h-n,h);
       }
      }
-     fieldBand(ribbons,plot((s+t)*.5,k,c),lines);
+     fieldBand(ribbons,plot((s+t)*.5,k,c),lines,mark);
     }
    }
   }
@@ -571,9 +591,11 @@ export function landscape(scene,c){
    arch(line,c.end===259700?'ROUBAIX     /     ARRIVÉE':c.end===270800?'OUDENAARDE    /    FINISH':'FINISH',8);
    obj(box,white,line,0,.03,7,.035,.28,0,-at(line).bank);
   }
-  for(const [m,{p,uv,i,colors,rural,plot:coords}] of ribbons){
+  for(const [m,{p,uv,i,colors,rural,plot:coords,edges}] of ribbons){
    const g=new T.BufferGeometry();
    g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(i);g.computeVertexNormals();
+   const neighbors=[n-1,n+1].map(j=>chunks.get(j)?.userData.ends.get(m));
+   group.userData.ends.set(m,smoothRows(g,edges,neighbors));
    if(rural)g.setAttribute("rural",new T.Float32BufferAttribute(rural,2));
    if(coords)g.setAttribute("fieldPosition",new T.Float32BufferAttribute(coords,3));
    if(colors)g.setAttribute("color",new T.Float32BufferAttribute(colors,3));

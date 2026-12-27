@@ -29,10 +29,10 @@ export function vergeMaterial(images,air){
   s.fragmentShader='uniform sampler2D sward; uniform float wet;\n'+s.fragmentShader.replace('#include <map_fragment>',`
    #include <map_fragment>
    vec2 st=vMapUv;
-   st.x+=.025*sin(2.31*st.y);
-   st.y+=.21*sin(.71*st.y);
+   st.x+=.025*sin(74.*.03141592654*st.y);
+   st.y+=.21*sin(23.*.03141592654*st.y);
    vec3 grass=texture2D(sward,st*vec2(.73,.65)).rgb;
-   float border=st.x+.042*sin(3.9*st.y)+.015*sin(23.*st.y)+.34*(grass.g-.13);
+   float border=st.x+.042*sin(124.*.03141592654*st.y)+.015*sin(732.*.03141592654*st.y)+.34*(grass.g-.13);
    float green=smoothstep(.026,.16,border);
    float trail=1.-smoothstep(.011,.047,abs(st.x-.056));
    vec3 dirt=diffuseColor.rgb*(1.15-.48*trail)+vec3(.038,.033,.024);

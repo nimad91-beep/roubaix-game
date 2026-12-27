@@ -73,12 +73,13 @@ export function farms(images){
   };
   mats[type]={material,size};
  }
- return function band(ribbons,parcel,points){
+ return function band(ribbons,parcel,points,mark){
   const {type,n,angle,offset}=parcel,{material,size}=mats[type];
   if(!ribbons.has(material))ribbons.set(material,{p:[],uv:[],i:[],plot:[]});
   const data=ribbons.get(material),stride=points[0].length;
   const co=Math.cos(angle),si=Math.sin(angle);
   for(const [row,line] of points.entries())for(const [j,{pos,d,x}] of line.entries()){
+   if(!j)mark?.(data,d,stride);
    const h=data.p.length/3,along=d-158*n;
    const a=along*co-x*si,b=x*co+along*si+offset+.16*Math.sin(d*.076)+.036*Math.sin(d*.274);
    data.p.push(...pos.toArray());data.uv.push(a/size,b/size);

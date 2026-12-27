@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import {Race,modes,separation} from '../race/sim.js';
+function setup(assist,x,side){
+ const race=new Race(modes[1],21,assist),p=race.player,other=race.pack[0];
+ Object.assign(p,{lane:0,v:11});
+ Object.assign(other,{x:p.x+x,lane:side,v:11,m:p.m+x});
+ race.pack=[other,p];
+ return {race,p,other};
+}
+for(const dir of [-1,1]){
+ // Even a rider sitting exactly at minimum wheel gap must be able to
+ // steer out. The following assist must not undo the manoeuvre.
+ const {race,p,other}=setup(true,separation(0),0);
+ for(let i=0;i<80;i++){
+  race.tick(.04,{steer:i<8?dir:0,sprint:true});
+  if(i===0)assert(p.lane*dir>0);
+  assert(Math.abs(p.x-other.x)+1e-6>=separation(Math.abs(p.lane-other.lane)));
+ }
+ assert(p.x>other.x&&race.place===1);
+}
+for(const assist of [true,false]){
+ const {race,p,other}=setup(assist,1.81,0);
+ for(let i=0;i<100;i++)race.tick(.04,{sprint:true});
+ assert.equal(p.x>other.x,assist);
+ assert(p.kickLeft<90);
+}
+const pair=setup(false,.1,.59);
+pair.race.tick(.04,{steer:1,sprint:true});
+assert(pair.other.lane-pair.p.lane>=.56-1e-7);
+console.log('Pass on either side, assisted sprint, manual wheel stop and handlebar clearance passed.');
+// The rolling start should allow an assisted launch before the chicane.
+const launch=new Race(modes[0],21,true),place=launch.place;
+for(let i=0;i<100;i++)launch.tick(.04,{sprint:true});
+assert(launch.place<place);
+console.log('Arenberg sprint after four seconds',place,'to',launch.place);

@@ -18,7 +18,7 @@ for(const mode of modes){
   race.tick(.05,{sprint:c.goal-race.player.x<180});
  assert.ok(race.player.done);
  assert.equal(race.results[race.place-1],race.player);
- assert.ok(race.pack.every(r=>isFinite(r.x)&&r.energy>=0&&r.energy<=100));
+ assert.ok(race.pack.every(r=>isFinite(r.x)&&Number.isFinite(r.lane)&&r.energy>=0&&r.energy<=100));
  console.log(c.title,Math.round(race.time),'s, place',race.place);
 }
 

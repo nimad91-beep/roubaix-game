@@ -126,7 +126,7 @@ button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3
 <tr><td>Steer</td><td>Left stick / ← →</td><td>A D / ← →</td></tr>
 <tr><td>Pedal harder</td><td>R2 / ↑</td><td>W / ↑</td></tr>
 <tr><td>Brake</td><td>L2 / B / ↓</td><td>S / ↓</td></tr>
-<tr><td>Hold to sprint</td><td>A</td><td>Shift</td></tr>
+<tr><td>Hold to sprint</td><td id="sprintPad">A / L1</td><td>Shift / Enter / Space</td></tr>
 <tr><td>Change view</td><td>X / R1</td><td>C</td></tr>
 <tr><td>Peloton view</td><td>View</td><td>V</td></tr>
 <tr><td>Pause / resume</td><td>Menu ☰</td><td>P / Esc</td></tr>
@@ -136,7 +136,7 @@ button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3
 <p style="font-size:13px;margin:6px 0">Menus · ↑ ↓ move &nbsp; ← → change &nbsp; A select &nbsp; B resume</p>
 </div><div>
 <svg id="map" viewBox="-25 -20 550 1420"><polyline id="trace" fill="none" stroke="#90a5b4" stroke-width="16"/><circle id="dot" r="44" fill="#ffdb45"/></svg>
-<button class="primary" id="resume">Resume <span>→</span></button><button id="openPhoto">Photo mode</button><button id="restart">Race again</button><button id="quit">Choose another race</button>
+<button class="primary" id="resume">Resume <span>→</span></button><button id="openPhoto">Photo mode</button><button id="bindSprint">Bind sprint</button><button id="restart">Race again</button><button id="quit">Choose another race</button>
 </div></div></div></section>
 <div id="photo" hidden>
 <small id="photoHelp">Drag to orbit · L1 / R1 rotate · X zoom · Y aerial · V / View peloton · A save · B back</small><br>

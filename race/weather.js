@@ -26,7 +26,7 @@ export function surface(material,images,uniforms,pave,id){
     #include <roughnessmap_fragment>
     vec2 lane=${pave?'roadST':'vMapUv'}*vec2(${pave?'2.2,1.':'5.,5.'});
     float stain=texture2D(dapple,lane*.31).g;
-    float rut=sin(lane.x*5.+sin(lane.y*.81)*.43);
+    float rut=sin(lane.x*5.+sin(lane.y*.03141592654*${pave?'26.':'25.8'})*.43);
     float low=${pave?'gap':'(.21+.41*wheels+.24*edge)'};
     float pool=smoothstep(.61,.95,.62*low+.18*abs(rut)+stain*2.36+.19*wetness);
     float flood=${pave?'standing':'smoothstep(.66,.93,pool)*wetness'};

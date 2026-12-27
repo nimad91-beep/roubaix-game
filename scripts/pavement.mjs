@@ -43,3 +43,26 @@ for(const material of materials){
  }
 }
 console.log('Paving heights, independent drainage, shared wetness and five pavement shader variants passed.');
+
+// Duplicate vertices at the join used to keep two different normals.
+const {smoothRows,textureOrigin}=await import('../race/ribbons.js');
+const {BufferGeometry,Float32BufferAttribute}=await import('three');
+function edge(z){
+ const g=new BufferGeometry();
+ g.setAttribute('position',new Float32BufferAttribute([1,0,20],3));
+ g.setAttribute('normal',new Float32BufferAttribute([0,.8,z],3));
+ return g;
+}
+const a=edge(.6),b=edge(-.6);
+const ends=smoothRows(a,[[0,1,true]],[]);
+smoothRows(b,[[0,1,true]],[ends]);
+for(const g of [a,b])assert.deepEqual([...g.attributes.normal.array],[0,1,0]);
+for(const repeat of [1.49,1.8,2,7,9]){
+ for(let d=-160;d<271000;d+=2){
+  const u=Math.fround(d/repeat-textureOrigin(d-2,repeat));
+  const v=Math.fround(d/repeat-textureOrigin(d,repeat));
+  assert(Math.abs(u-v-200*Math.round((u-v)/200))<.00002);
+  assert(u<202&&v>=0);
+ }
+}
+console.log('Surface normals and wrapped coordinates passed through kilometre 271.');

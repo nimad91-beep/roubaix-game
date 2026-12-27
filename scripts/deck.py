@@ -3,7 +3,8 @@ import sys,os
 from pathlib import Path
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.getenv('CHROME'),args=['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader'])
- p=b.new_page(viewport={'width':1280,'height':800},offline=True)
+ width=int(os.getenv('WIDTH','1280'))
+ p=b.new_page(viewport={'width':width,'height':width*5//8},offline=True)
  p.set_default_timeout(150000)
  errors=[]
  p.on('pageerror',lambda e:errors.append(str(e)))
@@ -23,11 +24,32 @@ with sync_playwright() as pw:
  assert p.input_value('#mode')=='1'
  print('menu ok',flush=True)
  press(9);p.wait_for_selector('#hud')
+ def sprint(button):
+  p.evaluate('i=>controller.buttons[i].pressed=true',button)
+  p.wait_for_function('document.querySelector("#draft").textContent==="Sprint!" && parseFloat(document.querySelector("#kick").style.width)<100')
+  p.evaluate('i=>controller.buttons[i].pressed=false',button)
+  p.wait_for_function('document.querySelector("#draft").textContent!=="Sprint!"')
+  print('sprint on and off',button,flush=True)
+ sprint(0)
  press(2);press(9);p.wait_for_selector('#overlay')
  p.screenshot(path=os.getenv('CONTROLS_IMAGE','Controls-7.jpg'),quality=93)
  print('paused',p.inner_text('#padStatus'),flush=True)
  press(3);p.wait_for_selector('#photo');press(1);p.wait_for_selector('#overlay')
- press(9);p.wait_for_selector('#hud')
+ if p.locator('#bindSprint').count():
+  p.locator('#bindSprint').click()
+  press(1)
+  assert p.inner_text('#sprintPad').endswith('/ B')
+  press(9);p.wait_for_selector('#hud')
+  sprint(1)
+  sprint(4)
+  for key in ['Enter','Space']:
+   p.keyboard.down(key)
+   p.wait_for_function('document.querySelector("#draft").textContent==="Sprint!"')
+   p.keyboard.up(key)
+   p.wait_for_function('document.querySelector("#draft").textContent!=="Sprint!"')
+   print('keyboard sprint',key,flush=True)
+ else:
+  press(9);p.wait_for_selector('#hud')
  p.evaluate('controller.connected=false')
  p.wait_for_selector('#overlay');print('resume and disconnect pass',flush=True);b.close()
  assert not errors,errors

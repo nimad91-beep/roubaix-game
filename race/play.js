@@ -7,6 +7,8 @@ import {display} from './view.js';
 
 const $=id=>document.getElementById(id);
 const keys=new Set();
+const sprintKey=code=>['ShiftLeft','ShiftRight','Enter','NumpadEnter','Space'].includes(code);
+let sprintTap=false;
 let race,render,playing=false,last=0,view=0,frame=0,savedAt=0;
 const storageKey='pave-full-2024-v1';
 function saved(){
@@ -92,7 +94,7 @@ function start(){
  resume();
 }
 function resume(){
- $('overlay').hidden=true;playing=true;last=performance.now();cancelAnimationFrame(frame);frame=requestAnimationFrame(loop);
+ sprintTap=false;document.activeElement?.blur();$('overlay').hidden=true;playing=true;last=performance.now();cancelAnimationFrame(frame);frame=requestAnimationFrame(loop);
 }
 function pause(){
  if(!race||!playing)return;
@@ -199,12 +201,18 @@ addEventListener('keydown',e=>{
  if(!playing)return;
  if(e.code==='KeyC'&&!e.repeat)$('camera').click();
  if(e.code==='KeyV'&&!e.repeat)$('camera').dispatchEvent(new Event('peloton'));
+ // Deck desktop layouts often translate the south button into Enter or
+ // Space. Keep a short keydown through the next frame even at low FPS.
+ if(sprintKey(e.code)){
+  e.preventDefault();
+  if(!e.repeat)sprintTap=true;
+ }
  keys.add(e.code);if(e.code.startsWith('Arrow'))e.preventDefault();
 });
 addEventListener('keyup',e=>keys.delete(e.code));
 addEventListener('blur',pause);document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 const dist=m=>m>=1000?(m/1000).toFixed(1)+' km':Math.max(0,Math.round(m))+' m';
-function hud(){
+function hud(input){
  const {sector,next,track,altitude}=event;
  const p=race.player,c=race.course,m=Math.max(c.start,Math.min(p.m,c.end)),s=sector(m),a=next(m);
  $('place').textContent=race.place;$('speed').textContent=Math.round(p.v*3.6);
@@ -215,7 +223,7 @@ function hud(){
  $('zone').textContent=m>=track?(m>=259200?'Velodrome · final lap':'Velodrome · bell ahead'):s?'#'+s.num+'  '+s.name+'  '+'★'.repeat(s.stars):a&&a.start<c.end?a.name+' in '+dist(a.start-m):c.end===259700?'Roubaix · velodrome ahead':c.end===270800?'Oudenaarde':'Finish ahead';
  const hint=p.energy<12?'Ease off and recover':p.kickLeft<4?'Release Sprint to recharge':race.time<7?(race.assist?'Pedalling for you • Steer to pass':'Hold Ride or W to pedal'):event===paris&&p.m>164290&&p.m<164400?'Arenberg chicane':c.goal-p.x<185?'Sprint for the line!':'';
  $('hint').textContent=hint;$('hint').hidden=!hint;
- const deck=padState(),held={ArrowLeft:deck.steer<0,ArrowRight:deck.steer>0,ArrowUp:deck.pedal,ArrowDown:deck.brake,ShiftLeft:deck.sprint};
+ const deck=padState(),held={ArrowLeft:deck.steer<0,ArrowRight:deck.steer>0,ArrowUp:deck.pedal,ArrowDown:deck.brake,ShiftLeft:input.sprint};
  document.querySelectorAll('[data-key]').forEach(b=>b.classList.toggle('on',keys.has(b.dataset.key)||held[b.dataset.key]));
 }
 function loop(t){
@@ -224,12 +232,13 @@ function loop(t){
  const down=(a,b)=>keys.has(a)||keys.has(b);
  const input={pedal:down('KeyW','ArrowUp')||pad.pedal,
  brake:down('KeyS','ArrowDown')||pad.brake,
- sprint:down('ShiftLeft','ShiftRight')||pad.sprint,
+ sprint:sprintTap||pad.sprint||[...keys].some(sprintKey),
  steer:Number(down('KeyD','ArrowRight'))-Number(down('KeyA','ArrowLeft'))||pad.steer};
  let dt=Math.min(.25,(t-last)/1000);last=t;
+ if(dt>1e-6)sprintTap=false;
  while(dt>1e-6){const step=Math.min(dt,.04);race.tick(step,input);dt-=step}
  if(race.course.start===0&&race.time-savedAt>=15)checkpoint();
- hud();render(race,view);
+ hud(input);render(race,view);
  if(race.player.done)pause();else frame=requestAnimationFrame(loop);
 }
 try{

@@ -38,8 +38,10 @@ export function stoneMaterials(images,air){
      vec2 st=uv*vec2(${p.scale[0].toFixed(2)},${p.scale[1].toFixed(2)});
      // Vary the direction and spacing of joints while keeping colour,
      // geometry, normal and water maps in registration across chunks.
-     st.x+=.105*sin(.38*uv.y)+.024*sin(uv.y*1.94)+.016*sin(.57*uv.y+uv.x*2.7);
-     st.y+=.24*sin(.41*uv.y+uv.x*.58)+.019*sin(uv.y*2.7+uv.x*3.1)+.012*cos(uv.x*4.4-uv.y*.8);
+     // Integer harmonics over the same 200-tile period as textureOrigin.
+     float phase=uv.y*.03141592654;
+     st.x+=.105*sin(12.*phase)+.024*sin(phase*62.)+.016*sin(18.*phase+uv.x*2.7);
+     st.y+=.24*sin(13.*phase+uv.x*.58)+.019*sin(phase*86.+uv.x*3.1)+.012*cos(uv.x*4.4-phase*25.);
      vMapUv=st;vNormalMapUv=st;vDisplacementMapUv=st;
     `).replace('#include <displacementmap_vertex>',`
      // Each rut holds a separate lens of water. Raise submerged samples
@@ -60,8 +62,9 @@ export function stoneMaterials(images,air){
      float standing=smoothstep(-.001,.002,level)*smoothstep(.2,.8,wetness);
      float x=abs(st.x-1.);
      vec3 mud=texture2D(dirt,st*vec2(.55,.28)).rgb;
-     float edge=smoothstep(.75,1.05,x+.055*sin(st.y*3.1)+.52*(mud.r-.18));
-     float drift=-.048*sin(1.058*st.y+sign(st.x-1.))+.16*(mud.g-.12);
+     float phase=st.y*.03141592654;
+     float edge=smoothstep(.75,1.05,x+.055*sin(phase*99.)+.52*(mud.r-.18));
+     float drift=-.048*sin(34.*phase+sign(st.x-1.))+.16*(mud.g-.12);
      float tracks=1.-smoothstep(.105,.41,abs(x-.59+drift));
      float wear=tracks*(.10+.32*meadow+.44*mud.g)*(1.-gap*.72);
      vec3 chalk=vec3(.52,.48,.41);
@@ -74,7 +77,7 @@ export function stoneMaterials(images,air){
      base=mix(base,mud*(.83+meadow*.36),clamp(.42*gap*gap+edge*.85,0.,1.));
      float crown=1.-smoothstep(.015,.16,abs(st.x-1.+drift));
      vec3 mossColor=texture2D(mossMap,st*vec2(2.8,1.3)).rgb;
-     float broken=.47+.24*sin(st.y*4.68)+.17*sin(st.y*10.51)+1.4*mossColor.g;
+     float broken=.47+.24*sin(phase*149.)+.17*sin(phase*335.)+1.4*mossColor.g;
      float tufts=smoothstep(.23,.71,crown*(.26+gap+mud.r*1.7)*broken);
      float weeds=smoothstep(.39,.8,gap+.42*mud.r)*(edge+crown*.26);
      diffuseColor.rgb=mix(base,mossColor*vec3(.66,.83,.31),min(.96,tufts*meadow+weeds));
@@ -104,13 +107,13 @@ export function asphalt(images,air){
     vec2 laneUV=vMapUv;
     float across=abs(laneUV.x-.5);
     vec3 aggregate=texture2D(map,vNormalMapUv).rgb;
-    vec3 coarse=texture2D(map,mat2(.8,.6,-.6,.8)*vNormalMapUv*.37).rgb;
+    vec3 coarse=texture2D(map,mat2(1.24,.93,-1.2,1.6)*laneUV).rgb;
     vec3 fines=texture2D(grit,laneUV*vec2(1.64,1.3)).rgb;
     float wheels=1.-smoothstep(.017,.094,abs(abs(across-.25)-.108));
     float edge=smoothstep(.421,.504,across+.064*(fines.r-.19));
     // Cut and patched strips of darker bitumen with ragged margins.
     float slab=floor(laneUV.y*.82);
-    vec3 repairSeed=texture2D(grit,vec2(.191*slab,.377)).rgb;
+    vec3 repairSeed=texture2D(grit,vec2(31.*slab/164.,.377)).rgb;
     float localY=fract(laneUV.y*.82);
     float seam=max(abs(laneUV.x-.08-1.98*repairSeed.r)-.086,
                    abs(localY-.48)-.32)+.064*(fines.r-.19);

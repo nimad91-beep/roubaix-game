@@ -36,6 +36,32 @@ export class Course {
 export function shelter(gap,dx){
  return clamp((12-gap)/9,0,1)*clamp(1-Math.abs(dx)/.82,0,1);
 }
+// A pair of overlapping handlebars needs more room than two offset wheels.
+// Both movement axes use the same envelope, including its exact boundary.
+const shoulder=.56,tyre=.22,length=1.81,parallel=.72;
+export function separation(dx){
+ return dx>=shoulder-1e-8?0:dx<=tyre?length:
+  length-(length-parallel)*(dx-tyre)/(shoulder-tyre);
+}
+function passingLine(pack,i,r,block,margin){
+ // Try the closer side and then the other. Avoid steering into a row of
+ // riders abreast, or towards a gap narrower than the bars at the verge.
+ const side=r.lane===block.lane?(block.lane>0?-1:1):Math.sign(r.lane-block.lane);
+ for(const dir of [side,-side]){
+  const target=clamp(block.lane+dir*(shoulder+.085),-margin,margin);
+  if(Math.abs(target-block.lane)<shoulder)continue;
+  let free=true;
+  for(let j=i-1;j>=0&&pack[j].before-r.x<4;j--){
+   const other=pack[j];
+   if(!other.done&&other!==block&&Math.abs(other.lane-target)<shoulder){free=false;break}
+  }
+  for(let j=i+1;free&&j<pack.length&&r.x-pack[j].x<length;j++){
+   if(Math.abs(pack[j].lane-target)<shoulder)free=false;
+  }
+  if(free)return target;
+ }
+ return r.lane;
+}
 export class Race{
  constructor(mode,bib,assist=true){
   const c=this.course=new Course(mode);
@@ -54,7 +80,10 @@ export class Race{
    const file=(lanes===4?[.5,-.5,1.5,-1.5]:[0,1,-1,2,-2])[slot]*(Math.sin(row*14)>0?-1:1);
    const shift=slot===0?0:slot*.31+.12*Math.sin(i*2.39);
    const x=start-row*2.72-shift;
-   const lane=lanes===4?file*.78+.04*Math.sin(i*81):file*1.03+.09*Math.sin(i*81)+.113*Math.sin(.82*row);
+   // Leave passing channels on wide approaches. Compress the files
+   // gradually when the start is already on a narrow sector.
+   const spacing=Math.min(sprint?1.24:1.32,(c.event.width(c.metres(x))-.88)/(lanes-1));
+   const lane=file*spacing+.06*Math.sin(i*81)+.07*Math.sin(.82*row);
    return {...r,x,before:x,m:c.metres(x),lane,v:11.5,energy:100,kickLeft:100,draft:0};
   });
   this.player=this.pack[place];this.place=place+1;
@@ -70,14 +99,14 @@ export class Race{
    // the start of this step are guaranteed to be sorted.
    r.before=r.x;
    if(r.done)continue;
-   const s=sector(r.m),stars=s?.stars||0,margin=(width(r.m)-.78)/2;
+   const s=sector(r.m),stars=s?.stars||0,margin=width(r.m)/2-.30;
    let wheel,block,gap=Infinity,draft=0;
    for(let j=i-1;j>=0;j--){
     const a=pack[j],g=a.x-r.x;
     if(a.before-r.x>12)break;
     if(a.done)continue;
     const dx=Math.abs(a.lane-r.lane);
-    if(dx<.68&&!block){block=a;gap=g}
+    if(dx<shoulder&&a.before-r.x<gap){block=a;gap=a.before-r.x}
     const benefit=shelter(g,dx);
     if(benefit>draft){draft=benefit;wheel=a}
    }
@@ -88,22 +117,30 @@ export class Race{
    const sprint=me?input.sprint:left<135+r.kick*9||((this.time+r.bib*3)%66<4&&i<14);
    const pedal=me?(input.pedal||sprint||auto)&&!input.brake:true;
    r.sprint=!!(sprint&&pedal&&r.kickLeft>1&&r.energy>4);
-   const chase=auto&&!steer;
+   if(me&&steer)r.holdLine=this.time+1.15;
+   const chase=auto&&!steer&&!(r.holdLine>this.time);
    let target=r.lane;
-   if(chase&&wheel&&draft>.2)target=wheel.lane;
-   if(chase&&block&&gap<3.6&&(r.sprint||r.v>block.v+.4)){
-    target=block.lane+(block.lane>0?-.92:.92);
+   if(chase&&wheel&&draft>.2&&!r.sprint)target=wheel.lane;
+   if(chase&&block&&gap<4.2&&(r.sprint||r.v>block.v+.4)){
+    target=me?passingLine(pack,i,r,block,margin):block.lane+(block.lane>0?-.78:.78);
    }
-   const side=steer?steer*1.95:clamp((target-r.lane)*3,-1.45,1.45);
-   const lane=clamp(r.lane+side*dt,-margin,margin);
-   let clear=true;
-   for(let j=i-1;j>=0;j--){
-    if(pack[j].before-r.x>1.94)break;
-    if(!pack[j].done&&Math.abs(pack[j].lane-lane)<.68)clear=false;
+   const side=steer?steer*2.15:clamp((target-r.lane)*4,-1.55,1.55);
+   let lane=clamp(r.lane+side*dt,-margin,margin);
+   // Clip only movement towards another rider. Always allow separating,
+   // even after a road narrows or while following at minimum wheel gap.
+   if(lane!==r.lane){
+    const limit=(a,dist)=>{
+     if(a.done)return;
+     const dz=Math.abs(dist-r.x);
+     if(dz>=length-1e-8)return;
+     const width=shoulder-(shoulder-tyre)*Math.max(0,dz-parallel)/(length-parallel);
+     if(a.lane>r.lane)lane=Math.min(lane,Math.max(r.lane,a.lane-width));
+     if(a.lane<r.lane)lane=Math.max(lane,Math.min(r.lane,a.lane+width));
+    };
+    for(let j=i-1;j>=0&&pack[j].before-r.x<length;j--)limit(pack[j],pack[j].before);
+    for(let j=i+1;j<pack.length&&r.x-pack[j].x<length;j++)limit(pack[j],pack[j].x);
+    r.lane=lane;
    }
-   for(let j=i+1;j<pack.length&&r.x-pack[j].x<1.94;j++)
-    if(Math.abs(pack[j].lane-lane)<.68)clear=false;
-   if(clear)r.lane=lane;
    const hill=slope(r.m);
    const effort=pedal?(r.sprint?1.7:me&&input.pedal?1.06:1):0;
    const base=11.15+r.stamina*.22+(me&&auto?.28:0);
@@ -120,9 +157,10 @@ export class Race{
    let x=r.x+r.v*dt;
    for(let j=i-1;j>=0;j--){
     const a=pack[j];
-    if(a.before-x>1.91)break;
-    if(!a.done&&Math.abs(a.lane-r.lane)<.68){
-     x=Math.min(x,Math.max(r.x,a.x-1.91));
+    if(a.before-x>length)break;
+    const space=separation(Math.abs(a.lane-r.lane));
+    if(!a.done&&space){
+     x=Math.min(x,Math.max(r.x,a.x-space));
     }
    }
    r.v=(x-r.x)/dt;
