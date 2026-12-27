@@ -8,12 +8,13 @@ From the repository root, run `python3 -m http.server 8000` and open [the game](
 
 | Action | Keyboard | Touch | Standard gamepad |
 |---|---|---|---|
-| Pedal | W / ↑ | Ride | RT |
-| Change line | A / D or ← / → | Arrows | Left stick |
+| Pedal | W / ↑ | Ride | R2 / RT or ↑ |
+| Change line | A / D or ← / → | Arrows | Left stick or D-pad ← → |
 | Sprint | Shift | Sprint | A |
-| Brake | S / ↓ | Brake | B |
-| Camera | C | View | |
-| Pause | P / Escape | Pause | |
+| Brake | S / ↓ | Brake | L2 / LT, B or ↓ |
+| Camera | C | View | X or R1 |
+| Pause | P / Escape | Pause | Menu (☰) |
+| Photo mode while paused | F | Photo mode | Y |
 
 With assistance off, release Ride to coast. Assistance supplies a steady pace and follows wheels. Steering overrides automatic line choice. Full rides share one local save slot in the browser. The game saves every 15 seconds and on pause where storage is available. Starting another full ride can replace that save. Changing browser, file location or origin may make the save inaccessible.
 
@@ -63,7 +64,7 @@ Additional visual references include frames from [GCN's sector ride](https://www
 
 ## Third visual build
 
-Run `npm install --no-save esbuild three@0.160.0` and `node scripts/offline.mjs` to build **Roubaix-5.html**. The resulting single file includes the engine, route data and textures. Open it in a WebGL browser. The WebGL 2 renderer uses a multisampled colour and depth buffer, short-range contact shading and depth-dependent lens blur. WebGL 1 uses the direct camera path. High pixel densities and large displays increase GPU load.
+Run `npm install --no-save esbuild three@0.160.0` and `node scripts/offline.mjs` to build **Roubaix-6.html**. The resulting single file includes the engine, route data and textures. Open it in a WebGL browser. The WebGL 2 renderer uses a multisampled colour and depth buffer, short-range contact shading and depth-dependent lens blur. WebGL 1 uses the direct camera path. High pixel densities and large displays increase GPU load.
 
 The supporter and grove textures are original AI-generated transparent image sheets. They are separate from the Poly Haven materials above. Spectators use staggered static cutouts. Canopies overlap around three-dimensional trunks. Expect repetitions and thin profiles from some angles. Pavé uses a displaced surface, camber and a soil underlap. Houses have window surrounds, shutters, flues and gutters. Neither façades nor individual trees are surveyed replicas.
 
@@ -95,3 +96,17 @@ Five additional [CC0 Poly Haven](https://polyhaven.com/license) scans provide co
 These materials form six field treatments. Cereal and flowering crops use different shading on the same leafy base. Crop rows, wheel tracks, grass margins and soil variation are generated in road-relative coordinates. The scan of a short furrow is cropped at load time to avoid repeating the end banks. Field boundaries and planting choices are illustrative. They are seeded by distance with local adjustments around featured sectors. Express compression can change their spacing and sequence. The race line, elevation data, race physics and sector lengths are unchanged.
 
 Run `node scripts/fields.mjs` to check the six field treatments and matching texture coordinates across sampled terrain boundaries in every mode. Capture the reference views with `python scripts/capture.py Fields High Aerial Templeuve Mill Mons`.
+
+## Sixth visual build and Steam Deck
+
+Open the standalone build in a WebGL 2 browser. Start with **Handheld** under Graphics on a Deck. This uses a smaller render buffer, a maximum of 18 visible bikes, no shadow map and no lens pass during play. Photo mode restores the higher quality settings. The simulation always runs the full field.
+
+The game reads the browser Gamepad API. Use a standard gamepad layout in Steam Input for these labels. With the page focused, press a face button to make the controller visible. If the Deck is sending keyboard and mouse events, use the keyboard column in the pause guide or switch the layout. Press Pause on screen to see gamepad detection and test button or stick input. The Menu button is the small three-line button. The Steam system button has no game binding.
+
+Use the D-pad or left stick to move up and down and change choices left or right. A toggles assistance, advances the focused choice or activates a selected button. Menu starts riding or toggles pause. B resumes from pause or returns from photo mode. In photo mode use L1 / R1 to orbit, X to zoom, Y for aerial view and A to export. The game pauses if the active pad disappears. Gamepad support was tested with simulated browser inputs in a nonzero slot. Actual hardware, browser mappings and frame rates remain device-dependent.
+
+Weather options are Changing skies, Sunny and dry, Overcast and Heavy rain. Changing skies cycles over 112 seconds of race time for demonstration, including in the shorter stages. Wetness lingers after rain stops. Full rides save the selected weather and race time. This is a visual effect. Grip and race physics are unchanged. The sky combines the existing overcast environment and the [Kloofendal 48d Partly Cloudy panorama](https://polyhaven.com/a/kloofendal_48d_partly_cloudy) from Poly Haven under CC0. Wet roads reflect an environment approximation. Spray, rain and light movement stop during photo mode.
+
+The updated original character rig uses a continuous thigh-to-calf surface bent in the vertex shader, channelled helmets, a choice of body proportions, small head movements, and local spray patterns. Riders have generic faces and static crowd textures still repeat. The models are procedural.
+
+Run `node scripts/controls.mjs`, `node scripts/rig.mjs`, `node scripts/fields.mjs` and `LONG=1 node race/test.mjs` for regression checks. Capture `Sun Storm WetForest Clearing Mud` with the capture script. Run `python scripts/deck.py builds/Roubaix-6.html` with Playwright and Chromium for the offline gamepad smoke test. Set CHROME to use a chosen executable.
