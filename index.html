@@ -55,6 +55,27 @@ canvas{touch-action:none}
 #photo small{color:#fff;text-shadow:0 1px 5px #000;margin-bottom:10px}
 #photo button{margin:2px}
 #overlay>div{max-height:92dvh;overflow:auto}
+
+#overlay{background:#050b12a6;padding:12px}
+#overlay>div{width:min(870px,96vw);max-height:94dvh;padding:24px 28px;border:1px solid #ffffff30;background:#0e1721f7;box-shadow:0 12px 52px #03091077}
+#pauseGrid{display:grid;grid-template-columns:1fr 250px;gap:30px}
+#guide{width:100%;border-collapse:collapse;font-size:15px;text-align:left}
+#guide th{font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:#b5c5d2;padding:10px 0}
+#guide td{border-top:1px solid #ffffff1a;padding:10px 0}
+#guide td:nth-child(2){font-weight:bold;color:#ffdf60}
+#guide td:last-child{color:#c1ceda}
+#padStatus,#menuPad{font-size:13px;color:#90dcce;line-height:1.43;margin-top:12px}
+#menuPad{margin-top:5px}
+#overlay h2{letter-spacing:-.8px;font-size:34px}
+#overlay button{margin-top:9px;background:#233242}
+#overlay .primary{background:#ffdb45}
+#overlay #detail{font-size:14px;max-width:62ch}
+#map{height:94px}
+#photoHelp{background:#0d141bf2;display:inline-block;padding:8px 14px;letter-spacing:.8px;border-radius:8px}
+button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3px}
+#weather{margin-bottom:7px}
+@media(max-width:720px){#pauseGrid{grid-template-columns:1fr;gap:6px}#overlay>div{padding:16px}#map{display:none}#guide{font-size:13px}#guide td{padding:7px 0}}
+@media(max-height:610px){#overlay>div{padding:14px 20px}#guide td{padding:6px 0}#overlay h2{font-size:24px}#map{height:58px}}
 </style>
 </head>
 <body>
@@ -70,7 +91,7 @@ canvas{touch-action:none}
 <label id="assistLabel"><input type="checkbox" id="assist" checked> Help me pedal and follow wheels</label>
 <button id="start" class="primary">Start race <span>→</span></button>
 <button id="continue" hidden style="margin-top:8px;width:100%"></button>
-<p id="note">Loading the course…</p>
+<div id="menuPad">D-pad ↑ ↓ to move · ← → to change · A to select · Menu to start</div><p id="note">Loading the course…</p>
 </main><div id="caption"><small class="gold">Sector 19 &nbsp; / &nbsp; ★★★★★</small>Trouée d’Arenberg</div></section>
 <section id="hud" hidden>
 <div class="top">
@@ -88,11 +109,25 @@ canvas{touch-action:none}
 </section>
 <section id="overlay" hidden><div>
 <small class="gold" id="tag"></small><h2 id="heading"></h2><p id="detail"></p>
+<div id="pauseGrid"><div><table id="guide">
+<thead><tr><th>Action</th><th>Deck / Gamepad</th><th>Keyboard</th></tr></thead>
+<tbody>
+<tr><td>Steer</td><td>Left stick / ← →</td><td>A D / ← →</td></tr>
+<tr><td>Pedal harder</td><td>R2 / ↑</td><td>W / ↑</td></tr>
+<tr><td>Brake</td><td>L2 / B / ↓</td><td>S / ↓</td></tr>
+<tr><td>Hold to sprint</td><td>A</td><td>Shift</td></tr>
+<tr><td>Change view</td><td>X / R1</td><td>C</td></tr>
+<tr><td>Pause / resume</td><td>Menu ☰</td><td>P / Esc</td></tr>
+<tr><td>Photo mode</td><td>Y while paused</td><td>F while paused</td></tr>
+</tbody></table>
+<div id="padStatus">Checking controller…</div>
+<p style="font-size:13px;margin:6px 0">Menus · ↑ ↓ move &nbsp; ← → change &nbsp; A select &nbsp; B resume</p>
+</div><div>
 <svg id="map" viewBox="-25 -20 550 1420"><polyline id="trace" fill="none" stroke="#90a5b4" stroke-width="16"/><circle id="dot" r="44" fill="#ffdb45"/></svg>
 <button class="primary" id="resume">Resume <span>→</span></button><button id="openPhoto">Photo mode</button><button id="restart">Race again</button><button id="quit">Choose another race</button>
-</div></section>
+</div></div></div></section>
 <div id="photo" hidden>
-<small>Drag to rotate and change height</small>
+<small id="photoHelp">Drag to orbit · L1 / R1 rotate · X zoom · Y aerial · A save · B back</small><br>
 <button id="angle">Angle</button><button id="zoom">Zoom</button><button id="aerial">Aerial</button><button id="savePhoto" class="gold">Save photo</button><button id="closePhoto">Back</button>
 </div>
 <div id="error" hidden></div>
