@@ -1,3 +1,4 @@
+import {kneeFlex,finish} from './equipment.js';
 import {atmosphere} from './weather.js';
 import {wake} from './dust.js';
 import {lens} from './lens.js';
@@ -20,10 +21,10 @@ function bunch(scene,world,course){
  const meshes=new Map(),plates=new Map(),shorts=new Map();
  function number(r){
   if(plates.has(r.bib))return plates.get(r.bib);
-  const bib=new T.Mesh(model.pelvis.geometry,model.fabric(0xffffff,bibShorts(r),true));
+  const bib=new T.Mesh(model.pelvis.geometry,finish(model.fabric(0xffffff,bibShorts(r),true),world.climate,1.08));
   bib.receiveShadow=bib.castShadow=true;bib.matrixAutoUpdate=false;scene.add(bib);shorts.set(r.bib,bib);
   const map=jersey(r,course.event.finish!==259700);
-  const plate=new T.Mesh(model.torso.geometry,model.fabric(0xffffff,map));
+  const plate=new T.Mesh(model.torso.geometry,finish(model.fabric(0xffffff,map),world.climate,.91));
   plate.receiveShadow=plate.castShadow=true;
   plate.matrixAutoUpdate=false;scene.add(plate);plates.set(r.bib,plate);return plate;
  }
@@ -34,12 +35,16 @@ function bunch(scene,world,course){
   if(!meshes.has(key)){
    const mat=o.material.clone();if(channel)mat.color.set(0xffffff);
    const inst=new T.InstancedMesh(o.geometry,mat,channel?256:48);inst.receiveShadow=inst.castShadow=o.castShadow;inst.frustumCulled=false;
+   if(o.userData.upper)inst.userData.flex=kneeFlex(inst);
+   if(mat.isMeshStandardMaterial&&o.geometry.type==='BufferGeometry'){
+    finish(mat,world.climate,mat.vertexColors?.28:mat.color.getHex()===0xd89a73?.89:1.04,inst.userData.flex);
+   }
    scene.add(inst);meshes.set(key,inst);
   }
   const inst=meshes.get(key);
   parts.push({o,inst,channel});
  });
- const col=new T.Color();
+ const col=new T.Color(),rotation=new T.Quaternion();
  return function draw(race,preview,photo){
   for(const inst of meshes.values())inst.count=0;
   for(const p of plates.values())p.visible=false;
@@ -48,14 +53,14 @@ function bunch(scene,world,course){
   let count=0;
   for(const r of [race.player,...race.pack.filter(r=>r!==race.player).reverse()]){
    const gap=r.x-race.player.x;
-   if(gap<(photo?-19:preview?-1.2:-1.6)||gap>100||count>=35||r.done&&r!==race.player)continue;
+   if(gap<(photo?-19:preview?-1.2:-1.6)||gap>100||count>=(race.handheld&&!photo?18:35)||r.done&&r!==race.player)continue;
    count++;dust.wheel(r,race.time);
    const {pos,a,bank}=world.at(r.x,r.lane);
    const angle=r.crank??(r.x*.69+r.bib);
    model.group.position.copy(pos);
    if(course.event.sector(r.m)?.stars)model.group.position.y+=.004*Math.sin(29*r.x)-.045*(r.lane/1.73)**2;
    model.group.rotation.set(-Math.atan2(world.at(r.x+1,r.lane).pos.y-pos.y,1),a,-Math.atan(bank)+Math.sin(angle)*(r.sprint?.082:.023),'YXZ');
-   model.update(angle,r.v,r.x,r.sprint);model.group.updateMatrixWorld(true);
+   model.update(angle,r.v,r.x,r.sprint,r.bib%13);model.group.updateMatrixWorld(true);
    {
     const plate=number(r);plate.visible=true;
     const bib=shorts.get(r.bib);bib.visible=true;bib.matrix.copy(model.pelvis.matrixWorld);bib.matrixWorldNeedsUpdate=true;
@@ -72,6 +77,11 @@ function bunch(scene,world,course){
      }
     }
     inst.setMatrixAt(j,o.matrixWorld);
+    if(inst.userData.flex){
+     rotation.copy(o.quaternion).invert().multiply(o.userData.upper.quaternion);
+     const sign=rotation.w<0?-1:1;
+     inst.userData.flex.q.setXYZW(j,sign*rotation.x,sign*rotation.y,sign*rotation.z,sign*rotation.w);
+    }
     if(channel)inst.setColorAt(j,col.set(r.bib===1?(channel==='color'?'#ffffff':'#18924b'):(r.bib===21&&course.event.finish===259700&&channel==='color'?'#1460a7':r.team[channel])));
    }
   }
@@ -80,6 +90,7 @@ function bunch(scene,world,course){
    if(!p.visible){const b=shorts.get(id);scene.remove(b);b.material.map.dispose();b.material.dispose();shorts.delete(id);scene.remove(p);p.material.map.dispose();p.material.dispose();plates.delete(id)}
   }
   for(const inst of meshes.values()){
+   if(inst.userData.flex)inst.userData.flex.q.needsUpdate=true;
    inst.instanceMatrix.needsUpdate=true;
    if(inst.instanceColor)inst.instanceColor.needsUpdate=true;
   }
@@ -104,6 +115,7 @@ export function display(canvas){
    const garbage=new Set();
    scene.traverse(o=>{
     if(o.isInstancedMesh)garbage.add(o);
+    if(o.customDepthMaterial)garbage.add(o.customDepthMaterial);
     if(o.geometry)garbage.add(o.geometry);
     if(o.material){garbage.add(o.material);for(const key of ["map","normalMap","roughnessMap","displacementMap","bumpMap"])if(o.material[key])garbage.add(o.material[key])}
    });
@@ -120,7 +132,11 @@ export function display(canvas){
  }
  function render(race,view=0){
   lastRace=race;lastView=view;
+  const compact=race.handheld&&typeof view!=='object';
+  const ratio=compact?Math.min(.83,1080/innerWidth):Math.min(window.devicePixelRatio,1.55);
+  if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);
   if(course!==race.course)setup(race.course);
+  renderer.shadowMap.enabled=!compact;
   const p=race.player,s=p.x,l=p.lane,preview=view===-1;
   const shake=course.event.sector(p.m)?.stars&&p.v>3?.018*Math.sin(race.time*72):0;
   const [back,height,look,aim]=preview?[4.3,1.43,1,1.02]:view===1?[-.52,1.39,12,1.06]:view===2?[7,4.6,6,.45]:[4.18,1.79,4.3,.84];
@@ -139,7 +155,7 @@ export function display(canvas){
   const focus=world.at(s+7).pos;
   light(race,focus);
   world.update(s,camera,!!view.high);draw(race,preview,typeof view==='object');
-  expose(scene,camera,typeof view==='object'?Math.hypot(view.radius,view.eye-.89):view===2?8:4.2);
+  if(compact)renderer.render(scene,camera);else expose(scene,camera,typeof view==='object'?Math.hypot(view.radius,view.eye-.89):view===2?8:4.2);
  }
  return render;
 }
