@@ -1,5 +1,4 @@
 import {loft,waist,face,back,textile} from './sculpt.js';
-import {form} from './tailor.js';
 import * as THREE from 'three';
 
 // Detailed cyclist with articulated rider and pedaling animation
@@ -208,10 +207,6 @@ export function createCyclist(kitColor, accentColor) {
    const o=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),mat);
    o.position.set(...xyz);o.scale.set(...scale);parent.add(o);return o;
   }
-  for(const k of [-1,1]){
-
-   oval(rider,kitMat,[k*.162,1.14,.203],[.062,.07,.081]);
-  }
   // Neck + Head
   const neckPos = shoulderPos.clone().add(new THREE.Vector3(0, 0.054, 0.04));
   const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.08, 8), skinMat);
@@ -270,13 +265,50 @@ export function createCyclist(kitColor, accentColor) {
     const elbowPos = shoulder.clone().lerp(hand, 0.5).add(new THREE.Vector3(shoulder.x*.135, -0.106, -0.117));
     function segment(a,b,profile,material){
       const axis=b.clone().sub(a);
-      const mesh=new THREE.Mesh(form(profile.map(([t,w,h])=>[t*axis.length(),w,h])),material);
+      const geometry=loft(profile.map(([t,w,h])=>[t*axis.length(),w,h]),undefined,20,2);
+      const mesh=new THREE.Mesh(geometry,material);
       mesh.position.copy(a);
       mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),axis.normalize());
       mesh.castShadow=true;g.add(mesh);
     }
-    segment(shoulder,elbowPos,[[-.19,.01,.01],[0,.06,.062],[.22,.058,.065],[.52,.053,.058],[.78,.045,.047],[.89,.042,.044],[.91,.032,.033]],kitMat);
-    segment(shoulder,elbowPos,[[.77,.046,.048],[.86,.044,.046]],accentMat);
+    // Sweep the sleeve continuously from the trapezius over the deltoid.
+    // Keep the cross-section facing the front as the upper arm turns down.
+    const side=Math.sign(shoulder.x),verts=[],uv=[],faces=[];
+    const curve=new THREE.CatmullRomCurve3([
+      new THREE.Vector3(side*.069,1.173,.188),
+      new THREE.Vector3(side*.128,1.167,.191),
+      new THREE.Vector3(side*.167,1.139,.209),
+      shoulder.clone().lerp(elbowPos,.26),shoulder.clone().lerp(elbowPos,.61),
+      shoulder.clone().lerp(elbowPos,.88)
+    ]);
+    const thickness=[.051,.062,.066,.059,.054,.042];
+    for(let i=0;i<=30;i++){
+      const v=i/30,c=curve.getPoint(v),axis=curve.getTangent(v);
+      const out=new THREE.Vector3(0,0,1).cross(axis).normalize();
+      const f=axis.clone().cross(out);
+      const j=Math.min(4,Math.floor(v*5)),t=v*5-j;
+      const radius=THREE.MathUtils.lerp(thickness[j],thickness[j+1],t*t*(3-2*t));
+      for(let h=0;h<=28;h++){
+        const a=h/28*Math.PI*2;
+        const w=radius+.0017*Math.sin(56*v+3*Math.sin(a))*(v>.46?1:.25);
+        const point=c.clone().addScaledVector(out,w*Math.cos(a)).addScaledVector(f,w*(1.08+.18*(1-v))*Math.sin(a));
+        verts.push(...point.toArray());uv.push(h/28,v);
+        const q=i*29+h;
+        if(i&&h)faces.push(q-30,q-29,q,q-30,q,q-1);
+      }
+    }
+    const sleeve=new THREE.BufferGeometry();
+    sleeve.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));
+    sleeve.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    sleeve.setIndex(faces);sleeve.computeVertexNormals();
+    // Split the same continuous surface at the piping and cuff, so
+    // adjacent fabric colours never intersect when seen from the side.
+    for(const [lo,hi,material] of [[0,25,kitMat],[25,26,shoeMat],[26,27,kitMat],[27,30,accentMat]]){
+      const section=new THREE.BufferGeometry();
+      for(const [name,attr] of Object.entries(sleeve.attributes))section.setAttribute(name,attr);
+      section.setIndex(faces.slice(lo*28*6,hi*28*6));
+      const panel=new THREE.Mesh(section,material);panel.castShadow=true;g.add(panel);
+    }
     oval(g,skinMat,elbowPos.toArray(),[.041,.046,.046]);
     segment(elbowPos,hand,[[0,.039,.043],[.2,.042,.047],[.45,.036,.038],[.8,.025,.026],[1,.025,.024]],skinMat);
     segment(elbowPos,hand,[[.81,.027,.028],[.91,.028,.03]],darkMat);
