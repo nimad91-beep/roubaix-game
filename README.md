@@ -4,6 +4,8 @@ A playable 3D cycling prototype. Start with **Lidl–Trek / Mads Pedersen**, tur
 
 ## Roubaix 7
 
+[Browse eight in-game screenshots](screenshots/Roubaix-7) or [download the interactive comparison](builds/Compare-6-7.html?raw=true). Open the downloaded HTML file in a browser and drag the divider to compare Roubaix 6 and 7 across five matching views.
+
 Open [the standalone game](builds/Roubaix-7.html) in a WebGL 2 browser. Start **Arenberg challenge** for the forest rails, or **Carrefour to Roubaix** with **Sunny and dry** for the open pavé. The first cobbles start about 300 route metres into either stage. Pause and press F to inspect the details. Drag to orbit and press **Save photo** to export a JPEG.
 
 The new steel barriers are two-metre panels with bent tubular corners, hooks, narrow pickets and paired feet. They turn and pitch along the verge. Some carry folded French or Belgian flags. The pavement mesh and the rider use the same crown and wheel ruts. Grass, grit, damp soil and worn stone blend across the shoulders. The broken green centre strip is reserved for selected rural Roubaix sectors.
