@@ -58,9 +58,17 @@ await Promise.all(Object.entries(source).map(async ([name,url])=>{
  const im=new Image();im.src=url;await im.decode();photos[name]=im;
 }));
 function scan(name){
- const t=new T.Texture(photos[name]);
+ let image=photos[name];
+ if(name.startsWith('farm_furrows')){
+  // The scanned bed includes two cross-banks. Tile the long run only.
+  const crop=document.createElement('canvas'),w=image.width;
+  crop.width=Math.round(.64*w);crop.height=image.height;
+  crop.getContext('2d').drawImage(image,.18*w,0,.64*w,image.height,0,0,crop.width,crop.height);
+  image=crop;
+ }
+ const t=new T.Texture(image);
  if(!name.endsWith('N')&&!['relief','depth'].includes(name))t.colorSpace=T.SRGBColorSpace;
- t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=6;t.needsUpdate=true;
+ t.wrapT=T.RepeatWrapping;t.wrapS=name.startsWith("farm_furrows")?T.MirroredRepeatWrapping:T.RepeatWrapping;t.anisotropy=6;t.needsUpdate=true;
  return t;
 }
 export function art(){
