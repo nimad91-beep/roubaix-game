@@ -2,15 +2,15 @@
 
 A playable 3D cycling prototype. Start with **Lidl–Trek / Mads Pedersen**, turn on riding assistance, and try the one-minute Roubaix velodrome sprint. Move sideways to find clear road before sprinting. Sit close behind a wheel to conserve energy. The blue bar is a short burst reserve. Release Sprint to refill it.
 
-## Roubaix 9.1
+## Roubaix 10
 
-Download [the standalone HTML](builds/Roubaix-9.1.html?raw=true) and open it in a WebGL 2 browser. On Steam Deck select **Handheld** graphics. Hold **A** or **L1** to sprint. The Sprint button lights up when the game receives the input. **Sprint!** appears when the rider makes the effort. Release to refill the blue bar.
+Download [the standalone HTML](builds/Roubaix-10.html?raw=true) and open it in a WebGL 2 browser. On Steam Deck select **Handheld** graphics. Hold **A** or **L1** to sprint. The Sprint button lights up when the game receives the input. **Sprint!** appears when the rider makes the effort. Release to refill the blue bar.
 
 For a different gamepad layout, pause, choose **Bind sprint**, then press the desired button. Its normal race action is replaced while that binding is active. Press A during binding to reset, or Menu to cancel. The browser remembers the binding when local storage is available. If Steam Input sends keyboard events, use Enter, Space or Shift.
 
 Passing clearance now depends on how far the bikes overlap. Riding assistance briefly holds your line when you release steering. Wide approaches leave room between files at the start. The chase camera sits higher and farther back, and riders remain visible behind you. Road and grass sections now share lighting normals at their joins, and texture coordinates stay small throughout long rides.
 
-Check the update with `node scripts/passing.mjs`, `node scripts/pavement.mjs` and `python scripts/deck.py builds/Roubaix-9.1.html`. The browser test uses a simulated gamepad.
+Check the update with `node scripts/passing.mjs`, `node scripts/pavement.mjs` and `python scripts/deck.py builds/Roubaix-10.html`. The browser test uses a simulated gamepad.
 
 ### Previous version · Roubaix 9
 
