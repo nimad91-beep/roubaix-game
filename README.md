@@ -63,7 +63,7 @@ Additional visual references include frames from [GCN's sector ride](https://www
 
 ## Third visual build
 
-Run `npm install --no-save esbuild three@0.160.0` and `node scripts/offline.mjs` to build **Roubaix-4.html**. The resulting single file includes the engine, route data and textures. Open it in a WebGL browser. The WebGL 2 renderer uses a multisampled colour and depth buffer, short-range contact shading and depth-dependent lens blur. WebGL 1 uses the direct camera path. High pixel densities and large displays increase GPU load.
+Run `npm install --no-save esbuild three@0.160.0` and `node scripts/offline.mjs` to build **Roubaix-5.html**. The resulting single file includes the engine, route data and textures. Open it in a WebGL browser. The WebGL 2 renderer uses a multisampled colour and depth buffer, short-range contact shading and depth-dependent lens blur. WebGL 1 uses the direct camera path. High pixel densities and large displays increase GPU load.
 
 The supporter and grove textures are original AI-generated transparent image sheets. They are separate from the Poly Haven materials above. Spectators use staggered static cutouts. Canopies overlap around three-dimensional trunks. Expect repetitions and thin profiles from some angles. Pavé uses a displaced surface, camber and a soil underlap. Houses have window surrounds, shutters, flues and gutters. Neither façades nor individual trees are surveyed replicas.
 
@@ -80,3 +80,18 @@ Jerseys, bib shorts and socks use Three.js physical materials with procedural ta
 The fields now use cross sections with drainage channels, rolling banks, clumps of wildflowers, field fencing and spectator camps. The motorhomes, awnings, flags and terrain are representative scenery. Their placement and the contours beyond the road are artistic approximations. The new dust effect uses the simulation clock and rider speed, so it remains still when taking a photo.
 
 Run `node scripts/rig.mjs` after installing the dependencies above. The test checks finite vertex attributes and 720 shoe-to-pedal positions across ordinary pedalling and sprinting. Use `python scripts/capture.py Detail Mons Bunch Templeuve Arenberg Chase` to reproduce the new viewpoints.
+
+## Fifth visual build
+
+Pause and select **Photo mode → Aerial** to pull back from the pack. Drag vertically for height and horizontally to orbit. Zoom cycles through the available distances. Rider restores the previous close view. The camera can pass through buildings and trees in enclosed areas. For an open view, try the Carrefour to Roubaix stage.
+
+Five additional [CC0 Poly Haven](https://polyhaven.com/license) scans provide colour and OpenGL normal maps. The offline bundle includes the WebP versions of both maps for each source.
+
+| Surface | Author |
+|---|---|
+| [Farm Furrows](https://polyhaven.com/a/farm_furrows), [Farm Soil](https://polyhaven.com/a/farm_soil), [Sparse Grass](https://polyhaven.com/a/sparse_grass) | Amal Kumar |
+| [Leafy Grass](https://polyhaven.com/a/leafy_grass), [Withered Grass](https://polyhaven.com/a/withered_grass) | Charlotte Baglioni |
+
+These materials form six field treatments. Cereal and flowering crops use different shading on the same leafy base. Crop rows, wheel tracks, grass margins and soil variation are generated in road-relative coordinates. The scan of a short furrow is cropped at load time to avoid repeating the end banks. Field boundaries and planting choices are illustrative. They are seeded by distance with local adjustments around featured sectors. Express compression can change their spacing and sequence. The race line, elevation data, race physics and sector lengths are unchanged.
+
+Run `node scripts/fields.mjs` to check the six field treatments and matching texture coordinates across sampled terrain boundaries in every mode. Capture the reference views with `python scripts/capture.py Fields High Aerial Templeuve Mill Mons`.
