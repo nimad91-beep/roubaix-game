@@ -1,3 +1,4 @@
+import {shell} from './equipment.js';
 import {loft,waist,face,back,textile} from './sculpt.js';
 import * as THREE from 'three';
 
@@ -226,21 +227,16 @@ export function createCyclist(kitColor, accentColor) {
    const strap=oval(head,darkMat,[k*.078,-.027,.023],[.007,.065,.008]);strap.rotation.x=-.48;
    oval(head,darkMat,[k*.08,-.003,.055],[.009,.009,.056]);
   }
-  const helmet=new THREE.Mesh(loft([
-   [-.042,.078,.115,-.024],[-.026,.105,.148,-.018],[.012,.11,.15,-.012],
-   [.05,.103,.135,-.011],[.073,.089,.111,-.01],[.094,.055,.084],[.104,.004,.006]
-  ],(p,s,f,v,t)=>{const slot=.008*Math.cos(17*t)*Math.max(0,v-.16);p.z+=slot*f;p.y+=slot},56),accentMat);
+  const casing=new THREE.MeshPhysicalMaterial({color:accentColor,roughness:.31,clearcoat:.65,clearcoatRoughness:.22,vertexColors:true,side:THREE.DoubleSide});
+  const helmet=new THREE.Mesh(shell(),casing);
   helmet.position.copy(headPos).add(new THREE.Vector3(0,.039,-.005));
   helmet.rotation.x=.14;helmet.castShadow=true;rider.add(helmet);
-  oval(helmet,darkMat,[0,-.029,-.05],[.101,.016,.119]);
-  for(let i=-2;i<=2;i++){
-   const t=Math.abs(i);
-   const v=oval(helmet,darkMat,[i*.033,.029-.007*t,-.157+.008*t*t],[.011,.046,.017]);
-   v.rotation.x=.37;v.rotation.z=-i*.09;
-   const intake=oval(helmet,darkMat,[i*.032,.021-.004*t,.131-.007*t*t],[.009,.031,.011]);
-   intake.rotation.x=-.38;intake.rotation.y=i*.26;
-   oval(helmet,darkMat,[i*.03,.095-.005*t*t,-.017],[.008,.013,.077]);
+  oval(helmet,darkMat,[0,-.013,-.012],[.099,.044,.138]);
+  for(const k of [-1,1]){
+    const rail=oval(helmet,kitMat,[k*.092,-.008,-.013],[.012,.013,.067]);rail.rotation.x=.1;
+    const strap=oval(head,darkMat,[k*.076,-.049,-.015],[.006,.052,.006]);strap.rotation.x=-.89;
   }
+  const dial=oval(helmet,metalMat,[0,-.052,-.103],[.018,.018,.009]);
   // Sunglasses
   const visor=new THREE.MeshStandardMaterial({color:0x175476,metalness:.15,roughness:.16});
 
@@ -337,13 +333,12 @@ export function createCyclist(kitColor, accentColor) {
     upperLeg.castShadow=true;legGroup.add(upperLeg);
     const cuff=new THREE.Mesh(loft([[.07,.064,.07],[.075,.064,.069],[.09,.061,.067],[.095,.06,.066]]),accentMat);
     upperLeg.add(cuff);
-    const knee=new THREE.Mesh(loft([[.08,.056,.06],[.119,.058,.06],[.155,.048,.051],[.192,.048,.052],[.213,.049,.051],[.239,.039,.037],[.256,.008,.01]],
-      (p,s,f,v)=>{p.x+=side*.006*s*s*Math.sin(v*6);p.z-=Math.max(0,-f)*.006*Math.sin(v*7)}),skinMat);
-    upperLeg.add(knee);
     const lowerLeg=new THREE.Mesh(loft([
-      [-.244,.018,.02],[-.204,.046,.048],[-.161,.043,.045],[-.114,.049,.058,.006],
+      [-.344,.056,.059],[-.316,.056,.061],[-.276,.053,.054],[-.243,.046,.048],
+      [-.21,.049,.052],[-.177,.044,.046],[-.149,.045,.049],[-.114,.049,.058,.006],
       [-.066,.046,.057,.009],[-.012,.037,.048,.008],[.04,.031,.034],[.122,.023,.027],[.188,.028,.032],[.218,.021,.022]
-    ],(p,s,f,v)=>{p.x+=side*.006*Math.sin(v*6);p.z+=f*.004*Math.sin(5*s)*Math.sin(v*Math.PI)}),skinMat);
+    ],(p,s,f,v)=>{p.x+=side*.004*Math.sin(v*6);p.z+=f*.004*Math.sin(5*s)*Math.sin(v*Math.PI)}),skinMat);
+    lowerLeg.userData.upper=upperLeg;
     lowerLeg.castShadow=true;legGroup.add(lowerLeg);
     const sock=new THREE.Mesh(loft([[.016,.037,.046,.008],[.023,.038,.045,.008],[.039,.034,.04,.007],[.11,.027,.031],[.176,.029,.035],[.208,.028,.035],[.228,.018,.026]]),fabric(0xf5f2e9));
     lowerLeg.add(sock);
@@ -411,7 +406,16 @@ export function createCyclist(kitColor, accentColor) {
 
   }
 
-  function update(crankAngle, speed, distance, sprint) {
+  function update(crankAngle, speed, distance, sprint,variant=0) {
+    // Variation comes from anonymous rig presets independent of the roster.
+    torso.scale.x=1+.067*Math.sin(variant*5);
+    torso.scale.z=1+.058*Math.cos(variant*11);
+    pelvis.scale.x=1+.045*Math.sin(variant*5);
+    const yaw=.085*Math.sin(variant*7+distance*.09);
+    head.rotation.y=helmet.rotation.y=yaw;
+    head.rotation.x=.085+.041*Math.sin(variant+distance*.34)+(sprint?.09:0);
+    helmet.rotation.x=.14+head.rotation.x;
+
     // Rotate crank
     crankGroup.rotation.x = crankAngle;
     pedalRight.rotation.x = pedalLeft.rotation.x = -crankAngle;
