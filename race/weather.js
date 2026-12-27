@@ -13,7 +13,7 @@ export function conditions(preset,t){
 }
 export function climate(){
  const skyMix={value:0},wetness={value:0},elapsed={value:0};
- return {skyMix,wetness,elapsed};
+ return {skyMix,wetness,elapsed,kitDirt:{value:0}};
 }
 export function surface(material,images,uniforms,pave){
  const original=material.onBeforeCompile;
@@ -87,6 +87,8 @@ export function atmosphere(scene,world,hemi,sun){
  return (race,focus)=>{
   const t=race.time,w=conditions(race.weather||'dynamic',t);
   const u=world.climate;
+  u.kitDirt.value=race.weather==='rain'?.44+.56*smooth(t,0,45):
+    (!race.weather||race.weather==='dynamic')?smooth(t,27,64):0;
   u.skyMix.value=w.cloud;u.elapsed.value=t;u.wetness.value=w.wet;
   sun.color.copy(noon).lerp(storm,w.cloud);
   sun.intensity=.69+2.53*w.light-.37*w.rain;
