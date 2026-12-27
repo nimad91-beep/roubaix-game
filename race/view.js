@@ -127,7 +127,7 @@ export function display(canvas){
   camera.fov=preview?31:view===1?73:view===2?54:47;camera.updateProjectionMatrix();
   if(typeof view==='object'){
    const {angle,radius,eye}=view;
-   const laneLimit=course.event.width(p.m)/2+.21;
+   const laneLimit=view.high?radius+2:course.event.width(p.m)/2+.21;
    const side=Math.max(-laneLimit,Math.min(laneLimit,l+radius*Math.sin(angle)));
    const along=Math.cos(angle)*radius;
    camera.position.copy(world.at(s-along,side,eye).pos);
@@ -136,8 +136,8 @@ export function display(canvas){
   }
   const focus=world.at(s+7).pos;
   sun.target.position.copy(focus);sun.position.copy(focus).add(new T.Vector3(-24,36,16));
-  world.update(s,camera);draw(race,preview,typeof view==='object');
-  expose(scene,camera,typeof view==='object'?view.radius:view===2?8:4.2);
+  world.update(s,camera,!!view.high);draw(race,preview,typeof view==='object');
+  expose(scene,camera,typeof view==='object'?Math.hypot(view.radius,view.eye-.89):view===2?8:4.2);
  }
  return render;
 }
