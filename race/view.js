@@ -1,5 +1,5 @@
 import {lens} from './lens.js';
-import {jersey} from './tailor.js';
+import {jersey,bibShorts} from './tailor.js';
 import * as T from 'three';
 import {createCyclist} from './bike.js';
 import {landscape} from './world.js';
@@ -14,16 +14,18 @@ function bunch(scene,world,course){
   const contact=shadow.clone();contact.scale.set(.19,.28,1);
   contact.position.set(0,.022,z);model.group.add(contact);
  }
- const meshes=new Map(),plates=new Map();
+ const meshes=new Map(),plates=new Map(),shorts=new Map();
  function number(r){
   if(plates.has(r.bib))return plates.get(r.bib);
+  const bib=new T.Mesh(model.pelvis.geometry,model.fabric(0xffffff,bibShorts(r),true));
+  bib.castShadow=true;bib.matrixAutoUpdate=false;scene.add(bib);shorts.set(r.bib,bib);
   const map=jersey(r,course.event.finish!==259700);
-  const plate=new T.Mesh(model.torso.geometry,new T.MeshStandardMaterial({map,roughness:.72}));
+  const plate=new T.Mesh(model.torso.geometry,model.fabric(0xffffff,map));
   plate.castShadow=true;
   plate.matrixAutoUpdate=false;scene.add(plate);plates.set(r.bib,plate);return plate;
  }
  model.group.traverse(o=>{
-  if(!o.isMesh||o===model.torso)return;
+  if(!o.isMesh||o===model.pelvis||o===model.torso)return;
   const key=(o.geometry.parameters?JSON.stringify(o.geometry.parameters):o.geometry.uuid)+o.geometry.type+o.material.id;
   const color=o.material.color.getHex(),channel=color===kit?'color':color===trim?'accent':null;
   if(!meshes.has(key)){
@@ -38,6 +40,7 @@ function bunch(scene,world,course){
  return function draw(race,preview,photo){
   for(const inst of meshes.values())inst.count=0;
   for(const p of plates.values())p.visible=false;
+  for(const b of shorts.values())b.visible=false;
   let count=0;
   for(const r of [race.player,...race.pack.filter(r=>r!==race.player).reverse()]){
    const gap=r.x-race.player.x;
@@ -51,6 +54,7 @@ function bunch(scene,world,course){
    model.update(angle,r.v,r.x,r.sprint);model.group.updateMatrixWorld(true);
    {
     const plate=number(r);plate.visible=true;
+    const bib=shorts.get(r.bib);bib.visible=true;bib.matrix.copy(model.pelvis.matrixWorld);bib.matrixWorldNeedsUpdate=true;
     plate.matrix.copy(model.torso.matrixWorld);plate.matrixWorldNeedsUpdate=true;
    }
    for(const {o,inst,channel} of parts){
@@ -68,7 +72,7 @@ function bunch(scene,world,course){
    }
   }
   if(plates.size>42)for(const [id,p] of plates){
-   if(!p.visible){scene.remove(p);p.material.map.dispose();p.material.dispose();plates.delete(id)}
+   if(!p.visible){const b=shorts.get(id);scene.remove(b);b.material.map.dispose();b.material.dispose();shorts.delete(id);scene.remove(p);p.material.map.dispose();p.material.dispose();plates.delete(id)}
   }
   for(const inst of meshes.values()){
    inst.instanceMatrix.needsUpdate=true;
@@ -95,7 +99,7 @@ export function display(canvas){
    scene.traverse(o=>{
     if(o.isInstancedMesh)garbage.add(o);
     if(o.geometry)garbage.add(o.geometry);
-    if(o.material){garbage.add(o.material);if(o.material.map)garbage.add(o.material.map)}
+    if(o.material){garbage.add(o.material);for(const key of ["map","normalMap","roughnessMap","displacementMap","bumpMap"])if(o.material[key])garbage.add(o.material[key])}
    });
    garbage.forEach(o=>o.dispose());sun.shadow.dispose();
   }
