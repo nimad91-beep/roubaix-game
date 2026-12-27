@@ -1,5 +1,5 @@
 import {spring} from './spring.js';
-import {spectators,verge,branchwork} from './roadside.js';
+import {spectators,verge,branchwork,meadow,camper} from './roadside.js';
 import * as T from 'three';
 import {paris} from './events.js';
 import {clamp} from './sim.js';
@@ -87,7 +87,8 @@ export function landscape(scene,c){
  const foliage=mat('crown',0xb6cf93,images.crown,{alphaTest:.47});
  const leaves=mat('leaves',0xb4cd8a,images.crown,{alphaTest:.38});
  const wood=mat('wood',0x948e87,images.bark);
- const grass=verge(13),rape=verge(83,true);
+ const tufts=[meadow(330),meadow(112),meadow(222)],van=camper();
+ const rape=verge(83,true);
  const blade=new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true});
  const brick=mat('brick',0xffffff,images.wall);
  const slab=mat('slab',0xa19888),glass=mat('glass',0x3c4651),cream=mat('cream',0xf3ecd2);
@@ -99,6 +100,8 @@ export function landscape(scene,c){
  const tower=new T.CylinderGeometry(.76,1,1,22);
  const cone=new T.ConeGeometry(1,1,20);
  const field=color=>mat('grass'+color,new T.Color(color).multiplyScalar(2.4),images.turf);
+ const rows=mat('rows',0xffffff,images.turf,{vertexColors:true});
+ const wire=mat('wire',0x64594c);
  const shoulder=mat('earth',0xe8dfce,images.earth);
  function make(n){
   const begin=n*40,end=begin+40,r=rng(n+895),group=new T.Group(),batches=new Map(),ribbons=new Map();
@@ -107,6 +110,7 @@ export function landscape(scene,c){
    if(!batches.has(key))batches.set(key,{geo,m,ms:[]});
    batches.get(key).ms.push(new T.Matrix4().compose(pos,new T.Quaternion().setFromEuler(new T.Euler(0,a+angle,tilt,'YXZ')),new V(w,height,depth)));
   }
+  const plants=rng(113*n+251);
   const variants=rng(n*3187+9819);
   function sapling(s,l,h,angle,kind=0){
    const w=[.54,.285,.78][kind]*h;
@@ -243,17 +247,35 @@ export function landscape(scene,c){
     if(sec?.stars)strip(shoulder,s,t,k*(a-.23),k*(a+.06),k*(b-.23),k*(b+.06),2,-.091,-.045,0,.15);
     strip(shoulder,s,t,k*a,k*(a+.44),k*b,k*(b+.44),2,sec?.stars?-.045:0,-.05,0,.24);
     const edge=stadium?12:9;
-    strip(field(stadium?0x719454:0x86a143),s,t,k*(a+.44),k*edge,k*(b+.44),k*edge,7,-.05,-.28);
-    if(stadium&&k<0){
-     strip(field(0x77975a),s,t,-12,-62,-12,-62,9,-.28,-.35);
-    }
-    if(!stadium){
-     
-     const shade=[0xb8c656,0xacc562,0xecc847,0xad8157,0x90b766][Math.abs(Math.floor(m/320)+k*17)%5];
-     // Do not let the far edge of a strip fold back through a tight bend.
-     const reach=d=>Math.abs(at(d+12).a-at(d-12).a)>.25?18:115;
-     const near=reach(s),far=reach(t);
-     strip(field(shade),s,t,k*edge,k*near,k*edge,k*far,16,-.28,-1.6,0,3.8);
+    if(stadium){
+     strip(field(0x719454),s,t,k*(a+.44),k*edge,k*(b+.44),k*edge,7,-.05,-.28);
+     if(k<0)strip(field(0x77975a),s,t,-12,-62,-12,-62,9,-.28,-.35);
+    }else{
+     // Use the same height function on both sides of each 40 m boundary.
+     // Keep the road level independent of the surrounding drainage banks.
+     if(!ribbons.has(rows))ribbons.set(rows,{p:[],uv:[],i:[],colors:[]});
+     const data=ribbons.get(rows),base=data.p.length/3;
+     const stations=[0,.42,1.05,1.48,2.1,2.74,3.8,5.4,7,9,12,16,21,28,37,48,62,81,104,132];
+     for(const [d,half] of [[s,a],[t,b]]){
+      const m=c.metres(d),bend=Math.abs(at(d+12).a-at(d-12).a);
+      const far=1-.86*clamp((bend-.09)*3.3,0,1);
+      const level=Math.sin(d*.061+1.9*k)*.11+.074*Math.cos(d*.17);
+      const depth=.35+.26*Math.sin(d*.027+k)**2;
+      const shape=[-.05,.01+level*.24,.041+level*.55,-.11,-depth,-.13,-.055+level,-.14+level,-.16+level];
+      const swale=[0x8c9248,0x717e39,0x788e3e,0x617b34,0x423e22,0x49642b,0x82934a,0x8f9a4f,0x8d984b];
+      const tone=[0x789641,0x9ca14d,0x695132,0x809d52,0x625337][Math.abs(Math.floor(m/320)+k*17)%5];
+      for(let j=0;j<stations.length;j++){
+       const x=stations[j],l=half+.44+Math.min(x,9)+Math.max(0,x-9)*far;
+       const ripple=.58*Math.sin(d*.023+k+x*.104)+.41*Math.cos(d*.056-x*.12);
+       const y=shape[j]??(-.19+level+clamp((x-8)/28,0,1)*(ripple*1.6-.015*x));
+       data.p.push(...at(d,k*l,y).pos.toArray());
+       data.uv.push(l/8,d/11);
+       const col=new T.Color(swale[j]??tone).multiplyScalar(2.24*(.94+.14*ripple+.08*Math.sin(2.9*x+d*.077)));
+       data.colors.push(col.r,col.g,col.b);
+       const h=data.p.length/3-1,n=stations.length;
+       if(d===t&&j)data.i.push(h-n-1,h-n,h-1,h-1,h-n,h);
+      }
+     }
     }
    }
   }
@@ -275,6 +297,10 @@ export function landscape(scene,c){
       for(let y of [.23,1.08])obj(box,rail,s,l,y,.05,.06,4.15);
       for(let i=-2;i<2;i+=.29)obj(box,rail,s+i,l,.62,.026,.92,.026);
      }else obj(plane,banner('ROUBAIX    ◆    HAUTS-DE-FRANCE'),s,l,.52,4.1,1,1,Math.PI/2);
+     if(!stadium&&sec&&(forest||Math.sin(s*.023)>.38)&&Math.sin(s*.191+1.15*k)>.77){
+      const teamFlag=Math.cos(s+k)>0?[0x171719,0xf4cb18,0xc5272d]:[0x1e4181,0xf9f8ed,0xd02836];
+      for(let f=0;f<3;f++)obj(box,mat('flag'+teamFlag[f],teamFlag[f]),s+(f-1)*.54,l-k*.05,.69,.031,.78,.545);
+     }
      fansAt(s,l+k*.54,k,-.08);
      if(stadium||forest||r()<.32)fansAt(s+.21,l+k*1.19,k,stadium?.52:.075,true);
      if(r()<.105){
@@ -295,7 +321,31 @@ export function landscape(scene,c){
       obj(box,cream,s,k*4.14,5.33,.75,.13,.36);
      }
     }else if(!stadium){
-     obj(grass,blade,s,k*(edge+.68),-.079,1.14,.12+r()*.27,4.02);
+     const tuft=()=>tufts[Math.floor(plants()*3)];
+     obj(tuft(),blade,s,k*(edge+.86),-.068,1.12,.18+r()*.32,4.1);
+     obj(tuft(),blade,s,k*(edge+1.54),-.12,.94,.33+plants()*.38,4.1);
+     if(!forest){
+      obj(tuft(),blade,s,k*(edge+3.78),-.24,1.48,.46+plants()*.47,4.11);
+      const landmark=(m>244490&&m<244620)||(m>226610&&m<226700);
+      const campsite=sec&&!landmark&&(Math.sin(s*.024+2*k)>.48||m>212070&&m<212250);
+      if(campsite&&s%16===0&&Math.cos(.132*s+k)>.015){
+       const stretch=.89+plants()*.21;
+       obj(van,people,s,k*(edge+6.6),-.14,1,stretch,stretch,(Math.sin(s)>.1?Math.PI:0)+.48*plants()-.24);
+       if(plants()>.45){
+        obj(box,mat('shade'+k,k===1?0x275487:0xa62627),s,k*(edge+4.72),2.36*stretch,1.69,.06,3.54,0,k*.19);
+        for(const z of [-1.69,1.69])obj(box,rail,s+z,k*(edge+3.89),1.04*stretch,.048,2.49*stretch,.048);
+       }
+       const post=k*(edge+5.25);
+       obj(box,rail,s-2,post,2.4,.046,5.05,.046);
+       const flag=plants()<.5?[0x173b87,0xffffff,0xdf2836]:[0x181818,0xffd433,0xdf2836];
+       flag.forEach((v,i)=>obj(plane,mat('flag'+v,v),s-2+i*.24,post+k*(.21+i*.4),4.47,.5,.75,1,-k*.53,.04));
+       fansAt(s+3,k*(edge+4.38),k,-.14);
+      }else if(!sec&&Math.cos(s*.021+1.81*k)>.29){
+       const l=k*(edge+4.47);
+       obj(box,wood,s,l,.39,.11,1.39,.11,.17,.039*Math.sin(s));
+       for(const y of [.42,.87])obj(box,wire,s,l,y,.018,.018,4.19);
+      }
+     }
      if(forest){
       oak(s+r()*1.6,k*(4.4+r()*2),13+r()*8);
       obj(plane,leaves,s,k*(6+r()*3),.2+r()*.86,8,1.8+r()*1.7,1,1.25+r()*.7);
@@ -305,9 +355,10 @@ export function landscape(scene,c){
       sapling(s,k*23,17,r()*2,0);
      }else{
       const gold=m>242000&&m<244800?k<0:Math.sin(m*.003+k*7)>.49;
-      if(gold&&!(m>244510&&m<244605)){
+      if(gold&&!(sec&&m>212040&&m<212275)&&!(m>244510&&m<244605)){
        obj(rape,blade,s,k*8,-.25,4.1,.98,4.08);
-       obj(box,mat('crop',0xdfc435),s,k*14,-.024,8,.35,4.64);
+       obj(rape,blade,s,k*12.7,-.34,5.6,.89,4.27);
+       obj(box,mat('crop',0xc6ac3c),s,k*13.4,-.038,6.45,.31,4.64);
       }
       if(Math.sin(m*.013+k*14)>.69&&!gold){
        obj(plane,leaves,s,k*5,.48,6.5,2.43,1,Math.PI/2);
@@ -432,9 +483,10 @@ export function landscape(scene,c){
    arch(line,c.end===259700?'ROUBAIX     /     ARRIVÉE':c.end===270800?'OUDENAARDE    /    FINISH':'FINISH',8);
    obj(box,white,line,0,.03,7,.035,.28,0,-at(line).bank);
   }
-  for(const [m,{p,uv,i}] of ribbons){
+  for(const [m,{p,uv,i,colors}] of ribbons){
    const g=new T.BufferGeometry();
    g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(i);g.computeVertexNormals();
+   if(colors)g.setAttribute("color",new T.Float32BufferAttribute(colors,3));
    const mesh=new T.Mesh(g,m);mesh.receiveShadow=true;group.add(mesh);
   }
   for(const {geo,m,ms} of batches.values()){
@@ -455,7 +507,7 @@ export function landscape(scene,c){
     if(!src)continue;
     mesh.castShadow=mesh.userData.shadow&&distance<36;
     if(crowds.includes(src))mesh.geometry=distance>32?background:src;
-    mesh.visible=distance<150&&(!(src===grass||src===rape||src===branch)||distance<74);
+    mesh.visible=distance<150&&(!(tufts.includes(src)||src===rape||src===branch)||distance<74);
    }
   }
   for(const [j,g] of chunks)if(j<n-1||j>n+6){
