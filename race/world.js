@@ -133,7 +133,7 @@ export function landscape(scene,c){
    obj(branch,people,s,l,-.28,w*.65,h*.66,w*.65,theta);
    for(let axis=0;axis<2;axis++){
     const angle=theta+axis*1.57;
-    obj(trees[2],boughs[1+axis],s,l,h*.5-.47,h*(.58+r()*.15),h,1,angle);
+    obj(trees[axis===0&&Math.cos(s*4)>.16?0:2],boughs[axis===0&&Math.sin(s)>.42?0:1+axis],s,l,h*.5-.47,h*(.58+r()*.15),h,1,angle);
    }
   }
   function building(s,k,l,height,style,pub=false){
@@ -158,7 +158,13 @@ export function landscape(scene,c){
    obj(box,face,s-2.7,k*(l+.56),height+1.97,.78,1.71,.78);
    obj(box,plinth,s-2.7,k*(l+.56),height+2.84,.93,.14,.93);
    obj(box,slate,s-3.85,k*(front-.1),height/2,.095,height,.1);
+   // Eaves, gutter, terra cotta flues, stone courses.
+   obj(box,slate,s,k*(front-.22),height-.14,.13,.14,8.17);
+   obj(box,cap,s,k*l,height+1.94,.27,.15,8.15);
+   for(const z of [-.21,.21])obj(tower,mat('flue',0x90412b),s-2.7+z,k*(l+.56),height+3.06,.124,.41,.124);
+   const shutter=mat('shutter'+style,[0x485749,0x4d635e,0x5c3231,0x344c65][style%4]);
    const count=height>7.5?3:2;
+   for(let j=1;j<count;j++)obj(box,plinth,s,k*(front-.03),.33+j*(height-3.25)/(count-1),.115,.092,7.94);
    for(let j=0;j<count;j++){
     for(let i=-1;i<=1;i++){
      const d=s+i*2.52,door=i===0&&j===0;
@@ -166,10 +172,19 @@ export function landscape(scene,c){
      obj(box,cream,d,k*(front-.036),y,.135,h+.23,1.43);
      obj(box,door?mat('door',0x293f3c):glass,d,k*(front-.114),y,.079,h,1.19);
      obj(box,cream,d,k*(front-.156),y+.26,.069,.057,1.25);
-     if(!door){
+     if(door){
+      obj(box,glass,d,k*(front-.16),2.16,.045,.58,.96);
+      for(const z of [-.26,.26])for(const h of [.46,1.22])
+       obj(box,shutter,d+z,k*(front-.16),h,.066,.61,.41);
+      obj(box,cream,d+.46,k*(front-.2),.99,.093,.05,.17);
+      obj(box,slab,d,k*(front-.27),.06,.55,.13,1.59);
+     }else{
       obj(box,cream,d,k*(front-.154),y,.071,h,.057);
       obj(box,slab,d,k*(front-.155),y-h/2-.078,.34,.118,1.52);
-      if(style%2===0)for(let sign of [-1,1])obj(box,slate,d+sign*.94,k*(front-.15),y,.084,h,.4);
+      if(style%2===0)for(let sign of [-1,1]){
+       obj(box,shutter,d+sign*.94,k*(front-.15),y,.084,h,.4);
+       for(const dy of [-.51,.51])obj(box,slate,d+sign*.94,k*(front-.205),y+dy,.044,.055,.4);
+      }
      }
     }
    }
@@ -224,6 +239,8 @@ export function landscape(scene,c){
     paving(s,t,a,b);
    }else strip(stadium?trackMat:road,s,t,-a,a,-b,b,9);
    for(let k of [-1,1]){
+    // Underlap the displaced outer stones so daylight cannot leak through the verge.
+    if(sec?.stars)strip(shoulder,s,t,k*(a-.23),k*(a+.06),k*(b-.23),k*(b+.06),2,-.091,-.045,0,.15);
     strip(shoulder,s,t,k*a,k*(a+.44),k*b,k*(b+.44),2,sec?.stars?-.045:0,-.05,0,.24);
     const edge=stadium?12:9;
     strip(field(stadium?0x719454:0x86a143),s,t,k*(a+.44),k*edge,k*(b+.44),k*edge,7,-.05,-.28);
