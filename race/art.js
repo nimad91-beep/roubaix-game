@@ -1,3 +1,14 @@
+import supportersaa from './maps/supportersaa.js';
+import supportersab from './maps/supportersab.js';
+import supportersac from './maps/supportersac.js';
+const supporters='data:image/webp;base64,'+supportersaa+supportersab+supportersac;
+import groveaa from './maps/groveaa.js';
+import groveab from './maps/groveab.js';
+import groveac from './maps/groveac.js';
+import grovead from './maps/grovead.js';
+import groveae from './maps/groveae.js';
+import groveaf from './maps/groveaf.js';
+const grove='data:image/webp;base64,'+groveaa+groveab+groveac+grovead+groveae+groveaf;
 import pave from './maps/pave.js';
 import relief from './maps/relief.js';
 import grass from './maps/grass.js';
@@ -31,7 +42,7 @@ function paint(w,h,draw,grain=0){
 const rect=(g,c,...args)=>{g.fillStyle=c;g.fillRect(...args)};
 
 // Decode once. The same image sources back every stage and are bundled for offline use.
-const source={pave,relief,grass,wall,roof,bark,depth,tarmac,sky,earth};
+const source={grove,supporters,pave,relief,grass,wall,roof,bark,depth,tarmac,sky,earth};
 const photos={};
 await Promise.all(Object.entries(source).map(async ([name,url])=>{
  const im=new Image();im.src=url;await im.decode();photos[name]=im;
@@ -58,22 +69,6 @@ export function art(){
   for(const [x,c] of [[54,'#262522'],[119,'#b63226'],[370,'#487abd']])rect(g,c,x,0,3,512);
   rect(g,'#0002',0,0,512,2);
  },22);
- const tree=paint(768,1024,g=>{
-  function branch(x,y,a,l,d){
-   const X=x+Math.sin(a)*l,Y=y-Math.cos(a)*l;
-   g.strokeStyle=d>4?'#41392b':'#504431';g.lineWidth=.7+d**2*.52;
-   g.beginPath();g.moveTo(x,y);g.lineTo(X,Y);g.stroke();
-   if(d>0){
-    for(let i of [-1,0,1])branch(X,Y,a*.84+i*(.29+rand()*.54),l*(.61+rand()*.18),d-1);
-   }else{
-    for(let n=0;n<18;n++){
-     g.fillStyle='hsl('+(72+rand()*24)+' 39% '+(12+rand()*24+X*.016-Y*.011)+'%)';
-     g.beginPath();g.ellipse(X+rand()*55-26,Y+rand()*52-33,2+rand()*8,2+rand()*6,rand()*3,0,7);g.fill();
-    }
-   }
-  }
-  g.translate(384,1024);g.scale(.65,.84);branch(0,0,0,270,7);
- },21);
  const crown=paint(512,512,g=>{
   for(let i=0;i<150;i++){
    const a=rand()*6.283,d=Math.sqrt(rand())*191;
@@ -89,7 +84,7 @@ export function art(){
  const shadow=paint(128,128,g=>{
   const a=g.createRadialGradient(64,64,2,64,64,64);a.addColorStop(0,'#18120ddd');a.addColorStop(1,'#18120d00');rect(g,a,0,0,128,128);
  });
- return {road,turf,tree,crown,concrete,shadow,...Object.fromEntries(Object.keys(source).map(k=>[k,scan(k)]))};
+ return {road,turf,crown,concrete,shadow,...Object.fromEntries(Object.keys(source).map(k=>[k,scan(k)]))};
 }
 export function label(text,bg='#123c72',fg='#ffffff'){
  return paint(1024,128,g=>{
