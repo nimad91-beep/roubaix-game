@@ -89,6 +89,10 @@ button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3
 #names{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 #names span{position:absolute;top:0;left:0;white-space:nowrap;font:bold 12px/20px Arial;background:#0a131fec;border-left:4px solid;border-radius:4px;padding:0 7px;box-shadow:0 1px 3px #0005}
 #names span:after{content:"";position:absolute;left:calc(50% - 6px);bottom:-5px;border:5px solid transparent;border-top-color:#0a131fec;border-bottom:0}
+#metrics #gel{display:block;width:100%;margin:7px 0 3px;padding:5px;font-size:13px;background:#22435b}
+#metrics #effect{letter-spacing:0;color:#78dcff}
+#metrics .bar{height:8px}
+#manual p{font-size:17px;line-height:1.35;margin:12px 0}
 </style>
 </head>
 <body>
@@ -114,8 +118,8 @@ button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3
 <div id="metrics" class="panel">
 <div class="row between"><div><small>km/h</small><b class="big" id="speed"></b></div><div><small id="count">Place / 172</small><b class="big gold" id="place"></b></div></div>
 <small>Energy</small><div class="bar"><i id="energy"></i></div>
-<small>Sprint</small><div class="bar"><i id="kick"></i></div>
-<small class="gold" id="draft"></small>
+<small>Sprint <span id="reserve"></span></small><div class="bar"><i id="kick"></i></div>
+<button id="gel">Gel <span id="stock"></span> · R3 / G</button><small id="effect" role="status"></small><small class="gold" id="draft"></small>
 </div>
 <div class="panel" id="road"><small id="distance"></small><div id="zone"></div><div class="bar"><i id="progress"></i></div></div>
 <div class="row"><button id="camera" title="Change camera (C) · Toggle peloton (V)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18" aria-hidden="true"><rect x="2" y="6" width="13" height="12" rx="2"/><path d="M15 10l7-4v12l-7-4z"/></svg> <span id="viewName">Chase</span></button><button id="pause">Pause</button></div></div>
@@ -123,7 +127,7 @@ button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3
 <div id="pads"><div class="pad"><button class="arrow" data-key="ArrowLeft">←</button><button class="arrow" data-key="ArrowRight">→</button></div>
 <div class="pad"><button data-key="ArrowDown">Brake</button><button data-key="ArrowUp">Ride</button><button class="gold" data-key="ShiftLeft">Sprint</button></div></div>
 </section>
-<section id="overlay" hidden><div>
+<section id="overlay" hidden><div id="manual" hidden><h2>How to ride</h2><p>Ride · Hold Y / R2 or W. Steer with the stick, D-pad or A / D. Brake with B / L2 or S. Assist pedals and follows wheels. Steer to take control.</p><p>Yellow · Hard riding, climbs and cobbles cost energy. Below 20% you slow down. Coast with assist off or brake to recover.</p><p>Blue · Hold A / L1 or Shift to sprint. You need over 4% energy and over 1% sprint. Sprint drains both. Release to recharge blue faster in the slipstream.</p><p>Gels · Click the right stick (R3) or press G. Three gels per race, 20 s apart. Use at 60% blue or less for all 40 points. A custom Sprint binding overrides R3.</p><p>Draft · Follow directly behind a wheel. Draft % appears above 15% unless sprinting. Shelter raises target speed and saves energy in normal riding. It fades beyond 3 m and vanishes at 12 m or 0.82 m sideways.</p><p>Pass · Move into a clear lane before sprinting. Hold your line until both wheels are clear.</p><button id="backHelp" class="primary">Back to pause · A / B / Esc</button></div><div id="pausePage">
 <small class="gold" id="tag"></small><h2 id="heading"></h2><p id="detail"></p>
 <div id="pauseGrid"><div><table id="guide">
 <thead><tr><th>Action</th><th>Deck / Gamepad</th><th>Keyboard</th></tr></thead>
@@ -132,7 +136,7 @@ button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3
 <tr><td>Pedal</td><td>Y / R2 / ↑</td><td>W / ↑</td></tr>
 <tr><td>Brake</td><td>L2 / B / ↓</td><td>S / ↓</td></tr>
 <tr><td>Hold to sprint</td><td id="sprintPad">A / L1</td><td>Shift / Enter / Space</td></tr>
-<tr><td>Change view</td><td>X / R1</td><td>C</td></tr>
+<tr><td>Use gel</td><td>R3</td><td>G</td></tr><tr><td>Change view</td><td>X / R1</td><td>C</td></tr>
 <tr><td>Peloton view</td><td>View</td><td>V</td></tr>
 <tr><td>Pause / resume</td><td>Menu ☰</td><td>P / Esc</td></tr>
 <tr><td>Photo mode</td><td>Y while paused</td><td>F while paused</td></tr>
@@ -141,7 +145,7 @@ button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3
 <p style="font-size:13px;margin:6px 0">Menus · ↑ ↓ move &nbsp; ← → change &nbsp; A select &nbsp; B resume</p>
 </div><div>
 <svg id="map" viewBox="-25 -20 550 1420"><polyline id="trace" fill="none" stroke="#90a5b4" stroke-width="16"/><circle id="dot" r="44" fill="#ffdb45"/></svg>
-<button class="primary" id="resume">Resume <span>→</span></button><button id="openPhoto">Photo mode</button><button id="bindSprint">Bind sprint</button><button id="restart">Race again</button><button id="quit">Choose another race</button>
+<button class="primary" id="resume">Resume <span>→</span></button><button id="help">How to ride</button><button id="openPhoto">Photo mode</button><button id="bindSprint">Bind sprint</button><button id="restart">Race again</button><button id="quit">Choose another race</button>
 </div></div></div></section>
 <div id="photo" hidden>
 <small id="photoHelp">Drag to orbit · L1 / R1 rotate · X zoom · Y aerial · V / View peloton · A save · B back</small><br>

@@ -122,6 +122,12 @@ function bunch(scene,world,course){
   }
  };
 }
+// Single directional light. Blend back to unshadowed light over the
+// outer quarter of the shadow map, including oblique approaches.
+T.ShaderChunk.shadowmap_pars_fragment=T.ShaderChunk.shadowmap_pars_fragment.replace('return shadow;',`
+ vec2 edge=abs(shadowCoord.xy-.5);
+ return mix(shadow,1.,smoothstep(.375,.50,max(edge.x,edge.y)));`);
+
 export function display(canvas,labels){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
  renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.55));
@@ -151,8 +157,8 @@ export function display(canvas,labels){
   scene.add(new T.DirectionalLight(0xd8ebff,.31).translateX(7).translateY(4).translateZ(-8));
   sun=new T.DirectionalLight(0xfff2de,1.58);scene.add(sun,sun.target);
   sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
-  Object.assign(sun.shadow.camera,{left:-19,right:19,top:19,bottom:-19,near:1,far:91});
-  sun.shadow.normalBias=.012;sun.shadow.bias=-.000105;
+  Object.assign(sun.shadow.camera,{left:-42,right:42,top:42,bottom:-42,near:1,far:181});
+  sun.shadow.normalBias=.025;sun.shadow.bias=-.000105;
   world=landscape(scene,c);light=atmosphere(scene,world,hemi,sun);draw=bunch(scene,world,c);
  }
  function render(race,view=0){
@@ -188,7 +194,7 @@ export function display(canvas,labels){
   const portrait=typeof view==='object'&&!view.high&&!wide;
   const distance=portrait?camera.position.distanceTo(world.at(s,l,1.08).pos):wide?30:typeof view==='object'?Math.hypot(view.radius,view.eye-.89):view===2?8:preview?4.2:5.4;
   const focus=world.at(s+7).pos;
-  light(race,focus);
+  light(race,focus,world.at(s+20).pos);
   world.update(s,camera,wide||!!view.high);draw(race,preview,typeof view==='object',wide,camera.position);
   if(compact)renderer.render(scene,camera);else expose(scene,camera,distance,portrait);
   if(!preview&&typeof view!=='object')labels?.(race,camera,world.at);

@@ -4,13 +4,21 @@ A playable 3D cycling prototype. Start with **Lidl–Trek / Mads Pedersen**, tur
 
 ## Roubaix 11
 
-[Download the standalone HTML](builds/Roubaix-11.html?raw=true) and open it in a WebGL 2 browser. Choose **English** or **Dansk** beside the race date. The browser remembers the language when local storage is available.
+[Download the standalone HTML](https://github.com/nimad91-beep/roubaix-game/releases/download/release-11/Roubaix-11.html) and open it in a WebGL 2 browser. Choose **English** or **Dansk** beside the race date. The browser remembers the language when local storage is available.
+
+Use **G** or click the **right stick (R3)** to take one of three gels. Each tops up the blue sprint meter by up to 40 points. Wait 20 seconds between gels. Pause and choose **How to ride** or **Sådan kører du** for a short guide to drafting, energy and passing.
+
+The published release uses the tag [release-11](https://github.com/nimad91-beep/roubaix-game/releases/tag/release-11). The earlier [v11 checkpoint](https://github.com/nimad91-beep/roubaix-game/tree/v11) remains available.
+
+Handheld shows more spectators and scenery ahead. Full detail also extends shadow coverage and uses higher precision for contact shading. The remaining reports of lines across the road and verge need confirmation on Steam Deck.
 
 Hold **Y** or **R2** to pedal while moving the left stick or pressing left or right on the D-pad. On keyboard, keep **W** down while steering with **A** and **D**. With assistance on, holding the pedal button asks the rider to look for passing room. Steering takes priority. **A** on the controller still sprints. A custom Sprint binding overrides that button's normal race action.
 
 Up to five other riders within 14 metres have name labels with a team colour. Labels yield to the HUD and other labels and disappear in photo mode.
 
 Run `node scripts/controls.mjs` and `node scripts/passing.mjs` to check simultaneous steering and pedalling with both steering directions.
+
+Run `node scripts/gel.mjs`, `node scripts/depth.mjs` and `python scripts/candidate.py builds/Roubaix-11.html` to check gel use, depth sampling and the bilingual pause guide. Browser checks use Python Playwright, Chromium and a simulated gamepad.
 
 ### Previous version · Roubaix 10
 

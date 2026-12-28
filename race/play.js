@@ -24,7 +24,7 @@ function checkpoint(){
    return;
   }
   const state={weather:race.weather,mode:$('mode').value,time:race.time,bib:race.player.bib,assist:race.assist,
-   pack:race.pack.map(({bib,x,lane,v,energy,kickLeft,crank,done})=>({bib,x,lane,v,energy,kickLeft,crank,done}))};
+   pack:race.pack.map(({bib,x,lane,v,energy,kickLeft,gels,ready,crank,done})=>({bib,x,lane,v,energy,kickLeft,gels,ready,crank,done}))};
   localStorage.setItem(storageKey,JSON.stringify(state));savedAt=race.time;
  }catch{/* Local storage may be disabled in private browsing. */}
 }
@@ -165,7 +165,20 @@ $('openPhoto').onclick=()=>{
 $('closePhoto').onclick=()=>{
  photo.hidden=true;drag=null;$('overlay').hidden=$('hud').hidden=false;render(race,view);
 };
-const padState=controller($,()=>!photo.hidden?'photo':!$('menu').hidden?'menu':playing?'race':'pause',pause);
+$('help').onclick=()=>{
+ $('pausePage').hidden=true;$('manual').hidden=false;$('backHelp').focus();
+};
+$('backHelp').onclick=()=>{
+ $('manual').hidden=true;$('pausePage').hidden=false;$('help').focus();
+};
+$('gel').onclick=()=>{
+ if(!playing)return;
+ const gain=race.useGel();
+ race.message=gain?'+'+Math.round(gain)+'% Sprint':!race.player.gels?t('No gels'):race.player.ready>race.time?'':t('Full');
+ race.messageUntil=race.time+2;
+ $('gel').blur();
+};
+const padState=controller($,()=>!$('manual').hidden?'help':!photo.hidden?'photo':!$('menu').hidden?'menu':playing?'race':'pause',pause);
 $('angle').addEventListener('reverse',()=>{shot.angle-=Math.PI/4;shoot()});
 $('angle').onclick=()=>{shot.angle+=Math.PI/4;shoot()};
 $('aerial').onclick=()=>toggleWide(false);
@@ -197,6 +210,11 @@ $('savePhoto').onclick=()=>{
  },'image/jpeg',.95);
 };
 addEventListener('keydown',e=>{
+ if(!$('manual').hidden){
+  if(e.code==='Escape'||e.code==='KeyP'){e.preventDefault();if(!e.repeat)$('backHelp').click()}
+  return;
+ }
+ if(playing&&e.code==='KeyG'&&!e.repeat)$('gel').click();
  if(!photo.hidden){
   if(e.repeat)return;
   if(e.code==='Escape')$('closePhoto').click();
@@ -227,6 +245,10 @@ function hud(input){
  const {sector,next,track,altitude}=event;
  const p=race.player,c=race.course,m=Math.max(c.start,Math.min(p.m,c.end)),s=sector(m),a=next(m);
  $('place').textContent=race.place;$('speed').textContent=Math.round(p.v*3.6);
+ $('stock').textContent=p.gels;
+ $('reserve').textContent=Math.round(p.kickLeft)+'%';
+ const wait=Math.ceil(p.ready-race.time);
+ $('effect').textContent=race.messageUntil>race.time&&race.message?race.message:!p.gels?t('No gels'):wait>0?wait+' s':t('Ready');
  $('energy').style.width=p.energy+'%';$('kick').style.width=p.kickLeft+'%';
  $('progress').style.width=Math.min(100,Math.max(0,100*(m-c.start)/(c.end-c.start)))+'%';
  $('draft').textContent=p.sprint?'Sprint!':p.draft>.15?t('Draft  ')+Math.round(p.draft*100)+'%':race.place===1?t('Leading'):t('In the wind');

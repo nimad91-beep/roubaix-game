@@ -15,7 +15,10 @@ export function lens(renderer){
  vertexShader:`varying vec2 coord;
  void main(){coord=uv; gl_Position=vec4(position.xy,0.,1.);}`,
  fragmentShader:`
- uniform sampler2D rgb, depthMap;
+ uniform sampler2D rgb;
+ // A default lowp sampler can quantize depth before float arithmetic.
+ // At 6 m, a 1/2048 depth step already spans about 19 cm.
+ uniform highp sampler2D depthMap;
  uniform vec2 size,planes;
  uniform float focus;
  uniform bool portrait;
@@ -43,7 +46,9 @@ export function lens(renderer){
    float n=float(i)+.5;
    vec2 axis=vec2(cos(n*2.4),sin(n*2.4))*stepUV*sqrt(n*.1);
    if(d<22.){
-    vec2 h=axis*min(19.,64./d);
+    // Use exactly opposed pixel centres. Nearest sampling at half
+    // texels can otherwise round the two offsets in the same direction.
+    vec2 h=floor(axis*min(19.,64./d)*size+.5)/size;
     float a=d-metres(coord+h),b=d-metres(coord-h);
     occlusion+=(absorb(a)+absorb(b))*smoothstep(.009,.049,a+b);
    }

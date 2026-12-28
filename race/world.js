@@ -621,9 +621,9 @@ export function landscape(scene,c){
    for(const mesh of g.children){
     const src=mesh.userData.source;
     if(!src)continue;
-    mesh.castShadow=mesh.userData.shadow&&distance<36;
+    mesh.castShadow=mesh.userData.shadow&&distance<112;
     if(src===panel)mesh.geometry=distance>28?distantPanel:panel;
-    mesh.visible=distance<150&&(!(tufts.includes(src)||src===rubble||src===rape||src===branch)||distance<74);
+    mesh.visible=distance<230&&(!(tufts.includes(src)||src===rubble||src===rape||src===branch)||distance<90);
    }
   }
   flags.position.value.copy(at(s).pos);

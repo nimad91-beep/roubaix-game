@@ -1,4 +1,18 @@
 const da={
+
+ "How to ride": "Sådan kører du",
+ "Use gel": "Brug gel",
+ "Back to pause · A / B / Esc": "Tilbage til pause · A / B / Esc",
+ "Ride · Hold Y / R2 or W. Steer with the stick, D-pad or A / D. Brake with B / L2 or S. Assist pedals and follows wheels. Steer to take control.": "Kør · Hold Y / R2 eller W. Styr med pinden, styrekrydset eller A / D. Brems med B / L2 eller S. Hjælp træder og følger hjul. Styr selv for at overtage.",
+ "Yellow · Hard riding, climbs and cobbles cost energy. Below 20% you slow down. Coast with assist off or brake to recover.": "Gul · Hårdt tempo, bakker og brosten koster energi. Under 20 % falder farten. Slå hjælp fra og tril, eller brems for at få energi igen.",
+ "Blue · Hold A / L1 or Shift to sprint. You need over 4% energy and over 1% sprint. Sprint drains both. Release to recharge blue faster in the slipstream.": "Blå · Hold A / L1 eller Shift for at sprinte. Du skal have over 4 % energi og over 1 % sprint. Begge falder under sprint. Slip knappen. Blå fyldes hurtigere i læ.",
+ "Gels · Click the right stick (R3) or press G. Three gels per race, 20 s apart. Use at 60% blue or less for all 40 points. A custom Sprint binding overrides R3.": "Gel · Tryk på højre pind (R3) eller G. Tre geler pr. løb med 20 s mellemrum. Brug ved højst 60 % blå for alle 40 point. Hvis R3 er valgt til sprint, har det forrang.",
+ "Draft · Follow directly behind a wheel. Draft % appears above 15% unless sprinting. Shelter raises target speed and saves energy in normal riding. It fades beyond 3 m and vanishes at 12 m or 0.82 m sideways.": "Læ · Læg dig lige bag et hjul. Ved over 15 % vises læ i procent, undtagen under sprint. Læ øger målfarten og sparer energi ved normal kørsel. Effekten aftager efter 3 m og forsvinder ved 12 m eller 0,82 m til siden.",
+ "Pass · Move into a clear lane before sprinting. Hold your line until both wheels are clear.": "Overhal · Find fri plads til siden før spurten. Hold din linje, til begge hjul er forbi.",
+ "No gels": "Ingen gel",
+ "Full": "Fuld",
+ "Ready": "Klar"
+,
  'Roubaix / The Hell of the North':'Roubaix / Helvedet i nord',
  'Choose your race':'Vælg løb','Team':'Hold','Rider':'Rytter','Weather':'Vejr','Graphics':'Grafik',
  'Changing skies':'Skiftende vejr','Sunny and dry':'Solrigt og tørt','Overcast':'Overskyet','Heavy rain':'Kraftig regn',

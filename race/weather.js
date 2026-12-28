@@ -95,7 +95,7 @@ export function atmosphere(scene,world,hemi,sun){
  world.climate.sunRay={value:dir};
  world.climate.hazeColor={value:scene.fog.color};
  const cards=world.cards.map(m=>[m,m.color.clone()]);
- return (race,focus)=>{
+ return (race,focus,shadowFocus=focus)=>{
   const t=race.time,w=conditions(race.weather||'dynamic',t);
   const u=world.climate;
   u.kitDirt.value=race.weather==='rain'?.44+.56*smooth(t,0,45):
@@ -113,13 +113,13 @@ export function atmosphere(scene,world,hemi,sun){
   // Snap the shadow camera to light-space texels. In particular, rail and
   // spoke shadows should stay still while the chase camera moves forward.
   right.set(dir.z,0,-dir.x).normalize();up.crossVectors(dir,right);
-  const target=sun.target.position.copy(focus);
+  const target=sun.target.position.copy(shadowFocus);
   const texel=2*sun.shadow.camera.right/sun.shadow.mapSize.x;
   for(const axis of [right,up]){
-   const x=focus.dot(axis);
+   const x=shadowFocus.dot(axis);
    target.addScaledVector(axis,Math.round(x/texel)*texel-x);
   }
-  sun.position.copy(target).addScaledVector(dir,48);
+  sun.position.copy(target).addScaledVector(dir,90);
   for(const [m,c] of cards)m.color.copy(c).multiplyScalar(1.07-.15*w.cloud-.26*w.rain);
   streaks(t,w.rain,focus.y);
  };

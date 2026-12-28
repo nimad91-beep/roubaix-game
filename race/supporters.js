@@ -191,7 +191,7 @@ function portraitBatch(supporters,capacity){
 }
 
 export function supporters(scene,images,air){
- const capacity=96,parts=[];
+ const capacity=144,parts=[];
  const cloth=new T.MeshLambertMaterial({vertexColors:true});
  const plain=new T.MeshLambertMaterial();
  const {head,faces,material}=portraitBatch(images.supporters,capacity);
@@ -202,6 +202,15 @@ export function supporters(scene,images,air){
   b.frustumCulled=false;b.castShadow=shadow;b.receiveShadow=true;b.count=0;
   b.name='Live supporters';
   parts.push(b);scene.add(b);return b;
+ }
+ // One colored batch for the distant front row. Retain the same
+ // bay, height and clothing as each animated figure.
+ const far=batch(new T.BoxGeometry(),plain,12,true);
+ function silhouette(f){
+  root.compose(f.pos,angles(0,f.yaw,0),scale.setScalar(f.size));
+  place(far,f.jeans,root,p.set(0,.43,0),angles(0,0,0),.35,.86,.22);
+  place(far,f.coat,root,p.set(0,1.18,.03),angles(.08,0,0),.49*f.breadth,.7,.31);
+  place(far,f.hat||f.hand,root,p.set(0,1.66,.08),angles(0,0,0),.23,.27,.25);
  }
  const body=batch(jacket(),garment('jacket',images),1,true);
  const leg=batch(loft([[.02,.067,.067,0,.45],[.09,.076,.073],[.36,.08,.092,.03],[.45,.086,.092,.03],[.48,.077,.081,.03,.69],[.66,.102,.107,0,.85],[.89,.105,.119,0,.49]],8,.046),cloth,2,true);
@@ -296,16 +305,23 @@ export function supporters(scene,images,air){
  return function update(chunks,s,cam){
   const compact=air.compact?.value,now=air.elapsed.value;
   for(const batch of parts)batch.count=0;
-  const reach=compact?19:33;
+  const reach=compact?122:168;
   const forward=cam.getWorldDirection(new V()),relative=new V();
   const halfAngle=Math.atan(Math.tan(cam.fov*PI/360)*Math.hypot(cam.aspect,1));
   for(const group of chunks.values()){
    for(const f of group.userData.fans){
-    if(body.count>=capacity)break;
+
     const dist=f.pos.distanceToSquared(cam.position);
     if(dist>reach*reach)continue;
     relative.subVectors(f.pos,cam.position);relative.y+=1.07;
     if(relative.dot(forward)+1.4<relative.length()*Math.cos(halfAngle))continue;
+    // Stagger the switch and retain detail until moving 4 m away.
+    const transition=(compact?26:39)+f.phase+(f.near?4:0);
+    f.near=dist<transition**2&&body.count<capacity;
+    if(!f.near){
+     if(far.count+3<=far.instanceMatrix.count)silhouette(f);
+     continue;
+    }
     draw(f,fanPose(f,s,now),dist<(compact?25:144));
    }
   }

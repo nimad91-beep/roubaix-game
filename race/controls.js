@@ -64,9 +64,12 @@ export function controller($,screen,disconnect){
   previousDir=dir;
   if(mode==='race'){
    const action=b=>tap(b)&&b!==name(extra);
+   if(action('R3'))$('gel').click();
    if(tap('Menu'))$('pause').click();
    else if(action('View'))$('camera').dispatchEvent(new Event('peloton'));
    else if(action('X')||action('R1'))$('camera').click();
+  }else if(mode==='help'){
+   if(tap('A')||tap('B')||tap('Menu'))$('backHelp').click();
   }else if(mode==='photo'){
    if(tap('B')||tap('Menu'))$('closePhoto').click();
    else if(tap('Y'))$('aerial').click();

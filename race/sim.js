@@ -86,7 +86,14 @@ export class Race{
    const lane=file*spacing+.06*Math.sin(i*81)+.07*Math.sin(.82*row);
    return {...r,x,before:x,m:c.metres(x),lane,v:11.5,energy:100,kickLeft:100,draft:0};
   });
-  this.player=this.pack[place];this.place=place+1;
+  this.player=this.pack[place];this.player.gels=3;this.player.ready=0;this.place=place+1;
+ }
+ useGel(){
+  const p=this.player;
+  if(p.done||!p.gels||this.time<p.ready||p.kickLeft>=99.5)return 0;
+  const gain=Math.min(40,100-p.kickLeft);
+  p.kickLeft+=gain;p.gels--;p.ready=this.time+20;
+  return gain;
  }
  tick(dt,input){
   const {player,pack,course:c}=this;
