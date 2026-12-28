@@ -1,5 +1,27 @@
 import * as T from 'three';
 
+// Fade both rows over the same metres. Three's opaque pass overwrites
+// diffuseColor.a, so pass coverage to MSAA after that write. The fog
+// blend also softens the transition on displays without multisampling.
+export const crowdReach=224;
+export function crowdFade(shader){
+ shader.vertexShader='varying float crowdWeight;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+  #include <project_vertex>
+  crowdWeight=1.-smoothstep(178.,${crowdReach}.,length(cameraPosition-instanceMatrix[3].xyz));
+ `);
+ shader.fragmentShader='varying float crowdWeight;\n'+shader.fragmentShader
+  .replace('#include <opaque_fragment>',`
+   if(crowdWeight<=0.)discard;
+   #include <opaque_fragment>
+   gl_FragColor.a*=crowdWeight;
+  `).replace('#include <fog_fragment>',`
+   #include <fog_fragment>
+   #ifdef USE_FOG
+    gl_FragColor.rgb=mix(fogColor,gl_FragColor.rgb,crowdWeight);
+   #endif
+  `);
+}
+
 // Project the two audience rows onto shallow, contoured geometry. Separate
 // vertical strips give the people nearest the camera real depth at the rail.
 function cut(bounds,heads=0){
@@ -72,8 +94,8 @@ export function spring(images,air){
  standDepth.onBeforeCompile=atlas;
  stand.customProgramCacheKey=()=>'stands';
  stand.onBeforeCompile=shader=>{
-  atlas(shader);
-  shader.vertexShader='attribute vec4 coat; varying vec4 clothing; varying float reach;\n'+
+  atlas(shader);crowdFade(shader);
+  shader.vertexShader='attribute vec4 coat; varying vec4 clothing;\n'+
    shader.vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>
     clothing=coat;
@@ -81,9 +103,8 @@ export function spring(images,air){
     vec3 viewDelta=cameraPosition-instanceMatrix[3].xyz;
     float turn=clamp(dot(viewDelta,along)*.083,-.22,.22);
     transformed.z-=turn*position.x*2.3;
-    reach=1.-smoothstep(185.,231.,length(viewDelta));
    `);
-  shader.fragmentShader='varying vec4 clothing; varying float reach;\n'+
+  shader.fragmentShader='varying vec4 clothing;\n'+
    shader.fragmentShader.replace('#include <map_fragment>',`
     #include <map_fragment>
     vec3 cloth=diffuseColor.rgb*clothing.rgb;
@@ -93,9 +114,6 @@ export function spring(images,air){
     diffuseColor.rgb=mix(cloth,dye,jacket*.81);
     float feet=fract(vMapUv.y*2.);
     diffuseColor.rgb*=mix(.42,1.08,smoothstep(.02,.74,feet));
-   `).replace('#include <alphatest_fragment>',`
-    #include <alphatest_fragment>
-    diffuseColor.a*=reach;
    `);
  };
  return {trees,boughs,viewers,stand,standDepth,seats};

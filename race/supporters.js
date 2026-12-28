@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {crowdFade,crowdReach} from './spring.js';
 
 const V=T.Vector3,UP=new V(0,1,0),{sin,cos,PI}=Math;
 const {clamp,smoothstep}=T.MathUtils;
@@ -200,18 +201,24 @@ export function supporters(scene,images,air){
   const b=new T.InstancedMesh(g,m,capacity*n);
   b.instanceMatrix.setUsage(T.DynamicDrawUsage);
   b.frustumCulled=false;b.castShadow=shadow;b.receiveShadow=true;b.count=0;
-  if(shadow)b.layers.enable(1);
   b.name='Live supporters';
   parts.push(b);scene.add(b);return b;
  }
- // One colored batch for the distant front row. Retain the same
- // bay, height and clothing as each animated figure.
- const far=batch(new T.BoxGeometry(),plain,12,true);
- function silhouette(f){
+ // The distant front row and the road reflection need only the main
+ // colours and silhouette. Keep them out of the expensive portrait pass.
+ const longLens=new T.MeshLambertMaterial({alphaToCoverage:true});
+ longLens.onBeforeCompile=crowdFade;
+ const simple=new T.BoxGeometry();
+ const far=batch(simple,longLens,30,true);
+ const mirror=batch(simple,plain,12);
+ const middle=batch(new T.CylinderGeometry(.46,.51,1,6),plain,28,true);
+ far.name='Distant supporters';middle.name='Ringside supporters';
+ mirror.name='Reflected supporters';mirror.layers.set(1);
+ function silhouette(f,batch){
   root.compose(f.pos,angles(0,f.yaw,0),scale.setScalar(f.size));
-  place(far,f.jeans,root,p.set(0,.43,0),angles(0,0,0),.35,.86,.22);
-  place(far,f.coat,root,p.set(0,1.18,.03),angles(.08,0,0),.49*f.breadth,.7,.31);
-  place(far,f.hat||f.hand,root,p.set(0,1.66,.08),angles(0,0,0),.23,.27,.25);
+  place(batch,f.jeans,root,p.set(0,.43,0),angles(0,0,0),.35,.86,.22);
+  place(batch,f.coat,root,p.set(0,1.18,.06),angles(f.lean,0,0),.47*f.breadth,.7,.32);
+  place(batch,f.hat||f.hair,root,p.set(0,1.64,.055+.78*f.lean),angles(0,0,0),.2,.25,.22);
  }
  const body=batch(jacket(),garment('jacket',images),1,true);
  const leg=batch(loft([[.02,.067,.067,0,.45],[.09,.076,.073],[.36,.08,.092,.03],[.45,.086,.092,.03],[.48,.077,.081,.03,.69],[.66,.102,.107,0,.85],[.89,.105,.119,0,.49]],8,.046),cloth,2,true);
@@ -234,17 +241,23 @@ export function supporters(scene,images,air){
   part.setMatrixAt(part.count,matrix);
   part.setColorAt(part.count++,colour.set(c));
  }
- function bone(a,b,base,coat){
+ function bone(a,b,base,coat,medium){
   const axis=b.clone().sub(a),length=axis.length();
-  place(sleeve,coat,base,a,rotation.setFromUnitVectors(UP,axis.normalize()),1,length,1);
+  rotation.setFromUnitVectors(UP,axis.normalize());
+  if(medium)place(middle,coat,base,p.copy(a).lerp(b,.5),rotation,.132,length+.04,.131);
+  else place(sleeve,coat,base,a,rotation,1,length,1);
  }
  const root=new T.Matrix4(),trunk=new T.Matrix4(),torso=new T.Matrix4(),palm=new T.Matrix4(),skull=new T.Matrix4();
  const centre=new V(),p=new V();
  function draw(f,m,detail){
-  const {size,coat,hand,style,side}=f;
+  const {size,coat,hand,style,side}=f,medium=!f.near;
   root.compose(f.pos,angles(0,f.yaw,0),scale.setScalar(size));
   for(const k of [-1,1]){
    const ankle=k*.122;
+   if(medium){
+    place(middle,f.jeans,root,p.set(ankle,.445,k*.055),angles(0,0,k*.041),.181,.89,.209);
+    continue;
+   }
    place(leg,f.jeans,root,p.set(ankle,.048,k*.055),angles(0,0,k*.041));
    place(shoe,0x383435,root,p.set(ankle,.01,k*.055+.035),angles(0,k*.15,0));
   }
@@ -252,21 +265,30 @@ export function supporters(scene,images,air){
   trunk.premultiply(root);
   torso.compose(centre.set(0,0,0),angles(m.lean,0,0),scale.setScalar(1));
   torso.premultiply(trunk);
-  place(body,coat,torso,p.set(0,0,0),angles(0,0,0),f.breadth);
-  place(collar,f.scarf||coat,torso,p.set(0,.66,.012),angles(-.08,0,.05));
+  if(medium){
+   place(middle,coat,torso,p.set(0,.325,0),angles(0,0,0),.45*f.breadth,.7,.319);
+  }else{
+   place(body,coat,torso,p.set(0,0,0),angles(0,0,0),f.breadth);
+   place(collar,f.scarf||coat,torso,p.set(0,.66,.012),angles(-.08,0,.05));
+  }
   const chin=new V(0,.787,.055).applyAxisAngle(new V(1,0,0),m.lean);
   skull.compose(chin,angles(m.nod,m.head-m.yaw,0),scale.set(.937,.97,1));
   skull.premultiply(trunk);
-  const [x,y,w,h]=f.portrait;
-  faces.setXYZW(face.count,f.k>0?x+w:x,y,f.k>0?-w:w,h);
-  place(face,f.hair,skull,p.set(0,0,0),angles(0,0,0));
-  if(detail)for(const k of [-1,1])place(ears,hand,skull,p.set(k*.086,-.013,.002),angles(0,0,k*.105),.015,.031,.019);
-  if(f.hat){
-   place(cap,f.hat,skull,p.set(0,0,0),angles(0,0,0));
-   if(f.brim)place(brim,f.hat,skull,p.set(0,.038,.113),angles(.065,0,0),.085,.009,.061);
+  if(medium){
+   place(middle,hand,skull,p.set(0,0,0),angles(0,0,0),.19,.22,.21);
+   place(middle,f.hat||f.hair,skull,p.set(0,.093,-.012),angles(0,0,0),.2,.107,.232);
+  }else{
+   const [x,y,w,h]=f.portrait;
+   faces.setXYZW(face.count,f.k>0?x+w:x,y,f.k>0?-w:w,h);
+   place(face,f.hair,skull,p.set(0,0,0),angles(0,0,0));
+   if(detail)for(const k of [-1,1])place(ears,hand,skull,p.set(k*.086,-.013,.002),angles(0,0,k*.105),.015,.031,.019);
+   if(f.hat){
+    place(cap,f.hat,skull,p.set(0,0,0),angles(0,0,0));
+    if(f.brim)place(brim,f.hat,skull,p.set(0,.038,.113),angles(.065,0,0),.085,.009,.061);
+   }
   }
   const framing=.623+.023*m.wave;
-  if(style==='phone'){
+  if(!medium&&style==='phone'){
    place(phone,0x11151c,trunk,p.set(0,framing+.054,.51),angles(-.082,0,0));
    if(detail)for(const dy of [.09,.111])place(lens,0x727882,trunk,p.set(.021,framing+dy,.516),angles(PI/2,0,0));
   }
@@ -290,7 +312,8 @@ export function supporters(scene,images,air){
     tilt=.145;turn=k*.3;roll=fist?.14:-.39*m.wave;
    }
    const elbow=solveArm(shoulder,wrist,k);
-   bone(shoulder,elbow,trunk,coat);bone(elbow,wrist,trunk,coat);
+   bone(shoulder,elbow,trunk,coat,medium);bone(elbow,wrist,trunk,coat,medium);
+   if(medium)continue;
    if(style==='pockets'||(style==='watch'&&side===k))continue;
    palm.compose(wrist,angles(tilt,turn,roll),scale.setScalar(.91));palm.premultiply(trunk);
    place(palms,hand,palm,p.set(0,0,0),angles(0,0,0),1,detail?1:1.36,fist?1.52:1);
@@ -306,21 +329,23 @@ export function supporters(scene,images,air){
  return function update(chunks,s,cam){
   const compact=air.compact?.value,now=air.elapsed.value;
   for(const batch of parts)batch.count=0;
-  const reach=compact?122:168;
   const forward=cam.getWorldDirection(new V()),relative=new V();
-  const halfAngle=Math.atan(Math.tan(cam.fov*PI/360)*Math.hypot(cam.aspect,1));
+  const cone=Math.cos(Math.atan(Math.tan(cam.fov*PI/360)*Math.hypot(cam.aspect,1)));
   for(const group of chunks.values()){
    for(const f of group.userData.fans){
-
     const dist=f.pos.distanceToSquared(cam.position);
-    if(dist>reach*reach)continue;
+    if(dist>(crowdReach+2)**2)continue;
     relative.subVectors(f.pos,cam.position);relative.y+=1.07;
-    if(relative.dot(forward)+1.4<relative.length()*Math.cos(halfAngle))continue;
-    // Stagger the switch and retain detail until moving 4 m away.
-    const transition=(compact?26:39)+f.phase+(f.near?4:0);
-    f.near=dist<transition**2&&body.count<capacity;
-    if(!f.near){
-     if(far.count+3<=far.instanceMatrix.count)silhouette(f);
+    // Keep silhouettes just outside the image for low-angle cast shadows.
+    const outside=relative.length()*cone-relative.dot(forward);
+    if(outside>9)continue;
+    if(outside<3&&dist<84**2&&mirror.count+3<=mirror.instanceMatrix.count)silhouette(f,mirror);
+    // Stagger both transitions. Animated figures share the same arm
+    // targets, leaning torso and head pose at both mesh resolutions.
+    f.animated=outside<3&&dist<((compact?61:81)+f.phase+(f.animated?6:0))**2;
+    f.near=f.animated&&dist<((compact?23:36)+f.phase+(f.near?4:0))**2&&body.count<capacity;
+    if(!f.animated||(!f.near&&middle.count+9>middle.instanceMatrix.count)){
+     if(far.count+3<=far.instanceMatrix.count)silhouette(f,far);
      continue;
     }
     const lap=group.userData.lap;
@@ -331,7 +356,10 @@ export function supporters(scene,images,air){
   for(const batch of parts){
    batch.visible=batch.count>0;
    if(!batch.visible)continue;
-   batch.instanceMatrix.needsUpdate=batch.instanceColor.needsUpdate=true;
+   for(const attr of [batch.instanceMatrix,batch.instanceColor]){
+    attr.clearUpdateRanges();attr.addUpdateRange(0,batch.count*attr.itemSize);
+    attr.needsUpdate=true;
+   }
   }
   faces.needsUpdate=true;
  };
