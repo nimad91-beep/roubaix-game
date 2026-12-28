@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import * as T from 'three';
 import {Course,modes} from '../race/sim.js';
-import {bell,lap} from '../race/velodrome.js';
+import {bell,lap,runIn} from '../race/velodrome.js';
 
 // Test the built venue itself, including transitions from streamed chunks
 // and direct restores. Only canvas painting and image decoding are stubbed.
@@ -39,34 +39,53 @@ for(const index of [1,2,4,5]){
  }
  const passage=at(ring+bell).pos;
  assert(passage.distanceTo(at(c.goal).pos)<1e-5);
- // At field and handlebar heights no signs, solid walls or gate posts
- // may intersect the riding corridor on either pass through the opening.
- const obstacles=[];
- for(const o of stadium.children){
-  if(!o.isInstancedMesh||!['BoxGeometry','PlaneGeometry'].includes(o.geometry.type))continue;
-  const m=new T.Matrix4(),p=new T.Vector3(),eye=at(ring).pos;
-  for(let i=0;i<o.count;i++){
-   o.getMatrixAt(i,m);
-   p.setFromMatrixPosition(m);
-   if(p.distanceTo(eye)>85)continue;
-   const scale=new T.Vector3().setFromMatrixScale(m);
-   if(scale.x>100||p.y+scale.y/2<eye.y+.31||p.y-scale.y/2>eye.y+2.2)continue;
-   obstacles.push({inv:m.clone().invert(),type:o.geometry.type,p:p.clone()});
-  }
- }
+ // Test the approach as it streams, not just the gate. The v12 terrace
+ // sat 101 m outside the oval and blocked the road 143–164 m before it.
+ // Bucket the actual instance volumes by position before testing rider,
+ // handlebar, first-person and chase camera heights against them.
  let checked=0;
- const point=new T.Vector3();
- for(const [a,b] of [[-98,4],[lap-40,lap+4]])for(let d=a;d<=b;d+=.25){
-  const half=c.event.width(c.metres(ring+d))/2;
-  for(const lane of [0,half-.1,.5*half,-half+.1,-.5*half])for(const h of [.48,1.2,1.74]){
-   const rider=at(ring+d,lane,h).pos;
-   for(const {inv,type,p} of obstacles){
-    if(p.distanceToSquared(rider)>225)continue;
-    point.copy(rider).applyMatrix4(inv);
-    assert(Math.abs(point.x)>.5||Math.abs(point.y)>.5||Math.abs(point.z)>(type==='PlaneGeometry'?.035:.5),
-      'Course '+index+' obstacle '+type+' at '+d+' m, '+lane+' lane, '+h+' m high');
+ const point=new T.Vector3(),cache=new WeakMap();
+ function indexGroup(group){
+  if(cache.has(group))return cache.get(group);
+  const bins=new Map();
+  for(const o of group.children){
+   if(!o.isInstancedMesh||!['BoxGeometry','PlaneGeometry'].includes(o.geometry.type))continue;
+   const m=new T.Matrix4(),bounds=new T.Box3(),geometry=o.geometry;
+   if(!geometry.boundingBox)geometry.computeBoundingBox();
+   for(let i=0;i<o.count;i++){
+    o.getMatrixAt(i,m);
+    bounds.copy(geometry.boundingBox).applyMatrix4(m).expandByScalar(.04);
+    const rec={inv:m.clone().invert(),type:geometry.type,lo:bounds.min.y,hi:bounds.max.y};
+    for(let x=Math.floor(bounds.min.x/12);x<=Math.floor(bounds.max.x/12);x++)
+     for(let z=Math.floor(bounds.min.z/12);z<=Math.floor(bounds.max.z/12);z++){
+      const key=x+','+z;
+      if(!bins.has(key))bins.set(key,[]);
+      bins.get(key).push(rec);
+     }
    }
-   checked++;
+  }
+  cache.set(group,bins);
+  return bins;
+ }
+ for(const [a,b] of [[-runIn,10],[lap-40,lap+4]])for(let offset=a;offset<b;offset+=20){
+  update(offset);
+  const groups=scene.children.filter(g=>g.userData.fans).map(indexGroup);
+  for(let d=offset;d<Math.min(offset+20,b);d+=.25){
+   const half=c.event.width(c.metres(ring+d))/2;
+   for(const lane of [0,half-.1,.5*half,-half+.1,-.5*half]){
+    const rider=at(ring+d,lane).pos,ground=rider.y;
+    const key=Math.floor(rider.x/12)+','+Math.floor(rider.z/12);
+    for(const h of [.48,1.2,1.39,1.74,2.58]){
+     rider.y=ground+h;
+     for(const g of groups)for(const {inv,type,lo,hi} of g.get(key)||[]){
+      if(rider.y<lo||rider.y>hi)continue;
+      point.copy(rider).applyMatrix4(inv);
+      assert(Math.abs(point.x)>.5||Math.abs(point.y)>.5||Math.abs(point.z)>(type==='PlaneGeometry'?.035:.5),
+       'Course '+index+' obstacle '+type+' at '+d+' m, '+lane+' lane, '+h+' m high');
+     }
+     checked++;
+    }
+   }
   }
  }
  for(const d of [-110,-30,0,82,292,331,483,525,789]){
@@ -77,5 +96,5 @@ for(const index of [1,2,4,5]){
    assert(gate.some(g=>g.children.some(o=>o.material.map===world.images.tarmac)));
   }
  }
- console.log(c.title,{trackSegments:points.count/4,obstacles:obstacles.length,clearanceChecks:checked});
+ console.log(c.title,{trackSegments:points.count/4,clearanceChecks:checked});
 }

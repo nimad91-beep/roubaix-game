@@ -1,6 +1,6 @@
 import {label,chevrons} from './art.js';
 import {fanRow} from './supporters.js';
-import {bell,lap} from './velodrome.js';
+import {bell,lap,runIn} from './velodrome.js';
 
 // A single, closed arena is visible through the opening, across the infield,
 // and on the second passage. s=ring points along the back straight. Negative
@@ -48,7 +48,20 @@ export function arena({ring,at,obj,strip,box,plane,trunk,mat,flags,trackMat,imag
   if(k>0&&z>-31&&z<1||k<0&&z>27)continue;
   sapling(ring+z*.01,off,10+6*r(),r()*Math.PI,Math.floor(r()*3),z);
  }
+ // The incoming street crosses the line of these buildings. Express
+ // races smooth the preceding bends differently, moving that crossing.
+ // Project the whole avenue into the oval's tangent frame and leave a
+ // gap for the road, both fan rows and the service pavement. Include
+ // the eaves and projecting trim when checking each building footprint.
+ const tangent=at(ring),sin=Math.sin(tangent.a),cos=Math.cos(tangent.a);
+ const avenue=[];
+ for(let d=-runIn;d<0;d++){
+  const p=at(ring+d).pos.sub(tangent.pos);
+  avenue.push({z:p.x*sin+p.z*cos,l:p.z*sin-p.x*cos});
+ }
  for(let z=-83;z<76;z+=8){
+  if(avenue.some(p=>Math.hypot(Math.max(0,Math.abs(p.z-z)-4.1),
+     Math.max(0,Math.abs(p.l-100.65)-7.4))<10))continue;
   local(brick,z,101,4.2,13,9.3,8.1);
   local(cream,z,94,5.3,1.34,.58,8.06);
   local(slate,z,101,9.1,14,.62,8.19);
