@@ -176,7 +176,7 @@ export function display(canvas,labels){
   const wide=view===3||!!view.peloton;
   const p=race.player,s=p.x,l=p.lane,preview=view===-1;
   const shake=course.event.sector(p.m)?.stars&&p.v>3?.018*Math.sin(race.time*72):0;
-  const [back,height,look,aim]=preview?[4.3,1.43,1,1.02]:view===1?[-.52,1.39,12,1.06]:view===2?[7,4.6,6,.45]:[5.2,2.58,3.2,.77];
+  const [back,height,look,aim]=preview?[4.3,1.43,1,1.02]:view===1?[-.52,1.39,12,1.06]:view===2?[7,world.highEye(s-7),6,.45]:[5.2,2.58,3.2,.77];
   camera.position.copy(world.at(s-back,preview?-1.33:l*.92,height+shake).pos);
   camera.lookAt(world.at(s+look,preview?-.76:l*.66,aim).pos);
   camera.fov=preview?31:view===1?73:view===2?54:47;camera.updateProjectionMatrix();

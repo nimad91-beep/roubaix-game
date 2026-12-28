@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import * as T from 'three';
 import {Course,modes} from '../race/sim.js';
-import {bell,lap,runIn} from '../race/velodrome.js';
+import {bell,lap} from '../race/velodrome.js';
 
 // Test the built venue itself, including transitions from streamed chunks
 // and direct restores. Only canvas painting and image decoding are stubbed.
@@ -39,7 +39,7 @@ for(const index of [1,2,4,5]){
  }
  const passage=at(ring+bell).pos;
  assert(passage.distanceTo(at(c.goal).pos)<1e-5);
- // Test the approach as it streams, not just the gate. The v12 terrace
+ // Test the whole approach as it streams, including both gantries. The v12 terrace
  // sat 101 m outside the oval and blocked the road 143–164 m before it.
  // Bucket the actual instance volumes by position before testing rider,
  // handlebar, first-person and chase camera heights against them.
@@ -67,15 +67,17 @@ for(const index of [1,2,4,5]){
   cache.set(group,bins);
   return bins;
  }
- for(const [a,b] of [[-runIn,10],[lap-40,lap+4]])for(let offset=a;offset<b;offset+=20){
+ for(const [a,b] of [[-550,10],[bell-15,bell+14],[lap-40,lap+4],[lap+bell-12,lap+bell]])for(let offset=a;offset<b;offset+=20){
   update(offset);
   const groups=scene.children.filter(g=>g.userData.fans).map(indexGroup);
   for(let d=offset;d<Math.min(offset+20,b);d+=.25){
+   const eye=world.highEye(ring+d);
+   assert(Math.abs(eye-world.highEye(ring+d+.25))<.037,'No sudden camera drops');
    const half=c.event.width(c.metres(ring+d))/2;
    for(const lane of [0,half-.1,.5*half,-half+.1,-.5*half]){
     const rider=at(ring+d,lane).pos,ground=rider.y;
     const key=Math.floor(rider.x/12)+','+Math.floor(rider.z/12);
-    for(const h of [.48,1.2,1.39,1.74,2.58]){
+    for(const h of [.48,1.2,1.39,1.74,2.58,eye]){
      rider.y=ground+h;
      for(const g of groups)for(const {inv,type,lo,hi} of g.get(key)||[]){
       if(rider.y<lo||rider.y>hi)continue;

@@ -1,6 +1,6 @@
 import {planting} from './planting.js';
 import {arena} from './arena.js';
-import {approachHeading,approachBlend,bend,banking,runIn,lap} from './velodrome.js';
+import {approachHeading,approachBlend,bend,banking,runIn,lap,bell} from './velodrome.js';
 import {textureOrigin,smoothRows} from './ribbons.js';
 import {columns,reliefBand,relief} from './relief.js';
 import {pavingType,stoneMaterials,asphalt} from './pavement.js';
@@ -116,6 +116,22 @@ export function landscape(scene,c){
   return mats[id]??=new T.MeshStandardMaterial({color,map:map||null,side:T.DoubleSide,...extra});
  }
  const ring=c.at(track),venue=Number.isFinite(ring)&&ring<c.goal+260;
+ // The high chase eye travels seven metres behind the bike. Lower it
+ // smoothly *before the camera* meets each banner or bridge and hold
+ // until the whole gantry is behind it, including the bell lap.
+ const clearance=SECTORS.map(sec=>[c.at(sec.start)-3,2.99,2]);
+ clearance.push([0,2.99,2]);
+ if(c.end!==259700)clearance.push([c.goal,2.99,2]);
+ if(c.event===paris)clearance.push([c.at(164690),3.83,4]);
+ if(venue)clearance.push([ring-34,2.98,2],[ring+bell,3.8,2],[ring+bell+lap,3.8,2]);
+ function highEye(d){
+  let h=4.6;
+  for(const [centre,low,radius] of clearance){
+   const delta=Math.abs(d-centre);
+   if(delta<radius+17)h=Math.min(h,mix(low,4.6,T.MathUtils.smoothstep(delta,radius,radius+17)));
+  }
+  return h;
+ }
  const air=climate();
 
  images.wall.repeat.set(4.5,4.7);images.roof.repeat.set(2.6,2.1);
@@ -332,6 +348,9 @@ export function landscape(scene,c){
    }
   }
   function arch(s,title,w){
+   // In express races the final cobbled sector may flare from 4.5 to
+   // 7 metres within the span of the gantry. Clear its whole footprint.
+   w=Math.max(w,...[-.6,0,.6].map(d=>width(c.metres(s+d))+.86));
    for(let k of [-1,1])obj(box,black,s,k*w/2,2,.22,4,.32);
    obj(plane,banner(title),s,0,4,w+.3,1,1,Math.PI);
    if(title.includes('ROUBAIX')){
@@ -735,5 +754,5 @@ export function landscape(scene,c){
    chunks.delete(j);
   }
  }
- return {update,at,images,climate:air,cards:[stand,...boughs,blade,grass]};
+ return {update,at,highEye,images,climate:air,cards:[stand,...boughs,blade,grass]};
 }
