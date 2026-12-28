@@ -22,7 +22,7 @@ for(const compact of [false,true]){
   for(let angle=0;angle<6.28;angle+=Math.PI/18)for(const slope of [-.08,0,.08]){
    const forward=new T.Vector3(Math.sin(angle),slope,Math.cos(angle));
    const focus=base.clone().addScaledVector(forward,shadowLead);
-   light({weather,time},base,focus);
+   light({weather,time,player:{m:164659,v:12},course:{event:{finish:259700}}},base,focus);
    scene.updateMatrixWorld();shadow.updateMatrices(sun);
    const texel=shadow.camera.right*2/shadow.mapSize.x;
    for(const axis of [0,1]){

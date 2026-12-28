@@ -56,16 +56,21 @@ export function spring(images,air){
   m.customProgramCacheKey=()=>'springOak';
   m.onBeforeCompile=shader=>{
    shader.uniforms.elapsed=air.elapsed;
-   shader.vertexShader='uniform float elapsed;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+   shader.vertexShader='varying vec3 leafTone; uniform float elapsed;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>
     float phase=dot(instanceMatrix[3].xz,vec2(.31,.17));
+    float family=sin(phase*1.22);
+    leafTone=mix(vec3(.64,.83,.68),vec3(1.13,1.04,.71),.5+.5*family);
+    // Vary the width of one flank within the original clearance envelope.
+    transformed.x*=1.-.19*smoothstep(-.32,.42,position.y)*(.5+position.x*family);
     float flex=smoothstep(-.21,.5,position.y);
     transformed.x+=flex*(.009*sin(phase+elapsed*1.6)+.004*sin(phase*3.+elapsed*3.1));
    `);
-   shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+   shader.fragmentShader='varying vec3 leafTone;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
     #include <map_fragment>
     float bud=smoothstep(.085,.36,diffuseColor.g);
-    diffuseColor.a*=1.-.56*bud;
+    diffuseColor.a*=1.-.44*bud;
+    diffuseColor.rgb*=mix(vec3(1.),leafTone,smoothstep(.03,.24,diffuseColor.g));
     diffuseColor.rgb*=mix(vec3(.48,.43,.39),vec3(1.09,1.02,.92),smoothstep(.1,.79,vMapUv.y));
    `);
   };

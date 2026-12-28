@@ -110,7 +110,8 @@ function audit(id){
     }
    }
    for(const o of g.children){
-    if(o.userData.plants)test(o,o.name,station);
+    if(['Straw bale','Grain silo'].includes(o.geometry.name))test(o,o.geometry.name,station);
+    else if(o.userData.plants)test(o,o.name,station);
     else if((id===4||id===8||process.env.FIELDS)&&o.geometry.attributes.fieldPosition)test(o,'Field',station);
     else if(o.material.map===world.images.grove)test(o,'Grove',station);
     else if(o.material.map===world.images.bark&&o.geometry.type==='CylinderGeometry')test(o,'Trunk',station);

@@ -123,7 +123,10 @@ export function asphalt(images,air,marked=true){
     float seam=max(abs(laneUV.x-.08-1.98*repairSeed.r)-.086,
                    abs(localY-.48)-.32)+.064*(fines.r-.19);
     float repair=(1.-smoothstep(-.004,.003,seam))*smoothstep(.145,.245,repairSeed.g);
-    vec3 asphalt=mix(aggregate,coarse,.22+.56*smoothstep(.08,.27,fines.g))*(.94-.24*wheels-.43*repair);
+    // Blend out the repeated long fissure where a smoother batch of
+    // aggregate was laid. Use the same integral longitudinal UV wrap.
+    float batchTone=texture2D(cloudTexture,laneUV*vec2(.31,.41)).r;
+    vec3 asphalt=mix(aggregate,coarse,.12+.81*smoothstep(.28,.65,batchTone+.35*(fines.g-.15)))*(.94-.24*wheels-.43*repair);
     float seal=1.-smoothstep(.001,.0035+fwidth(laneUV.x),abs(seam));
     asphalt*=1.-.32*seal*smoothstep(.145,.245,repairSeed.g);
     asphalt*=.9+.20*smoothstep(.08,.31,fines.r);

@@ -209,14 +209,18 @@ export function meadow(seed){
  });
 }
 
-export function grassMaterial(base){
+export function grassMaterial(base,air){
  const m=base.clone();
  m.customProgramCacheKey=()=>'meadow';
  m.onBeforeCompile=shader=>{
-  shader.vertexShader='attribute vec3 stem;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+  shader.uniforms.breezeTime=air.elapsed;
+  shader.vertexShader='uniform float breezeTime; attribute vec3 stem;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
    float dist=length(instanceMatrix[3].xyz-cameraPosition);
    float fade=smoothstep(.57*stem.z,stem.z,dist);
    vec3 transformed=mix(position,vec3(stem.x,0.,stem.y),fade);
+   float phase=dot(instanceMatrix[3].xz,vec2(.34,.24))+stem.x*1.8;
+   float gust=.58+.42*sin(phase*.31-breezeTime*1.24);
+   transformed.x+=transformed.y*transformed.y*gust*(.079+.052*sin(phase-2.7*breezeTime));
   `);
  };
  return m;
@@ -246,4 +250,36 @@ export function grassPatch(geometry,material,matrices){
   if(dirty)mesh.instanceMatrix.needsUpdate=true;
  };
  return mesh;
+}
+
+// A single batch per style. Local +X faces the street.
+export function frontage(style){
+ const {part,finish}=batch();
+ const accent=[0x903735,0x28504c,0x344965][style],linen=0xffeed1;
+ const panel=(c,x,y,z,w,h,d)=>part(cube,c,new V(x,y-h/2,z),new V(x,y+h/2,z),w,d);
+ for(let i=-6;i<=6;i++){
+  const z=i*.49,c=i%2?linen:accent;
+  part(cube,c,new V(.13,3.54,z),new V(1.43,2.95,z),.075,.492);
+  panel(c,1.43,2.86,z,.052,.21,.492);
+ }
+ for(const z of [-2.76,2.76]){
+  part(rod,0x2a2a27,new V(.12,2.73,z),new V(1.36,2.94,z),.025);
+  panel(0x754133,.27,.87,z,.39,.2,1.52);
+  panel(0x34582c,.28,1.04,z,.36,.19,1.49);
+  for(let i=-3;i<=3;i++)panel(i%3?0xcb3938:linen,.39,1.11+.063*Math.cos(i*2),z+i*.19,.22,.125,.17);
+ }
+ return finish();
+}
+
+// Galvanized feed silo with concrete footings, hoop bands and an access ladder.
+export function silo(){
+ const {part,finish}=batch(),tube=new T.CylinderGeometry(1,1,1,14);
+ const vertical=(g,c,y,h,r)=>part(g,c,new V(0,y,0),new V(0,y+h,0),r);
+ vertical(tube,0x777470,-.55,.93,2.42);
+ vertical(tube,0xaab2af,.38,8.35,2.22);
+ vertical(new T.ConeGeometry(2.31,1,14),0x6d767a,8.73,1.44,1);
+ for(let i=0;i<8;i++)vertical(tube,0x677171,.63+i*1.12,.071,2.245);
+ for(const x of [-.26,.26])part(rod,0x39464d,new V(x,.33,-2.31),new V(x,9.21,-2.31),.043);
+ for(let j=0;j<21;j++)part(rod,0x555f60,new V(-.26,.6+j*.4,-2.31),new V(.26,.6+j*.4,-2.31),.028);
+ return finish();
 }

@@ -66,7 +66,9 @@ export function planting(images,air,at){
    for(let j=0;j<=rows;j++)for(let i=0;i<=n;i++){
     const u=i/n,v=j/rows;
     const lateral=(u-(foot-atlasX)/w)*(reverse?-1:1);
-    const dx=lateral*width+v*v*lean,round=(.77-3*lateral*lateral)*v;
+    // Taper just one flank of some crowns. Never expand the clearance envelope.
+    const taper=tree?1-.32*v*v*(.5+.5*Math.sin(phase+2.7*u)):1;
+    const dx=lateral*width*taper+v*v*lean,round=(.77-3*lateral*lateral)*v;
     const dz=depth*round,dy=(v+v*v*(bias*lateral+.021*Math.sin(phase+i*1.34)))*height;
     const a=p.length/3;
     const x=dx*co+dz*si,z=-dx*si+dz*co;
@@ -76,8 +78,10 @@ export function planting(images,air,at){
     const tip=2*v-.63,nx=lateral*1.74,nz=.16*Math.sin(phase+i+j*.6);
     const length=Math.hypot(nx,nz,tip)||1;
     normal.push((nx*co+nz*si)/length,tip/length,(-nx*si+nz*co)/length);
-    const occlusion=(tree?.68:.49)+v*(tree?.50:.69);
-    colour.push(tint.r*occlusion,tint.g*occlusion,tint.b*occlusion);
+    const occlusion=((tree?.54:.41)+v*(tree?.70:.81))*(.91+.14*Math.sin(phase+u*5+v*3));
+    const copper=tree&&Math.cos(phase)>.78;
+    if(copper){colour.push(tint.r*occlusion*1.52,tint.g*occlusion*.78,tint.b*occlusion*.62)}
+    else colour.push(tint.r*occlusion,tint.g*occlusion,tint.b*occlusion);
     motion.push(u,phase,v*v*Math.min(.152,height*(tree?.006:.041)));
     if(i&&j)idx.push(a-n-2,a-n-1,a,a-n-2,a,a-1);
    }

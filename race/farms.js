@@ -21,7 +21,7 @@ export function profile(d,k,at,limit=Infinity){
   if(i<bank.length)return bank[i];
   // Do not squeeze a distant hillside into the last few metres of a bend.
   const x=offset(stations[i]);
-  return -.19+level+saturate((x-8)/28)*(ripple(x)*1.6-.015*x);
+  return -.19+level+saturate((x-8)/28)*(ripple(x)*1.7-.014*x+1.47*Math.sin(d*.012+k*3.4+x*.043)*saturate((x-18)/64));
  }
  // Interpolate the actual low-poly land surface, not the underlying waves.
  function height(distance){
@@ -77,12 +77,13 @@ export function farms(images,air){
   material.customProgramCacheKey=()=>type;
   material.onBeforeCompile=shader=>{
    shader.uniforms.damp=air?.wetness??{value:0};
+   shader.uniforms.parcels={value:images.lightMask};
    shader.uniforms.wild={value:images.withered_grass};
    shader.uniforms.margin={value:images.sparse_grass};
    shader.uniforms.loam={value:images.farm_soil};
    const green=['pasture','cereal','flower'].includes(type);
    shader.vertexShader='attribute vec3 fieldPosition; attribute vec2 fieldTint; varying vec3 plotCoord; varying vec2 parcel;\n'+shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n plotCoord=fieldPosition; parcel=fieldTint;');
-   shader.fragmentShader='uniform sampler2D margin,loam,wild; uniform float damp; varying vec3 plotCoord; varying vec2 parcel;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+   shader.fragmentShader='uniform sampler2D margin,loam,wild,parcels; uniform float damp; varying vec3 plotCoord; varying vec2 parcel;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
     #include <map_fragment>
     vec2 p=plotCoord.xy;
     float edge=plotCoord.z;
@@ -97,8 +98,10 @@ export function farms(images,air){
     vec3 soil=texture2D(loam,p*.45+vec2(.17,.61)).rgb;
     float patchiness=.51*sin(p.x*.22+cos(p.y*.21))*sin(p.y*.32)+.24*cos(.83*p.x+.13*p.y)+1.2*mottling-.58;
     vec3 grass=texture2D(margin,p*.37).rgb*vec3(1.34,2.34,.92);
+    float moisture=texture2D(parcels,p*.009+seed).r;
+    float seamWave=texture2D(parcels,p*.021+seed).r-.5;
     float headland=1.-smoothstep(.45,1.56,edge+.18*patchiness);
-    float fieldEdge=1.-smoothstep(.44,1.65,edge+.18*patchiness-.45*sin(.12*p.x));
+    float fieldEdge=1.-smoothstep(.44,1.65,edge+.18*patchiness-.45*sin(.12*p.x)+seamWave*1.9);
     float path=abs(abs(edge-.87)-.52);
     float rut=1.-smoothstep(.05,.18+fwidth(edge)*.41,path);
     float spacing=12.+seed*10.;
@@ -117,12 +120,16 @@ export function farms(images,air){
     base*=mix(vec3(.91,.94,.85),vec3(1.13,1.06,1.08),seed);
     base=mix(base,straw*vec3(1.12,1.02,.71),fallow*${green?'.21':'.065'});
     base*=1.+.23*patchiness+${green?'.23':'.025'}*drill;
+    // Irregular growth across a parcel, tire scars and different soil colours.
+    base*=mix(${green?'vec3(1.38,1.21,.69),vec3(.53,.86,.78)':'vec3(1.29,1.12,.91),vec3(.62,.67,.73)'},smoothstep(.24,.79,moisture));
+    float sweep=sin(p.x*.34+seed*79.+seamWave*2.);
+    base*=1.+.095*sweep*(1.-smoothstep(.75,2.,fwidth(p.x)));
     base=mix(base,soil*1.58,headland*.57);
     base=mix(base,${green?'soil*.88+base*.24':'base*.38'},tracks*.74);
     base=mix(base,mix(grass,soil*1.15,rut*.85),fieldEdge);
     // A second use of the land beyond the hedge line. This breaks up
     // horizon-wide parallel furrows without changing the crop at the verge.
-    float distant=smoothstep(-1.,1.,edge-parcel.y+.81*patchiness);
+    float distant=smoothstep(-1.,1.,edge-parcel.y+.81*patchiness+seamWave*11.);
     base=mix(base,mix(grass,straw,seed)*.88,distant*.75);
     diffuseColor.rgb=base*(1.-damp*(.13+.14*mottling));
    `);

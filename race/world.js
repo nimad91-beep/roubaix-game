@@ -12,7 +12,7 @@ import {barrier,galvanized,raceFlags} from './barrier.js';
 import {climate,surface,daylight} from './weather.js';
 import {plot,farms,stations,profile} from './farms.js';
 import {spring} from './spring.js';
-import {verge,branchwork,meadow,grassPatch,grassMaterial,camper} from './roadside.js';
+import {verge,branchwork,meadow,grassPatch,grassMaterial,camper,frontage,silo} from './roadside.js';
 import * as T from 'three';
 import {paris} from './events.js';
 import {clamp} from './sim.js';
@@ -172,9 +172,33 @@ export function landscape(scene,c,renderer){
  const grasses=[330,112,222].map(meadow),tufts=grasses.map(g=>g[0]),van=camper();
  const rape=verge(83,true);
  const blade=new T.MeshBasicMaterial({color:0xadc28c,side:T.DoubleSide,vertexColors:true});
- const grass=grassMaterial(blade);
+ const grass=grassMaterial(blade,air);
+ const canopies=[0,1,2].map(frontage),grainStore=silo();
+ const bale=new T.CylinderGeometry(.76,.76,1.47,12).rotateX(Math.PI/2);
+ bale.name='Straw bale';grainStore.name='Grain silo';
+ const hay=mat('hay',0xffda96,images.withered_grass,{roughness:.93});
+ hay.color.multiplyScalar(2.95);
  const brick=mat('brick',0xffffff,images.wall,{normalMap:images.brickN});
  const slab=mat('slab',0xa19888),glass=mat('glass',0x3c4651),cream=mat('cream',0xf3ecd2);
+ // Glazing picks up the sky, with warm rooms interspersed among cool panes.
+ glass.customProgramCacheKey=()=>'village-glass';
+ glass.onBeforeCompile=shader=>{
+  shader.uniforms.windowCloud=air.skyMix;
+  shader.vertexShader='varying float windowSeed;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+   #include <begin_vertex>
+   windowSeed=fract(sin(dot(mod(instanceMatrix[3].xyz,173.),vec3(3.71,1.27,5.63)))*431.7);
+  `);
+  shader.fragmentShader='uniform float windowCloud; varying float windowSeed;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   vec3 ref=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+   float curtain=smoothstep(.15,.43,abs(vUv.x-.5));
+   vec3 pane=mix(vec3(.015,.028,.04),vec3(.21,.32,.43),smoothstep(-.05,.24,ref.y));
+   pane*=.51+.65*windowSeed;
+   pane=mix(pane,vec3(.78,.43,.16),smoothstep(.83,.88,windowSeed)*(.31+.59*windowCloud));
+   outgoingLight=mix(pane,pane*1.3+.04,curtain*.69);
+   #include <opaque_fragment>
+  `);
+ };
+ glass.defines={USE_UV:''};
  const roof=mat('roof',0xb7a69d,images.roof,{normalMap:images.tileN});
  const slate=mat('slate',0x4c5560);
  const plinth=mat('plinth',0x726556);
@@ -333,6 +357,9 @@ export function landscape(scene,c,renderer){
      }
     }
    }
+   // Keep shop awnings above the spectators and away from the velodrome approach.
+   if(!pub&&s<ring-runIn-40&&front>6&&Math.sin(s*.563+1.6*k)>.48)
+    obj(canopies[Math.floor(Math.abs(Math.cos(s*.84))*2.99)],people,s,k*front,0,1,1,1,k>0?0:Math.PI);
    if(pub)obj(plane,banner("L’ARBRE     •     RESTAURANT"),s,k*(front-.23),3.12,6.5,.78,1,k*Math.PI/2);
   }
   group.userData.ends=new Map();
@@ -545,6 +572,15 @@ export function landscape(scene,c,renderer){
       if(habitat()<.46)plantTree(s-1,k*(13+habitat()*6),10+habitat()*6,habitat()*3,habitat()<.66?1:3);
      }else{
       const parcel=plot(s,k,c),gold=parcel.type==='flower';
+      if(!fans&&!sec&&!parcel.orchard&&s%16===0&&(parcel.type==='straw'||parcel.type==='pasture')){
+       // Scatter across the interior only. Keep the RNG sequence of trees intact.
+       const farm=rng(311*s+k);
+       if(farm()>.37){
+        const off=k*(12+farm()*14),base=soil(s,off);
+        if(base!==null&&space.place(s,off,0,1.12)===off)
+         obj(bale,hay,s,off,base+.66,1,1,1,parcel.angle+farm()*.51);
+       }
+      }
       const vergeHeight=.36+habitat()*.33;
       if(habitat()<.74)flora.hedge(s+habitat()*2,k*(edge+1.6+habitat()*.28),-.21,2.4+habitat()*2.7,vergeHeight,4,1.15+habitat()*.74);
       if(gold&&!(sec&&m>212040&&m<212275)&&!(m>244510&&m<244605)){
@@ -591,10 +627,22 @@ export function landscape(scene,c,renderer){
        }
        if(s%112===0&&habitat()<.48){
         const off=k*(27+r()*7),foot=soil(s,off);
-        if(foot===null)continue;
-        obj(box,brick,s,off,foot+1.71,10,4.73,15);
-        for(const slope of [-1,1])obj(box,roof,s,off+slope*2.52,foot+5,5.83,.21,15.6,0,slope*.39);
-        obj(box,glass,s-7.55,off,foot+1.68,3.8,3.45,.12);
+        if(foot===null||space.place(s,off,0,9.7)!==off)continue;
+        const barn=rng(s+373*k),eave=3.63+barn()*1.75,style=barn();
+        const walls=style<.28?cream:brick,top=style>.48?roof:slate;
+        obj(box,walls,s,off,foot+eave*.5-.55,10,eave+1.1,15);
+        // Keep the roof and the gables on the same local axes at bends.
+        for(let i=0;i<8;i++)obj(box,walls,s,off,foot+eave+.125+i*.25,10-i*1.25,.27,14.98);
+        for(const slope of [-1,1]){
+         obj(box,top,s,off+slope*2.52,foot+eave+1,5.83,.21,15.6,0,slope*.39);
+         obj(box,wood,s,off+slope*2.07,foot+1.76,.18,3.8,.19,0,0,0,-7.59);
+         obj(box,slate,s,off+slope*.97,foot+1.69,1.93,3.49,.12,0,0,0,-7.56);
+         for(let j=-2;j<=2;j++)obj(box,glass,s,off+slope*5.04,foot+eave-.92,.09,.92,1.62,0,0,0,j*2.68);
+        }
+        obj(box,cream,s,off,foot+eave+.47,1.02,.66,.08,0,0,0,-7.55);
+        const adjacent=off+8.65*k,base=soil(s,adjacent);
+        if(style>.34&&base!==null&&space.place(s,adjacent,0,2.55)===adjacent)
+         obj(grainStore,people,s,adjacent,base,1,.92+barn()*.4,1);
        }
       }
       const horizon=Math.sin(s*.027+1.4*k)-.29*Math.sin(s*.053+k);
@@ -707,13 +755,13 @@ export function landscape(scene,c,renderer){
     mesh.customDepthMaterial=standDepth;
     mesh.userData.ownGeometry=true;
    }
-   mesh.castShadow=(stadium&&(m===mats.navy||m===mats.canopy))||m===zinc||boughs.includes(m)||m===stand||m===brick||m===people||m===wood||m===roof||m===slate||
+   mesh.castShadow=(stadium&&(m===mats.navy||m===mats.canopy))||m===hay||m===zinc||boughs.includes(m)||m===stand||m===brick||m===people||m===wood||m===roof||m===slate||
      m===black||m===cream||m===mats.red||m===plinth;
    mesh.receiveShadow=m!==blade;
    // Leave the ground, grass blades, fine barrier bars and road itself
    // out of the planar pass. They contribute little at its resolution.
    if((stadium&&m===mats.navy)||boughs.includes(m)||m===stand||geo===plane||m===brick||m===wood||m===slate||
-      m===glass||m===cream||m===roof||m===black||geo===van||m===flags.poleCloth||
+      canopies.includes(geo)||m===glass||m===cream||m===roof||m===black||geo===van||m===flags.poleCloth||
       m===flags.railCloth)mesh.layers.enable(1);
    mesh.userData.reflect=mesh.layers.isEnabled(1);mesh.userData.source=geo;group.add(mesh);
   }
