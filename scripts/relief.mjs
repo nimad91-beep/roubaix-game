@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import {columns,grid,relief,reliefBand} from '../race/relief.js';
+import {columns,grid,relief,reliefBand,buildStones} from '../race/relief.js';
 
 // Exhaust every possible fractional end strip. A consistent winding,
 // exactly the expected area, two uses per interior edge and all 73
@@ -33,12 +33,20 @@ for(let rows=1;rows<=44;rows++)for(const step of [1,2,4,8]){
  for(const i of [0,rows*stride])for(let x=i;x<i+columns;x++)assert.equal(Math.abs(edges.get(x*4000+x+1)),1);
  grids++;
 }
-const geometry=new T.BufferGeometry(),data={p:[]};
-geometry.setIndex(new T.Uint32BufferAttribute(new Uint32Array(20*grid(44,1).length),1));
+const geometry=new T.BufferGeometry(),data={vertices:0,triangles:0,bands:[],edges:[]};
 for(let j=0;j<20;j++){
- data.p.length=j*45*stride*3;
- reliefBand(data,44,new T.Vector3(0,0,j*2+1),2,1.8);
+ reliefBand(data,new T.Vector3(0,0,j*2+1),j*2,j*2+2,1.8,1.8);
 }
+const at=d=>({pos:new T.Vector3(0,0,d),a:0});
+assert.equal([...buildStones(geometry,data,at,{metres:x=>x},true,0,40)].length,20);
+assert.equal(geometry.attributes.position.count,20*45*stride);
+assert.equal(geometry.index.count,20*grid(44,1).length);
+// Compare the strip-wise calculation directly to Three on the same triangles.
+const copy=new T.BufferGeometry();
+copy.setAttribute('position',new T.BufferAttribute(geometry.attributes.position.array.slice(0,45*stride*3),3));
+copy.setIndex(new T.BufferAttribute(grid(44,1),1));
+copy.computeVertexNormals();
+assert(copy.attributes.normal.array.every((n,i)=>Math.abs(n-geometry.attributes.normal.array[i])<1e-6));
 const select=relief(geometry,data.bands);
 const eye=new T.Vector3(),all={intersectsSphere:()=>true};
 function test(z){

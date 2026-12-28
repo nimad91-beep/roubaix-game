@@ -2,7 +2,7 @@ import {planting} from './planting.js';
 import {arena} from './arena.js';
 import {approachHeading,approachBlend,bend,banking,runIn,lap,bell} from './velodrome.js';
 import {textureOrigin,smoothRows} from './ribbons.js';
-import {columns,reliefBand,relief} from './relief.js';
+import {reliefBand,buildStones,relief} from './relief.js';
 import {pavingType,stoneMaterials,asphalt} from './pavement.js';
 import {chips,vergeMaterial} from './shoulder.js';
 import {supporters,fanRow} from './supporters.js';
@@ -20,17 +20,7 @@ const tau=2*Math.PI;
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const mix=(a,b,t)=>a+(b-a)*t;
 const V=T.Vector3;
-// Shared by the road mesh and the two tyre contacts. The displacement
-// texture adds sub-stone relief on top of this continuous profile.
-export function pavingHeight(d,l,half){
- const x=l/half;
- // Uneven wheel beds. The two sides collect water at different stations.
- const side=Math.sign(x),offset=Math.abs(x)-.59-.048*Math.sin(.71*d+side);
- const bed=Math.max(0,1-offset*offset*11);
- const rut=bed*bed*(.017+.011*Math.sin(.87*d+side*2)+.007*Math.cos(2.4*d+side));
- const rough=.006*x*x*Math.sin(l*18.1+d*11.7);
- return -.05*x*x-rut+rough;
-}
+export {pavingHeight} from './relief.js';
 export function path(c){
  const {heading,slope,track}=c.event;
  const ring=c.at(track),first=Math.floor(Math.min(c.at(c.start),ring-runIn))-160;
@@ -109,7 +99,7 @@ export function path(c){
   return {a,bank,pos:new V(mix(p[0],q[0],u)-Math.cos(a)*l,mix(p[1],q[1],u)+up+clamp(l+3.5,0,7)*bank,mix(p[2],q[2],u)+Math.sin(a)*l)};
  };
 }
-export function landscape(scene,c){
+export function landscape(scene,c,renderer){
  const {track,sector,width,features:SECTORS}=c.event;
  const at=path(c),images=art(),chunks=new Map(),mats={},plane=new T.PlaneGeometry(),box=new T.BoxGeometry();
  function mat(id,color,map,extra={}){
@@ -137,12 +127,15 @@ export function landscape(scene,c){
  images.wall.repeat.set(4.5,4.7);images.roof.repeat.set(2.6,2.1);
  images.bark.repeat.set(.92,3.8);
  images.brickN.repeat.copy(images.wall.repeat);images.tileN.repeat.copy(images.roof.repeat);
- const sky=new T.Mesh(new T.SphereGeometry(390,40,24),new T.MeshBasicMaterial({map:images.sky,side:T.BackSide,fog:false}));
+ const sky=new T.Mesh(new T.SphereGeometry(390,40,24),new T.MeshBasicMaterial({map:images.sky,side:T.BackSide,fog:false,depthWrite:false}));
  sky.material.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,air,{day:{value:images.day}});
   shader.vertexShader='varying vec3 skyView;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
    #include <begin_vertex>
    skyView=mat3(modelMatrix)*position;
+  `).replace('#include <project_vertex>',`
+   #include <project_vertex>
+   gl_Position.z=gl_Position.w;
   `);
   shader.fragmentShader=`
    varying vec3 skyView;
@@ -186,7 +179,7 @@ export function landscape(scene,c){
  const wire=mat('wire',0x64594c);
  const rubble=chips(),margin=vergeMaterial(images,air);
  const shoulder=mat('earth',0xe8dfce,images.earth);
- function make(key){
+ function* build(key){
   const stadium=key==='oval',n=stadium?7811:key;
   const begin=stadium?ring:n*40,end=stadium?ring:Math.min(begin+40,ring);
   const r=rng(n+895),group=new T.Group(),batches=new Map(),ribbons=new Map();
@@ -322,30 +315,9 @@ export function landscape(scene,c){
    }
    i.push(j,j+1,j+2,j+2,j+1,j+3);
   }
-  // Sample the measured stone height at sub-stone intervals, separately
-  // from the low-resolution field mesh. UVs remain continuous across chunks.
   function paving(s,t,a,b,stone){
-   if(!ribbons.has(stone))ribbons.set(stone,{p:[],uv:[],i:[]});
-   const data=ribbons.get(stone),{p,uv,i}=data;
-   data.rural??=[];
-   const across=columns,along=Math.ceil((t-s)*22),origin=textureOrigin(s,1.49);
-   reliefBand(data,along,at((s+t)*.5).pos,t-s,Math.max(a,b));
-   for(let row=0;row<=along;row++){
-    const v=row/along,d=mix(s,t,v),half=mix(a,b,v);
-    if(!row||row===along)mark(data,d,across+1);
-    const {pos,a:turn}=at(d);
-    const sin=Math.sin(turn),cos=Math.cos(turn);
-    const m=c.metres(d);
-    const rural=c.event===paris&&m>184000&&m<252900 ? 1:0;
-    for(let j=0;j<=across;j++){
-     const x=2*j/across-1,l=x*half,base=p.length/3;
-     const height=pavingHeight(d,l,half);
-     data.rural.push(rural,height);
-     p.push(pos.x-l*cos,pos.y+height,pos.z+l*sin);
-     uv.push(1+x,d/1.49-origin);
-     if(j&&row)i.push(base-across-2,base-across-1,base,base-across-2,base,base-1);
-    }
-   }
+   if(!ribbons.has(stone))ribbons.set(stone,{vertices:0,triangles:0,bands:[],edges:[]});
+   reliefBand(ribbons.get(stone),at((s+t)*.5).pos,s,t,a,b);
   }
   function arch(s,title,w){
    // In express races the final cobbled sector may flare from 4.5 to
@@ -367,6 +339,7 @@ export function landscape(scene,c){
   for(let i=begin+2;i<end;i+=2)cuts.push(i);
   cuts.sort((a,b)=>a-b);
   for(let j=1;j<cuts.length;j++){
+   if(j%4===0)yield;
    const s=cuts[j-1],t=cuts[j];if(t-s<.0001)continue;
    const m=c.metres((s+t)/2),sec=sector(m),approach=s>=ring-runIn;
    const a=width(c.metres(s))/2,b=width(c.metres(t))/2;
@@ -431,6 +404,7 @@ export function landscape(scene,c){
    }
   }
   for(let s=begin;s<end;s+=4){
+   yield;
    const m=c.metres(s),sec=sector(m),approach=s>=ring-runIn,edge=width(m)/2;
    if(s>=ring-24)continue;
    const forest=c.event===paris&&m>164190&&m<166850,city=(c.event!==paris&&m>225450&&m<225760)||m<1600||m>c.event.finish-4700||(!sec&&m%8700<510);
@@ -666,12 +640,18 @@ export function landscape(scene,c){
    obj(box,white,line,0,.03,7,.035,.28,0,-at(line).bank);
   }
   flora.finish(group);
-  for(const [m,{p,uv,i,colors,rural,plot:coords,tint,edges,bands}] of ribbons){
+  yield;
+  for(const [m,data] of ribbons){
+   const {p,uv,i,colors,plot:coords,tint,edges,bands}=data;
    const g=new T.BufferGeometry();
-   g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(i);g.computeVertexNormals();
+   if(bands)yield* buildStones(g,data,at,c,c.event===paris,begin,end);
+   else{
+    g.setAttribute('position',new T.Float32BufferAttribute(p,3));
+    g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+    g.setIndex(i);g.computeVertexNormals();
+   }
    const neighbors=[n-1,n+1].map(j=>chunks.get(j)?.userData.ends.get(m));
    group.userData.ends.set(m,smoothRows(g,edges,neighbors));
-   if(rural)g.setAttribute("rural",new T.Float32BufferAttribute(rural,2));
    if(tint)g.setAttribute('fieldTint',new T.Float32BufferAttribute(tint,2));
    if(coords)g.setAttribute("fieldPosition",new T.Float32BufferAttribute(coords,3));
    if(colors)g.setAttribute("color",new T.Float32BufferAttribute(colors,3));
@@ -679,6 +659,7 @@ export function landscape(scene,c){
    if(bands)mesh.userData.relief=relief(g,bands);
    mesh.receiveShadow=true;group.add(mesh);
   }
+  yield;
   for(const {geo,m,ms} of batches.values()){
    const variant=tufts.indexOf(geo);
    if(variant>=0){
@@ -701,7 +682,46 @@ export function landscape(scene,c){
       m===flags.railCloth)mesh.layers.enable(1);
    mesh.userData.reflect=mesh.layers.isEnabled(1);mesh.userData.source=geo;group.add(mesh);
   }
+  return group;
+ }
+ // Construct the next 40 m while it is still outside the visible range.
+ // A restart, jump or orbit can still request a section synchronously.
+ // Never display half a road, and do not depend on idle callbacks firing.
+ const ahead=8,materials=new Set();
+ let pending;
+ function make(key){
+  const job=pending?.key===key?pending:{iterator:build(key)};
+  if(job===pending)pending=null;
+  while(!job.result?.done)job.result=job.iterator.next();
+  const group=job.result.value;
+  for(const mesh of group.children)materials.add(mesh.material);
   scene.add(group);chunks.set(key,group);
+ }
+ function prepare(key,cam){
+  if(chunks.has(key)||key*40>=ring)return;
+  if(pending?.key!==key)pending={key,iterator:build(key)};
+  if(pending.result?.done){
+   // The decoded maps are shared. Upload one new map or compile one
+   // new material at a time before its section joins the live scene.
+   pending.warm?.shift()?.();
+   return;
+  }
+  const start=performance.now();
+  do{
+   pending.result=pending.iterator.next();
+  }while(!pending.result.done&&performance.now()-start<1.4);
+  if(pending.result.done&&renderer){
+   const queue=pending.warm=[];
+   for(const mesh of pending.result.value.children){
+    const material=mesh.material;
+    if(materials.has(material))continue;
+    materials.add(material);
+    for(const map of [material.map,material.normalMap,material.displacementMap]){
+     if(map)queue.push(()=>renderer.initTexture(map));
+    }
+    queue.push(()=>renderer.compile(mesh,cam,scene));
+   }
+  }
  }
  const frustum=new T.Frustum(),vp=new T.Matrix4();
  function update(s,cam,aerial=false,shadows=true){
@@ -718,7 +738,8 @@ export function landscape(scene,c){
   if(venue&&s>=ring-180){
    for(let j=Math.ceil((ring-120)/40);j*40<ring;j++)if(!chunks.has(j))make(j);
   }
-  for(let j=first;j<=n+6&&j*40<ring;j++)if(!chunks.has(j))make(j);
+  for(let j=first;j<=n+ahead&&j*40<ring;j++)if(!chunks.has(j))make(j);
+  prepare(n+ahead+1,cam);
   for(const [j,g] of chunks){
    if(j==='oval')continue;
    const distance=j*40-s;
@@ -731,21 +752,18 @@ export function landscape(scene,c){
      mesh.visible=mesh.userData.relief(cam.position,frustum);
      continue;
     }
-    if(mesh.userData.plants){
+    if(mesh.userData.plants||mesh.userData.reflect){
      if(distance<64&&distance>-92)mesh.layers.enable(1);else mesh.layers.disable(1);
     }
     const src=mesh.userData.source;
     if(!src)continue;
-    if(mesh.userData.reflect){
-     if(distance<64&&distance>-92)mesh.layers.enable(1);else mesh.layers.disable(1);
-    }
-    if(src===panel)mesh.geometry=distance>28?distantPanel:panel;
-    mesh.visible=distance<230&&(!(src===rubble||src===rape||src===branch)||distance<90);
+    if(src===panel)mesh.geometry=distance>(mesh.geometry===panel?37:30)?distantPanel:panel;
+    if(src===rubble||src===rape||src===branch)mesh.visible=distance<90;
    }
   }
   flags.position.value.copy(at(s).pos);
   animateFans(chunks,s,cam);
-  for(const [j,g] of chunks)if(j!=='oval'&&!(venue&&j*40>=ring-120)&&(j<first||j>n+6)){
+  for(const [j,g] of chunks)if(j!=='oval'&&!(venue&&j*40>=ring-120)&&(j<first||j>n+ahead)){
    scene.remove(g);
    for(const o of g.children){
     if(o.isInstancedMesh)o.dispose();
@@ -754,5 +772,5 @@ export function landscape(scene,c){
    chunks.delete(j);
   }
  }
- return {update,at,highEye,images,climate:air,cards:[stand,...boughs,blade,grass]};
+ return {update,at,highEye,images,materials,climate:air,cards:[stand,...boughs,blade,grass]};
 }

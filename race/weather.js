@@ -1,5 +1,11 @@
 import * as T from 'three';
 const smooth=(x,a,b)=>T.MathUtils.smoothstep(x,a,b);
+// Blend the final sliver of clear-day visibility into the horizon before
+// the far clip. The existing atmospheric fog handles shorter wet views.
+T.ShaderChunk.fog_fragment=T.ShaderChunk.fog_fragment.replace(
+ 'gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );',
+ 'gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, mix(fogFactor,1.,smoothstep(248.,308.,vFogDepth)) );'
+);
 export function conditions(preset,t){
  // A short weather front for sprint stages. All transitions use race time.
  const phase=t%112;
@@ -21,14 +27,16 @@ export function climate(){
 // sky with the photographed sun mapped to the light's current elevation.
 export const daylight=`
  vec3 skyRadiance(vec3 ray,sampler2D clearMap,sampler2D greyMap,float lod){
-  float mu=max(0.,dot(ray,sunRay));
-  float az=atan(ray.z,ray.x)-atan(sunRay.z,sunRay.x);
+  float az=atan(ray.z*sunRay.x-ray.x*sunRay.z,dot(ray.xz,sunRay.xz));
   float h=asin(clamp(ray.y,-1.,1.))*.31830989;
+  vec2 uv=vec2(.599+az*.15915494,.5+h);
+  vec3 storm=texture2D(greyMap,uv+vec2(.00062*elapsed,0.),lod).rgb*.88;
+  // Uniform across the whole draw. An overcast sky has no solar lobe.
+  if(skyMix>=1.)return mix(hazeColor,storm,smoothstep(.004,.078,h));
+  float mu=max(0.,dot(ray,sunRay));
   float elevation=asin(sunRay.y)*.31830989;
   float v=h<elevation?.246*h/elevation:.246+.223*(h-elevation)/(.5-elevation);
-  vec2 uv=vec2(.599+az*.15915494,.5+h);
   vec3 day=texture2D(clearMap,vec2(uv.x,.519+v),lod).rgb;
-  vec3 storm=texture2D(greyMap,uv+vec2(.00062*elapsed,0.),lod).rgb*.88;
   float glow=.16*pow(mu,5.)+.27*pow(mu,48.)+2.6*pow(mu,1550.);
   vec3 horizon=mix(vec3(1.),vec3(1.37,.87,.61),amber*pow(mu,2.));
   day*=horizon;

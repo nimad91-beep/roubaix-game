@@ -74,6 +74,10 @@ function scan(name){
  const t=new T.Texture(image);
  if(!name.endsWith('N')&&!name.endsWith('Data')&&!['relief','depth'].includes(name))t.colorSpace=T.SRGBColorSpace;
  t.wrapT=T.RepeatWrapping;t.wrapS=name.startsWith("farm_furrows")?T.MirroredRepeatWrapping:T.RepeatWrapping;t.anisotropy=6;
+ // Keep anisotropic albedo in grazing road views. Filtering every
+ // channel of a displaced stone six times costs more than its silhouette.
+ if(name.endsWith('N')||name.endsWith('Data')||name==='relief'||name==='depth')t.anisotropy=2;
+ if(name==='day'||name==='sky')t.anisotropy=1;
  if(name==='canopy'||name==='hedgerow'||name==='grove'){
   t.wrapS=t.wrapT=T.ClampToEdgeWrapping;t.anisotropy=2;
  }

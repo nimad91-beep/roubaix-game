@@ -149,11 +149,17 @@ export function display(canvas,labels){
  function setup(c){
   if(scene){
    const garbage=new Set(Object.values(world.images));
+   function retire(material){
+    if(garbage.has(material))return;
+    garbage.add(material);
+    for(const key of ['map','normalMap','roughnessMap','displacementMap','bumpMap'])if(material[key])garbage.add(material[key]);
+   }
+   world.materials.forEach(retire);
    scene.traverse(o=>{
     if(o.isInstancedMesh)garbage.add(o);
     if(o.customDepthMaterial)garbage.add(o.customDepthMaterial);
     if(o.geometry)garbage.add(o.geometry);
-    if(o.material){garbage.add(o.material);for(const key of ["map","normalMap","roughnessMap","displacementMap","bumpMap"])if(o.material[key])garbage.add(o.material[key])}
+    if(o.material)retire(o.material);
    });
    garbage.forEach(o=>o.dispose());sun.shadow.dispose();
   }
@@ -163,7 +169,7 @@ export function display(canvas,labels){
   sun=new T.DirectionalLight(0xfff2de,1.58);scene.add(sun,sun.target);
   for(const light of scene.children)if(light.isLight)light.layers.enable(1);
   shadowVolume(sun);
-  world=landscape(scene,c);light=atmosphere(scene,world,hemi,sun);draw=bunch(scene,world,c);
+  world=landscape(scene,c,renderer);light=atmosphere(scene,world,hemi,sun);draw=bunch(scene,world,c);
  }
  function render(race,view=0){
   lastRace=race;lastView=view;
@@ -179,12 +185,12 @@ export function display(canvas,labels){
   const [back,height,look,aim]=preview?[4.3,1.43,1,1.02]:view===1?[-.52,1.39,12,1.06]:view===2?[7,world.highEye(s-7),6,.45]:[5.2,2.58,3.2,.77];
   camera.position.copy(world.at(s-back,preview?-1.33:l*.92,height+shake).pos);
   camera.lookAt(world.at(s+look,preview?-.76:l*.66,aim).pos);
-  camera.fov=preview?31:view===1?73:view===2?54:47;camera.updateProjectionMatrix();
+  camera.fov=preview?31:view===1?73:view===2?54:47;
   if(wide){
    const angle=(view.angle||0)+.17, radius=27*(view.radius||1);
    camera.position.copy(world.at(s-radius*Math.cos(angle),radius*Math.sin(angle),17*(view.eye||1)).pos);
    camera.lookAt(world.at(s+4,0,.8).pos);
-   camera.fov=52;camera.updateProjectionMatrix();
+   camera.fov=52;
   }else if(typeof view==='object'){
    const {angle,radius,eye}=view;
    const laneLimit=view.high?radius+2:course.event.width(p.m)/2+.21;
@@ -192,13 +198,17 @@ export function display(canvas,labels){
    const along=Math.cos(angle)*radius;
    camera.position.copy(world.at(s-along,side,eye).pos);
    camera.lookAt(world.at(s,l,.889).pos);
-   camera.fov=Math.min(84,46/Math.min(1,camera.aspect));camera.updateProjectionMatrix();
+   camera.fov=Math.min(84,46/Math.min(1,camera.aspect));
   }
   // Measure to the rider after limiting the camera to the available road width.
   const portrait=typeof view==='object'&&!view.high&&!wide;
   const distance=portrait?camera.position.distanceTo(world.at(s,l,1.08).pos):wide?30:typeof view==='object'?Math.hypot(view.radius,view.eye-.89):view===2?8:preview?4.2:5.4;
   const focus=world.at(s+7).pos;
   light(race,focus,world.at(s+shadowLead).pos);
+  // At 2.4 fog lengths, direct light has fallen to ~0.3%. Keep
+  // streaming behind the rain so clearing weather reveals prepared assets.
+  camera.far=Math.min(312,2.4/scene.fog.density);
+  camera.updateProjectionMatrix();
   world.update(s,camera,wide||!!view.high,sun.castShadow);draw(race,preview,typeof view==='object',wide,camera.position);
   reflect(scene,camera,world,s,compact);
   if(compact)renderer.render(scene,camera);else expose(scene,camera,distance,portrait);
