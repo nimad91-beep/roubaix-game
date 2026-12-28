@@ -228,7 +228,10 @@ export function finish(material,air,weight,flex=null){
     float grit=dropMask(pos*162.)+.87*dropMask(pos*79.)+.36*dropMask(pos*44.);
     float backWheel=1.-smoothstep(.036,.16,abs(pos.x+.014*sin(pos.y*72.)));
     float zone=${weight===.91?'(.25+.68*backWheel)*(1.-smoothstep(-.055,.23,pos.y))':'(.63+.34*backWheel)'};
-    float spray=clamp(saturation*zone*(.11+.095*fleck(pos*47.)+1.6*grit),0.,.92);
+    // A broad stripe of wheel spray remains when the droplets dry.
+    // Keep fine speckle local to the moving garment, including at a pause.
+    float cake=smoothstep(.34,.98,soiling)*zone*zone;
+    float spray=clamp(saturation*zone*(.11+.095*fleck(pos*47.)+1.6*grit)+cake*(.21+.32*fleck(pos*22.)),0.,.92);
     diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.19*roadFilm),vec3(.099,.068,.039),spray);
   `).replace('#include <opaque_fragment>',`
    vec3 N=inverseTransformDirection(normal,viewMatrix);

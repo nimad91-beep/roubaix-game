@@ -2,6 +2,45 @@
 
 A playable 3D cycling prototype. Start with **Lidl–Trek / Mads Pedersen**, turn on riding assistance, and try the one-minute Roubaix velodrome sprint. Move sideways to find clear road before sprinting. Sit close behind a wheel to conserve energy. The blue bar is a short burst reserve. Release Sprint to refill it.
 
+## Roubaix 16 · graphics playtest
+
+[Download the standalone HTML](builds/Roubaix-16-preview.html) with the **Download raw file** button and open it in a WebGL 2 browser. This preview builds on [v13 preview 2](https://github.com/nimad91-beep/roubaix-game/commit/76e8668434965c99557025f80b19b7419bf40f0a). It keeps the same courses, race rules, controls and saved-game format.
+
+| Checkpoint | Changes | Suggested ride |
+| --- | --- | --- |
+| v14 · fd3fe55 | Polished cobbles, varied asphalt, smoother highlights and moving cloud cover. A filtered light pattern follows the woodland during the Arenberg section. | Arenberg challenge · Sunny and dry · Handheld |
+| v15 · 579fe14 | Asymmetric trees, wind in the verges, field contours, bales, silos, shopfronts and glazing. | Full route · express · Morning sun · Handheld + shadows |
+| v16 | Rain follows speed and wind. Impacts spread through puddles. Wheel spray drifts behind the bunch, mud remains after the shower and the surface dries in patches. | Arenberg challenge · Heavy rain, then Changing skies |
+
+For the short weather cycle, watch the road at 4, 43, 85 and 110 seconds. Changing skies repeats each 112 seconds. The accumulated mud stays on the kit. The low sun preset gives a wet road without active rainfall. The road uses a local planar reflection and the sky. Distant reflections, filtered light through the trees and the beads at the edge of the lens are approximations.
+
+### Reproduce the comparisons
+
+Use Node 22 or later. Browser tests use Playwright for Python with Chromium at `/usr/bin/chromium`. The timing run samples the same 172-rider field on wet cobbles, using a fixed simulation step and blocking GPU readback. The scene tests drive a temporary copy of each bundled renderer at the positions in `scripts/scenes.json`. The control test runs the packaged game with simulated inputs.
+
+```sh
+npm install --no-save esbuild@0.28.2 three@0.160.0
+node scripts/offline.mjs
+node scripts/sunlight.mjs
+node scripts/showers.mjs
+node scripts/tree-clearance.mjs
+node scripts/canopy.mjs
+node scripts/shadows.mjs
+node scripts/depth.mjs
+python scripts/candidate.py builds/Roubaix-16-preview.html
+for v in 13 16; do
+  python scripts/scenes.py builds/Roubaix-$v-preview.html captures/scenes-$v
+  GROUP=pack DECK=1 FRAMES=7 SAVE=0 SCREENS=1 python scripts/ride.py builds/Roubaix-$v-preview.html captures/rain-$v rain
+done
+```
+
+| Heavy rain at Arenberg | Median draw calls | Median triangles | Submit time | Frame with readback |
+| --- | ---: | ---: | ---: | ---: |
+| v13 preview 2 | 326 | 1,227,136 | 34.6 ms | 5,727.8 ms |
+| v16 preview | 307 | 1,200,028 | 33.4 ms | 5,428.1 ms |
+
+These are separate seven-frame runs on Chromium with SwiftShader software rendering, a 1280 × 800 viewport and the Handheld preset's 1062 × 664 buffer. Denser rain haze lets distant scenery leave the visible range earlier. Timing varies on a shared CPU. The 40 FPS goal and the original report of horizontal lines still need physical Steam Deck testing.
+
 ## Roubaix 13 · preview 2
 
 [Download the new standalone HTML](builds/Roubaix-13-preview.html) with the **Download raw file** button and open it offline in a WebGL 2 browser. This branch starts at [v12](https://github.com/nimad91-beep/roubaix-game/tree/v12). Release 11 remains public.
@@ -11,7 +50,7 @@ A playable 3D cycling prototype. Start with **Lidl–Trek / Mads Pedersen**, tur
 - **Arenberg challenge** adds longer, fading shadows, batched crowds, animated middle-distance fans, more clearance under the canopy and progressive preparation of the next road section. Handheld + shadows uses 1536 × 1152 and Full detail uses up to 3072 × 2304. Plain Handheld retains contact shadows.
 - The lens rejects false contact shading on depth steps. Repeated bars were reproduced with deliberately quantized depth reads in Full detail. Normal 24-bit software rendering did not reproduce that pattern. Physical Steam Deck verification and final heavy-rain tuning remain open.
 
-Build with `node scripts/offline.mjs` after installing the dependencies below. Run `node scripts/tree-clearance.mjs` to scan all nine routes for vegetation crossing the road. Use `ROUTES=0,3,4,8 node scripts/tree-clearance.mjs` for a shorter check. Run `node scripts/routes-test.mjs`, `node scripts/arena.mjs`, `node scripts/canopy.mjs`, `node scripts/stream.mjs`, `node scripts/crowd.mjs`, `node scripts/shadows.mjs`, `node scripts/relief.mjs` and `node scripts/depth.mjs` for focused checks. To repeat the stress test, run the following in a shell with Playwright, Chromium, NumPy and Pillow installed.
+To rebuild preview 2, run `node scripts/offline.mjs` at commit `76e8668` after installing the dependencies below. Run `node scripts/tree-clearance.mjs` to scan all nine routes for vegetation crossing the road. Use `ROUTES=0,3,4,8 node scripts/tree-clearance.mjs` for a shorter check. Run `node scripts/routes-test.mjs`, `node scripts/arena.mjs`, `node scripts/canopy.mjs`, `node scripts/stream.mjs`, `node scripts/crowd.mjs`, `node scripts/shadows.mjs`, `node scripts/relief.mjs` and `node scripts/depth.mjs` for focused checks. To repeat the stress test, run the following in a shell with Playwright, Chromium, NumPy and Pillow installed.
 
 ```sh
 for build in 12 13-preview; do

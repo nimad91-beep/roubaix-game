@@ -63,7 +63,10 @@ function bunch(scene,world,course){
   for(const r of race.pack){
    const gap=r.x-race.player.x,d=Math.abs(gap);
    if(gap<(wide?-116:photo?-24:preview?-1.2:-9)||gap>145||r.done&&r!==race.player)continue;
-   if(d<9&&wakes<24){dust.wheel(r,race.time);wakes++}
+   const reach=9+13*world.climate.wetness.value;
+   if(d<reach&&wakes<35){
+    dust.wheel(r,race.time,1-T.MathUtils.smoothstep(d,reach*.65,reach));wakes++;
+   }
    const {pos,a,bank}=world.at(r.x,r.lane);
    // An orbital photo can pass through another rider. Skip only models
    // intersecting the lens, using the bike's local axes on bends.
@@ -205,6 +208,8 @@ export function display(canvas,labels){
   const portrait=typeof view==='object'&&!view.high&&!wide;
   const distance=portrait?camera.position.distanceTo(world.at(s,l,1.08).pos):wide?30:typeof view==='object'?Math.hypot(view.radius,view.eye-.89):view===2?8:preview?4.2:5.4;
   const focus=world.at(s+7).pos;
+  const speed=preview||typeof view==='object'?0:p.v;
+  world.climate.velocity.value.subVectors(world.at(s+1).pos,world.at(s-1).pos).multiplyScalar(speed*.5);
   light(race,focus,world.at(s+shadowLead).pos);
   // At 2.4 fog lengths, direct light has fallen to ~0.3%. Keep
   // streaming behind the rain so clearing weather reveals prepared assets.

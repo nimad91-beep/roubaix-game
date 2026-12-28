@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {beads,splash} from './showers.js';
 import {sunlight} from './sunlight.js';
 const smooth=(x,a,b)=>T.MathUtils.smoothstep(x,a,b);
 // Blend the final sliver of clear-day visibility into the horizon before
@@ -20,7 +21,7 @@ export function conditions(preset,t){
 }
 export function climate(){
  const skyMix={value:0},wetness={value:0},elapsed={value:0};
- return {woods:{value:0},skyMix,wetness,elapsed,amber:{value:0},
+ return {rainRate:{value:0},velocity:{value:new T.Vector3()},woods:{value:0},skyMix,wetness,elapsed,amber:{value:0},
   reflectionMap:{value:null},reflectionVP:{value:new T.Matrix4()},roadUp:{value:new T.Vector3(0,1,0)},
   compact:{value:0},kitDirt:{value:0}};
 }
@@ -31,7 +32,10 @@ export const daylight=`
   float az=atan(ray.z*sunRay.x-ray.x*sunRay.z,dot(ray.xz,sunRay.xz));
   float h=asin(clamp(ray.y,-1.,1.))*.31830989;
   vec2 uv=vec2(.599+az*.15915494,.5+h);
-  vec3 storm=texture2D(greyMap,uv+vec2(.00062*elapsed,0.),lod).rgb*.88;
+  vec3 storm=texture2D(greyMap,uv+vec2(.0013*elapsed,0.),lod).rgb;
+  float front=.5+.5*cos(az*3.+.064*elapsed);
+  storm*=mix(vec3(.49,.57,.67),vec3(1.,.98,.91),front);
+  storm*=.75+.25*smoothstep(.05,.52,storm.g);
   // Uniform across the whole draw. An overcast sky has no solar lobe.
   if(skyMix>=1.)return mix(hazeColor,storm,smoothstep(.004,.078,h));
   float mu=max(0.,dot(ray,sunRay));
@@ -41,6 +45,11 @@ export const daylight=`
   float glow=.16*pow(mu,5.)+.27*pow(mu,48.)+2.6*pow(mu,1550.);
   vec3 horizon=mix(vec3(1.),vec3(1.37,.87,.61),amber*pow(mu,2.));
   day*=horizon*vec3(.82,.93,1.08);
+  if(amber>.1){
+   float radial=atan(az,elevation-h+.0001);
+   float slot=.5+.3*cos(31.*radial+elapsed*.19)+.2*sin(17.*radial-elapsed*.14);
+   day+=vec3(.51,.32,.16)*amber*pow(mu,7.)*smoothstep(.41,.91,slot);
+  }
   day+=mix(vec3(1.,.88,.75),vec3(1.,.57,.23),amber)*glow;
   return mix(hazeColor,mix(day,storm,skyMix),smoothstep(.004,.078,h));
  }
@@ -60,7 +69,8 @@ export function surface(material,images,uniforms,pave,id){
   shader.fragmentShader=`
    varying vec4 filmClip;
    uniform sampler2D overcast,fairDay,dapple,reflectionMap;
-   uniform float wetness,elapsed,skyMix,amber;
+   uniform float wetness,elapsed,skyMix,amber,rainRate;
+   ${splash}
    uniform vec3 roadUp,sunRay,hazeColor;
    ${daylight}
   `+shader.fragmentShader
@@ -71,9 +81,12 @@ export function surface(material,images,uniforms,pave,id){
     float stain=texture2D(dapple,lane*.31).g;
     float rut=sin(lane.x*5.+sin(lane.y*.03141592654*${pave?'26.':'25.8'})*.43);
     float low=${pave?'gap':'(.21+.41*wheels+.24*edge)'};
-    float pool=smoothstep(.61,.95,.62*low+.18*abs(rut)+stain*2.36+.19*wetness);
+    float catchment=texture2D(cloudTexture,lane*vec2(.033,.06)).r;
+    float pool=smoothstep(.61,.95,.62*low+.18*abs(rut)+stain*2.36+.19*wetness+.54*(catchment-.45));
     float flood=${pave?'standing':'smoothstep(.66,.93,pool)*wetness'};
-    float water=wetness*max(.39+.54*pool,flood);
+    // Ridges dry first. A heavier film lingers in hollows after the shower.
+    float lingering=smoothstep(.04,.91,wetness+.41*(catchment-.5)*wetness*(1.-wetness)*4.);
+    float water=clamp(max(lingering*(.29+.69*pool),flood),0.,1.);
     ${concrete?'water*=.51;':''}
     // Different mineral faces take a different polish, even in one rut.
     float grain=${pave?'smoothstep(.06,.32,granite.g)*(1.-gap)':'smoothstep(.035,.17,stain)'};
@@ -89,7 +102,14 @@ export function surface(material,images,uniforms,pave,id){
     // Keep the broad film smooth while the underlying stone remains
     // rough. Mixed-scale ripples are confined to water in depressions.
     vec2 ripple=texture2D(dapple,lane*vec2(2.1,4.7)+vec2(.055,.014)*elapsed).rg-vec2(.10,.05);
-    surfaceNormal+=mat3(viewMatrix)*vec3(ripple.x,0.,ripple.y)*(.24*flood);
+    vec2 splashUV=lane*vec2(${pave?'3.,2.':'2.,2.'});
+    float attenuation=1.-smoothstep(.065,.24,length(fwidth(splashUV)));
+    vec2 ringSlope=vec2(0.);
+    if(rainRate>.01&&attenuation>.001){
+     ringSlope=impact(splashUV,elapsed)*rainRate*attenuation;
+     ripple+=ringSlope*.39;
+    }
+    surfaceNormal+=mat3(viewMatrix)*vec3(ripple.x,0.,ripple.y)*(.28*flood);
     normal=normalize(mix(normal,surfaceNormal,max(.62*water*pool,.982*flood)));
    `)
    .replace('#include <opaque_fragment>',`
@@ -106,7 +126,7 @@ export function surface(material,images,uniforms,pave,id){
     vec2 uvFilm=filmClip.xy/max(.01,filmClip.w)*.5+.5;
     vec2 shift=(coat-surfaceNormal).xy*vec2(-.27,.41);
     shift.y+=.045*(stain-.1)+.019*(ripple.x-.04)*flood;
-    uvFilm+=shift;
+    uvFilm+=shift+ringSlope*vec2(.052,.085)*flood;
     float boundary=max(abs(uvFilm.x-.5),abs(uvFilm.y-.5));
     float valid=(1.-smoothstep(.46,.5,boundary))*(1.-smoothstep(24.,53.,dEye))*step(.01,filmClip.w);
     // A bias alone leaves the low-resolution mirror sharp when magnified.
@@ -136,6 +156,10 @@ export function surface(material,images,uniforms,pave,id){
     float sheen=pow(alignment,exponent)*polish*(1.-skyMix)*(1.-valid*mirror.a);
     env+=vec3(1.,.87,.69)*sheen*1.55;
     outgoingLight=mix(outgoingLight,env,reflection);
+    outgoingLight+=vec3(.19,.235,.29)*length(ringSlope)*flood;
+    // Ground-hugging spray dissolves into the existing long-distance fog.
+    float vapour=rainRate*smoothstep(6.,43.,dEye)*(.17+.24*catchment);
+    outgoingLight=mix(outgoingLight,hazeColor,vapour);
     float luminance=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
     float over=max(0.,luminance-.56);
     outgoingLight*=(luminance-over+over/(1.+over*2.4))/max(.0001,luminance);
@@ -144,7 +168,7 @@ export function surface(material,images,uniforms,pave,id){
  };
  sunlight(material,uniforms,images);
 }
-function shower(scene){
+function shower(scene,air){
  const count=6300,g=new T.BufferGeometry(),points=new Float32Array(count*6);
  let seed=237;
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -154,19 +178,22 @@ function shower(scene){
  g.setAttribute('position',new T.BufferAttribute(points,3));
  const tail=Float32Array.from({length:count*2},(_,i)=>i%2);
  g.setAttribute('tail',new T.BufferAttribute(tail,1));
- const uniforms={seconds:{value:0},strength:{value:0},ground:{value:0}};
+ const uniforms={seconds:air.elapsed,strength:air.rainRate,ground:{value:0},velocity:air.velocity};
  const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms,
  vertexShader:`
   uniform float seconds,strength,ground;
+  uniform vec3 velocity;
   attribute float tail;
   varying float fade;
   void main(){
    vec3 range=vec3(27.,13.,27.);
-   vec3 wind=vec3(.95,-10.-position.x*.086,.48);
-   vec3 p=mod(position+wind*seconds-cameraPosition+.5*range,range)-.5*range;
+   vec3 wind=vec3(2.35,-10.-position.x*.086,.88);
+   vec3 gust=vec3(1.37*sin(seconds*1.14),0.,.8*cos(seconds*.79));
+   vec3 p=mod(position+mod(wind*seconds,range)+gust-mod(cameraPosition,range)+.5*range,range)-.5*range;
    float d=length(p);
-   fade=strength*smoothstep(1.2,3.8,d)*(1.-smoothstep(8.,13.4,d))*(.04+tail*.29);
-   p+=cameraPosition+wind*(tail*.023);
+   fade=strength*smoothstep(1.2,3.8,d)*(1.-smoothstep(8.,13.4,d))*(.045+tail*.32);
+   vec3 travel=wind-velocity+vec3(1.56*cos(seconds*1.14),0.,-.632*sin(seconds*.79));
+   p+=cameraPosition+travel*(tail*(.014+.009*fract(position.z)));
    fade*=smoothstep(ground,ground+.22,p.y);
    gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
   }`,fragmentShader:`varying float fade;
@@ -177,7 +204,7 @@ function shower(scene){
  return (time,amount,y)=>{drops.visible=amount>.01;uniforms.seconds.value=time;uniforms.strength.value=amount;uniforms.ground.value=y};
 }
 export function atmosphere(scene,world,hemi,sun){
- const streaks=shower(scene),bright=new T.Color(0xb6cee5),grey=new T.Color(0x99a9b5);
+ const streaks=shower(scene,world.climate),lensWater=beads(scene,world.climate),bright=new T.Color(0xb6cee5),grey=new T.Color(0x899aa9);
  const noon=new T.Color(0xffeacb),storm=new T.Color(0xd9e1eb),sunset=new T.Color(0xffb36e),mist=new T.Color(0xffdfa9);
  // In the source image, the sun is at an elevation of roughly 44 degrees.
  // Rotate its panorama and directional light together over the course of a race.
@@ -192,21 +219,26 @@ export function atmosphere(scene,world,hemi,sun){
   const m=race.player.m;
   const woods=race.course.event.finish===259700?smooth(m,164125,164240)*(1-smooth(m,166770,166905)):0;
   u.woods.value=woods;
-  u.kitDirt.value=race.weather==='rain'?.44+.56*smooth(t,0,45):
+  lensWater.visible=w.rain>.01&&t>0;
+  u.kitDirt.value=race.weather==='rain'?.19+.81*smooth(t,0,62):
     (!race.weather||race.weather==='dynamic')?smooth(t,27,64):0;
   u.skyMix.value=w.cloud;u.elapsed.value=t;u.wetness.value=w.wet;
   const evening=race.weather==='gold',morning=race.weather==='morning';
-  const low=evening?1:morning?.66:.11;
+  // A brief warm break in the receding front. The light, panorama and
+  // road coating all use the same angle and colour through the transition.
+  const clearing=race.weather==='dynamic'?smooth(t%112,64,88)*(1-smooth(t%112,94,112)):0;
+  const low=evening?1:morning?.66:.11+.55*clearing;
   u.amber.value=low*(1.-w.cloud);
   sun.color.copy(noon).lerp(sunset,low).lerp(storm,w.cloud);
-  sun.intensity=.79+(3.48+low*.66)*w.light-.42*w.rain;
-  hemi.intensity=1.44+1.12*w.cloud-.43*w.rain+.24*woods*w.light;
+  const breakLight=.5+.5*Math.cos(.17*t-.73);
+  sun.intensity=.79+(3.48+low*.66)*w.light-(.58-.24*breakLight)*w.rain;
+  hemi.intensity=1.44+1.12*w.cloud-(.76-.32*breakLight)*w.rain+.24*woods*w.light;
   hemi.color.set(0xb5d6ff).lerp(storm,w.cloud);
   hemi.groundColor.set(0xb9a78e).lerp(wetGround,w.wet);
   scene.fog.color.copy(bright).lerp(mist,low*.82).lerp(grey,w.cloud);
-  scene.fog.density=.0050+.0033*w.cloud+.0056*w.rain+.0015*woods;
+  scene.fog.density=.0050+.0033*w.cloud+.0078*w.rain+.0015*woods;
   const az=(evening?1.123:morning?5.93:2.48)+t*.00007272;
-  dir.set(Math.cos(az),evening?.304:morning?.446:.82,Math.sin(az)).normalize();
+  dir.set(Math.cos(az),evening?.304:morning?.446:.82-.32*clearing,Math.sin(az)).normalize();
   // Snap the shadow camera to light-space texels. In particular, rail and
   // spoke shadows should stay still while the chase camera moves forward.
   right.set(dir.z,0,-dir.x).normalize();up.crossVectors(dir,right);

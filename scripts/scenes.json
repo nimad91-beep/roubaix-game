@@ -1,0 +1,11 @@
+[
+ {"id": "country", "stage": 5, "m": 114600, "v": 0, "w": "sun", "group": "break", "center": true},
+ {"id": "forest", "stage": 0, "m": 164659, "v": 0, "w": "sun", "group": "break", "center": true},
+ {"id": "village", "stage": 5, "m": 87135, "v": 0, "w": "rain", "group": "break", "center": true},
+ {"id": "storm", "stage": 0, "m": 164659, "v": 0, "w": "rain", "group": "pack", "center": true},
+ {"id": "gold", "stage": 4, "m": 144658, "v": 2, "h": 2, "w": "gold", "group": "break", "center": true, "sequence": [{}, {"id": "gold-next", "travel": 5.75}]},
+ {"id": "dry", "stage": 0, "m": 164340, "v": 1, "h": 1, "w": "dynamic", "group": "break", "center": true, "sequence": [{"t": 4}, {"id": "showers", "t": 43}, {"id": "drain", "t": 85}, {"id": "sun", "t": 110}]},
+ {"id": "track", "stage": 1, "m": 258739, "v": 0, "h": 0, "w": "morning", "group": "break", "center": true, "sequence": [{}, {"id": "gate", "v": 2, "travel": 134}, {"id": "oval", "w": "rain", "v": 0, "travel": 95}]},
+ {"id": "north", "stage": 8, "m": 208968, "v": 0, "h": 1, "w": "sun", "group": "break", "center": true, "bib": 131},
+ {"id": "bunch", "stage": 0, "m": 164323, "v": 3, "w": "sun", "group": "break", "center": true}
+]

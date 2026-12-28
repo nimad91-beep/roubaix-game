@@ -55,15 +55,27 @@ export function wake(scene,world,course){
  scene.add(clouds);
  return {
   reset(){clouds.count=0},
-  wheel(r,time){
+  wheel(r,time,weight=1){
    const wet=world.climate.wetness.value,pave=course.event.sector(r.m)?.stars;
    if(r.v<=4)return;
-   const speed=Math.min(1,(r.v-4)/9),amount=pave?1:wet;
+   const speed=Math.min(1,(r.v-4)/9),amount=(pave?1:wet)*weight;
    const crown=pave?.05*(2*r.lane/course.event.width(r.m))**2:0;
    // Longer-lived dust above a sun-baked sector. Sample the source
    // position so the last plume can dissipate on the exit tarmac.
-   const dry=(1-wet)**3*(1-.65*world.climate.skyMix.value);
-   if(dry>.01){
+   const dry=(1-T.MathUtils.smoothstep(wet,0,.12))*(1-wet)**3*(1-.65*world.climate.skyMix.value)*weight;
+   if(wet>.12){
+    // Longer-lived atomised water behind the rear tyre, left on the road
+    // as the bike accelerates away. Reserve three slots per rider.
+    for(let j=0;j<3;j++){
+     const phase=time*.77+j/3+r.bib*.413,t=phase%1;
+     const seed=(Math.floor(phase)*7.47+r.bib*41.11+j*5.2)%97;
+     const {pos}=world.at(r.x-.62-t*r.v*1.21,r.lane+t*(.74+.59*Math.sin(seed)),.22+t*.94);
+     const width=.46+t*1.97;
+     matrix.makeScale(width*1.27,width*.78,1).setPosition(pos);
+     const i=clouds.count++;clouds.setMatrixAt(i,matrix);
+     data.setXYZW(i,.22*speed*weight*(wet-.12)*Math.sin(Math.PI*t),seed,t,0);
+    }
+   }else if(dry>.01){
     for(let j=0;j<3;j++){
      const phase=time*.41+j/3+r.bib*.47,t=phase%1;
      const seed=(Math.floor(phase)*7.47+r.bib*41.11+j*5.2)%97;
@@ -84,14 +96,14 @@ export function wake(scene,world,course){
     const phase=r.bib*.718+j*.381966+time*(grit?3.7:1.04);
     const t=phase%1,seed=Math.floor(phase)*.594+j*4.85+r.bib;
     const side=Math.sin(seed*48.1),lift=.8+.24*Math.cos(seed*37.2);
-    const length=grit?2.45:9.6-5.8*wet;
+    const length=grit?2.45:9.6-4.1*wet;
     const spread=grit?.012+.014*lift:.24+t*(2.08-.97*wet)*lift;
-    const height=grit?.028+1.23*t*(1-t)*lift:.073+t*(.92-.33*wet)*lift;
+    const height=grit?.028+1.23*t*(1-t)*lift:.073+t*(.92-.2*wet)*lift+wet*.25*Math.sin(t*3.14);
     const drift=grit?side*.39*t:t*(.73*side+.53*(1-wet));
     const {pos}=world.at(r.x-.59-t*length*speed**.5,r.lane+drift,height-crown);
     matrix.makeScale(spread*(grit?.54:1.39),spread,1).setPosition(pos);
     const i=clouds.count++;clouds.setMatrixAt(i,matrix);
-    const density=(grit?.82:.265+.17*wet)*speed*amount*(1-t)**1.28*Math.min(1,t*22);
+    const density=(grit?.82:.265+.34*wet)*speed*amount*(1-t)**1.28*Math.min(1,t*22);
     data.setXYZW(i,density,seed%101,t,grit?1:0);
    }
   },

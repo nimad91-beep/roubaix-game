@@ -131,9 +131,10 @@ function jerseyMaterial(atlas,air){
  const m=new T.MeshStandardMaterial({map:atlas,roughness:.72,vertexColors:true});
  m.customProgramCacheKey=()=>atlas?'bunch-shirt':'bunch';
  m.onBeforeCompile=shader=>{
-  shader.uniforms.roadFilm=air.wetness;
+  shader.uniforms.roadFilm=air.wetness;shader.uniforms.dirtLevel=air.kitDirt;
   shader.vertexShader=`
    attribute float panel;
+   varying float soilBand;
    attribute vec3 skinTone,kitColor,trimColor,frameColor;
    attribute vec2 badge;
    varying float hasJersey;
@@ -144,16 +145,17 @@ function jerseyMaterial(atlas,air){
    if(panel==3.)vColor.xyz*=trimColor;
    if(panel==4.)vColor.xyz*=frameColor;
    hasJersey=step(4.5,panel);
+   soilBand=hasJersey>.5?.14+.36*(1.-smoothstep(.93,1.14,position.y)):.21*(1.-smoothstep(.28,1.19,position.y));
    #ifdef USE_MAP
     vMapUv=badge+(vMapUv*.90625+.046875)/16.;
    #endif
   `);
-  shader.fragmentShader='varying float hasJersey; uniform float roadFilm;\n'+shader.fragmentShader
+  shader.fragmentShader='varying float hasJersey,soilBand; uniform float roadFilm,dirtLevel;\n'+shader.fragmentShader
    .replace('#include <map_fragment>',`
     #ifdef USE_MAP
      if(hasJersey>.5) diffuseColor.rgb*=texture2D(map,vMapUv).rgb;
     #endif
-    diffuseColor.rgb*=1.-.18*roadFilm;
+    diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.18*roadFilm),vec3(.099,.068,.039),soilBand*dirtLevel);
    `);
  };
  return m;
