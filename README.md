@@ -4,7 +4,7 @@ A playable 3D cycling prototype. Start with **Lidl–Trek / Mads Pedersen**, tur
 
 ## Roubaix 11
 
-[Download the standalone HTML](https://github.com/nimad91-beep/roubaix-game/releases/download/release-11/Roubaix-11.html) and open it in a WebGL 2 browser. Choose **English** or **Dansk** beside the race date. The browser remembers the language when local storage is available.
+[Download the standalone HTML](https://github.com/nimad91-beep/roubaix-game/raw/refs/tags/release-11/builds/Roubaix-11.html) and open it in a WebGL 2 browser. Choose **English** or **Dansk** beside the race date. The browser remembers the language when local storage is available.
 
 Use **G** or click the **right stick (R3)** to take one of three gels. Each tops up the blue sprint meter by up to 40 points. Wait 20 seconds between gels. Pause and choose **How to ride** or **Sådan kører du** for a short guide to drafting, energy and passing.
 
