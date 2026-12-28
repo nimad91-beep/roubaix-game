@@ -137,7 +137,7 @@ export function landscape(scene,c){
    diffuseColor.rgb=skyRadiance(normalize(skyView),day,map,0.);
   `);
  };
- scene.add(sky);
+ sky.renderOrder=10;scene.add(sky);
  const banner=t=>mats[t]||mat(t,0xffffff,label(t));
  const stones=stoneMaterials(images,air);
  const road=asphalt(images,air),drive=asphalt(images,air,false);
@@ -146,7 +146,7 @@ export function landscape(scene,c){
  const flags=raceFlags(air);
  const panel=barrier(),distantPanel=barrier(true),zinc=galvanized();
  const rail=mat('rail',0x999b97),white=mat('white',0xfffdf1),black=mat('black',0x202428);
- const {trees,boughs,viewers,stands}=spring(images,air);
+ const {trees,boughs,viewers,stand,standDepth,seats}=spring(images,air);
  const animateFans=supporters(scene,images,air);
  const people=mat('people',0xffffff,null,{vertexColors:true,side:T.FrontSide});
  const branch=branchwork(),trunk=new T.CylinderGeometry(.61,1,1,8);
@@ -208,6 +208,7 @@ export function landscape(scene,c){
   }
   group.userData.fans=[];
   if(stadium)group.userData.lap=lap;
+  const audience=[];
   function fansAt(s,l,k,y,grand=false){
    const pitch=k*Math.PI/2;
    const first=Math.abs(Math.floor(s/4)+k*5+(grand?3:0))%4;
@@ -217,8 +218,8 @@ export function landscape(scene,c){
     const row=(first+j*2+Math.floor(variants()*2))%4;
     const h=(grand?1.73:1.72)+variants()*.24;
     const d=s+(j-.5)*2+(variants()-.5)*.11;
-    const mat=stands[Math.floor(variants()*stands.length)];
-    obj(viewers[row][Math.sin(s*27+j+k)>.0?0:1],mat,d,l+k*(grand?.1:-.038),y+h/2-.03,2.38,h,1,pitch+k*(variants()-.5)*.064);
+    audience.push([row,Math.sin(s*27+j+k)<=0,Math.floor(variants()*4)]);
+    obj(viewers,stand,d,l+k*(grand?.1:-.038),y+h/2-.03,2.38,h,1,pitch+k*(variants()-.5)*.064);
    }
   }
   function oak(s,l,h){
@@ -596,7 +597,10 @@ export function landscape(scene,c){
     obj(box,slate,d,0,4.89,14,.62,3.74);
     for(let i=-6;i<=6;i+=.3)obj(box,rail,d-1.87,i,5.8,.052,1.38,.05);
     for(const y of [5.26,6.43])obj(box,rail,d-1.87,0,y,12.6,.076,.08);
-    for(let i of [-4,0,4])obj(viewers[1+i/4][0],stands[1],d,i,6.1,4,1.82,1,Math.PI);
+    for(let i of [-4,0,4]){
+     audience.push([1+i/4,false,1]);
+     obj(viewers,stand,d,i,6.1,4,1.82,1,Math.PI);
+    }
    }
    if(onChunk(226656)){
     const d=c.at(226656);
@@ -650,11 +654,16 @@ export function landscape(scene,c){
    const mesh=new T.Mesh(g,m);mesh.receiveShadow=true;group.add(mesh);
   }
   for(const {geo,m,ms} of batches.values()){
-   const mesh=new T.InstancedMesh(geo,m,ms.length);ms.forEach((a,i)=>mesh.setMatrixAt(i,a));
-   mesh.castShadow=(stadium&&(m===mats.navy||m===mats.canopy))||m===zinc||boughs.includes(m)||stands.includes(m)||m===brick||m===people||m===wood||m===roof||m===slate;mesh.receiveShadow=m!==blade;
+   const mesh=new T.InstancedMesh(geo===viewers?seats(audience):geo,m,ms.length);
+   ms.forEach((a,i)=>mesh.setMatrixAt(i,a));
+   if(geo===viewers){
+    mesh.customDepthMaterial=standDepth;
+    mesh.userData.ownGeometry=true;
+   }
+   mesh.castShadow=(stadium&&(m===mats.navy||m===mats.canopy))||m===zinc||boughs.includes(m)||m===stand||m===brick||m===people||m===wood||m===roof||m===slate;mesh.receiveShadow=m!==blade;
    // Leave the ground, grass blades, fine barrier bars and road itself
    // out of the planar pass. They contribute little at its resolution.
-   if((stadium&&m===mats.navy)||boughs.includes(m)||stands.includes(m)||geo===plane||m===brick||m===wood||m===slate||
+   if((stadium&&m===mats.navy)||boughs.includes(m)||m===stand||geo===plane||m===brick||m===wood||m===slate||
       m===glass||m===cream||m===roof||m===black||geo===van||m===flags.poleCloth||
       m===flags.railCloth)mesh.layers.enable(1);
    mesh.userData.reflect=mesh.layers.isEnabled(1);mesh.userData.source=geo;mesh.userData.shadow=mesh.castShadow;group.add(mesh);
@@ -694,8 +703,13 @@ export function landscape(scene,c){
   flags.position.value.copy(at(s).pos);
   animateFans(chunks,s,cam);
   for(const [j,g] of chunks)if(j!=='oval'&&!(venue&&j*40>=ring-120)&&(j<first||j>n+6)){
-   scene.remove(g);g.children.forEach(o=>o.isInstancedMesh?o.dispose():o.geometry.dispose());chunks.delete(j);
+   scene.remove(g);
+   for(const o of g.children){
+    if(o.isInstancedMesh)o.dispose();
+    if(!o.isInstancedMesh||o.userData.ownGeometry)o.geometry.dispose();
+   }
+   chunks.delete(j);
   }
  }
- return {update,at,images,climate:air,cards:[...stands,...boughs,blade]};
+ return {update,at,images,climate:air,cards:[stand,...boughs,blade]};
 }
