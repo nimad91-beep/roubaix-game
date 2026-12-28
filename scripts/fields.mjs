@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {Course,modes} from '../race/sim.js';
-import {plot,farms} from '../race/farms.js';
+import {plot,farms,stations,profile} from '../race/farms.js';
 import {Vector3} from 'three';
 const band=farms(new Proxy({},{get:()=>null}));
 const kinds=new Set();
@@ -21,7 +21,7 @@ for(const mode of modes){
    band(tiles,next,[line(d),line(d+2)]);
    assert.equal(tiles.size,1);
    const data=[...tiles.values()][0];
-   for(const [key,n] of [['uv',10],['plot',15],['p',15]]){
+   for(const [key,n] of [['uv',10],['tint',10],['plot',15],['p',15]]){
     assert(data[key].every(Number.isFinite));
     assert.deepEqual(data[key].slice(n,2*n),data[key].slice(2*n,3*n));
    }
@@ -32,3 +32,18 @@ for(const mode of modes){
 }
 assert.equal(kinds.size,6);assert(joins>1000);
 console.log({joins,materials:[...kinds]});
+
+for(const side of [-1,1])for(let s=0;s<271000;s+=183){
+ const cross=profile(s,side,d=>({a:Math.sin(d*.023)*1.83}));
+ for(const [i,x] of stations.entries()){
+  const at=cross.offset(x);
+  assert(Math.abs(cross.height(at)-cross.y(i))<1e-7);
+  if(i){
+   const prev=cross.offset(stations[i-1]);
+   assert(at>prev);
+   assert(Math.abs(cross.height(.5*(at+prev))-.5*(cross.y(i)+cross.y(i-1)))<1e-7);
+  }
+ }
+ assert.equal(cross.height(cross.offset(132)+.1),null);
+}
+console.log('Plant anchors on straight roads, slopes and inside bends passed.');

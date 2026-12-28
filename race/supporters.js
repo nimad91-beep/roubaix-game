@@ -200,6 +200,7 @@ export function supporters(scene,images,air){
   const b=new T.InstancedMesh(g,m,capacity*n);
   b.instanceMatrix.setUsage(T.DynamicDrawUsage);
   b.frustumCulled=false;b.castShadow=shadow;b.receiveShadow=true;b.count=0;
+  if(shadow)b.layers.enable(1);
   b.name='Live supporters';
   parts.push(b);scene.add(b);return b;
  }
@@ -322,7 +323,9 @@ export function supporters(scene,images,air){
      if(far.count+3<=far.instanceMatrix.count)silhouette(f);
      continue;
     }
-    draw(f,fanPose(f,s,now),dist<(compact?25:144));
+    const lap=group.userData.lap;
+    const pass=lap?s+Math.round((f.d-s)/lap)*lap:s;
+    draw(f,fanPose(f,pass,now),dist<(compact?25:144));
    }
   }
   for(const batch of parts){

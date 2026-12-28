@@ -15,8 +15,9 @@ const da={
 ,
  'Roubaix / The Hell of the North':'Roubaix / Helvedet i nord',
  'Choose your race':'Vælg løb','Team':'Hold','Rider':'Rytter','Weather':'Vejr','Graphics':'Grafik',
+ 'Morning sun':'Morgensol','Sun after rain':'Sol efter regn',
  'Changing skies':'Skiftende vejr','Sunny and dry':'Solrigt og tørt','Overcast':'Overskyet','Heavy rain':'Kraftig regn',
- 'Full detail':'Alle detaljer','Handheld':'Håndholdt','Help me pedal and follow wheels':'Hjælp mig med at træde i pedalerne og ligge på hjul',
+ 'Full detail':'Alle detaljer','Handheld':'Håndholdt','Handheld + shadows':'Håndholdt + skygger','Help me pedal and follow wheels':'Hjælp mig med at træde i pedalerne og ligge på hjul',
  'Start race':'Start løb','Loading the course…':'Indlæser ruten…',
  'D-pad ↑ ↓ to move · ← → to change · A to select · Menu to start':'Styrekryds ↑ ↓ flyt · ← → skift · A vælg · Menu start',
  'Energy':'Energi','Chase':'Bagfra','High':'Oppefra','Peloton':'Feltet','Brake':'Brems','Ride':'Træd',
@@ -44,6 +45,7 @@ const da={
  'Assist off · Hold Y or R2 to ride. Release to coast and recover.':'Hjælp slået fra · Hold Y eller R2 nede for at træde. Slip for at spare kræfter.',
  ' Sprint uses the blue bar.':' Sprint bruger den blå bjælke.',
  'View · ':'Visning · ','. Switch to ':'. Skift til ','Draft  ':'I læ  ','Leading':'I front','In the wind':'I vinden',' left  ·  ':' tilbage  ·  ',
+ 'Right turn · velodrome gate':'Højresving · gennem porten','Right onto the track':'Til højre ind på banen','Avenue Fleming · run-in':'Avenue Fleming · mod banen',
  'Velodrome · final lap':'Velodrom · sidste omgang','Velodrome · bell ahead':'Velodrom · snart klokkeringning',
  ' in ':' om ','Roubaix · velodrome ahead':'Roubaix · snart på velodromen','Finish ahead':'Snart i mål',
  'Ease off and recover':'Sæt tempoet ned og spar kræfter','Release Sprint to recharge':'Slip Sprint for at genvinde kræfter',
@@ -67,7 +69,7 @@ export function languages(select,refresh){
  const camera=document.getElementById('camera'),title=camera.title;
  function apply(){
   document.documentElement.lang=language;
-  document.title=t('Roubaix / The Hell of the North');
+  document.title=t('Roubaix / The Hell of the North')+' · v12';
   camera.title=t(title);
   for(const [node,key,original] of nodes)node.data=language==='da'?original.replace(original.trim(),t(key)):original;
  }

@@ -1,3 +1,4 @@
+import {roadMirror} from './reflections.js';
 import {peloton} from './peloton.js';
 import {kneeFlex,finish,polish} from './equipment.js';
 import {atmosphere} from './weather.js';
@@ -14,10 +15,11 @@ function bunch(scene,world,course){
  const kit=0x2299ff,trim=0xff9933;
  const model=createCyclist(kit,trim),parts=[];
  const shadow=new T.Mesh(new T.PlaneGeometry(1.23,2.58),new T.MeshBasicMaterial({map:world.images.shadow,transparent:true,depthWrite:false,opacity:.73}));
+ const footprints=[shadow];
  shadow.rotation.x=-Math.PI/2;shadow.position.y=.013;model.group.add(shadow);
  for(const z of [-.52,.52]){
   const contact=shadow.clone();contact.scale.set(.19,.28,1);
-  contact.position.set(0,.022,z);model.group.add(contact);
+  contact.position.set(0,.022,z);model.group.add(contact);footprints.push(contact);
  }
  const meshes=new Map(),plates=new Map(),shorts=new Map();
  function number(r){
@@ -77,12 +79,20 @@ function bunch(scene,world,course){
     model.group.position.y+=.5*(front+rear)+.003*Math.sin(29*r.x);
     rise+=(front-rear)/1.04;
    }
-   model.group.rotation.set(-Math.atan(rise),a,-Math.atan(bank)+Math.sin(angle)*(r.sprint?.082:.023),'YXZ');
+   // Aim the frame into the corner around the tyre contact, including
+   // the two right turns before the left-hand laps.
+   const turn=r.m>=course.event.track-240?(world.at(r.x+1.5).a-world.at(r.x-1.5).a)/3:0;
+   const lean=turn?T.MathUtils.clamp(Math.atan(turn*r.v*r.v/9.81),-.43,.43):Math.atan(bank);
+   const roll=-lean+Math.sin(angle)*(r.sprint?.082:.023);
+   model.group.rotation.set(-Math.atan(rise),a,roll,'YXZ');
+   const contactRoll=-Math.atan(bank)-roll;
+   model.group.updateMatrix();
+   if(d<(compact?29:44))pack.reflect(r,model.group.matrix,angle);
    if(r!==race.player && (wide||d>(compact?4:photo?11:8))){
-    model.group.updateMatrix();
-    pack.add(r,model.group.matrix,angle,d>(compact?15:30));
+    pack.add(r,model.group.matrix,angle,d>(compact?15:30),contactRoll);
     continue;
    }
+   for(const footprint of footprints)footprint.rotation.set(-Math.PI/2,0,contactRoll,'ZXY');
    model.update(angle,r.v,r.x,r.sprint,r.bib%13);model.group.updateMatrixWorld(true);
    {
     const plate=number(r);plate.visible=true;
@@ -132,7 +142,7 @@ export function display(canvas,labels){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
  renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.55));
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
- const expose=lens(renderer);
+ const expose=lens(renderer),reflect=roadMirror(renderer);
  let lastRace,lastView;
  const camera=new T.PerspectiveCamera(54,1,.09,500);
  function resize(){
@@ -156,6 +166,7 @@ export function display(canvas,labels){
   const hemi=new T.HemisphereLight(0xf6faff,0xa69b85,2.12);scene.add(hemi);
   scene.add(new T.DirectionalLight(0xd8ebff,.31).translateX(7).translateY(4).translateZ(-8));
   sun=new T.DirectionalLight(0xfff2de,1.58);scene.add(sun,sun.target);
+  for(const light of scene.children)if(light.isLight)light.layers.enable(1);
   sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
   Object.assign(sun.shadow.camera,{left:-42,right:42,top:42,bottom:-42,near:1,far:181});
   sun.shadow.normalBias=.025;sun.shadow.bias=-.000105;
@@ -167,7 +178,14 @@ export function display(canvas,labels){
   const ratio=compact?Math.min(.83,1080/innerWidth):Math.min(window.devicePixelRatio,1.55);
   if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);
   if(course!==race.course)setup(race.course);
-  renderer.shadowMap.enabled=!compact;
+  renderer.shadowMap.enabled=!compact||!!race.shadows;
+  // Retain the Handheld render scale and rider LOD with an optional
+  // smaller shadow map. Photo mode keeps the full 2048 px map.
+  const extent=compact?1024:2048;
+  if(renderer.shadowMap.enabled&&sun.shadow.mapSize.x!==extent){
+   sun.shadow.map?.dispose();sun.shadow.map=null;
+   sun.shadow.mapSize.set(extent,extent);
+  }
   world.climate.compact.value=compact?1:0;
   const wide=view===3||!!view.peloton;
   const p=race.player,s=p.x,l=p.lane,preview=view===-1;
@@ -196,6 +214,7 @@ export function display(canvas,labels){
   const focus=world.at(s+7).pos;
   light(race,focus,world.at(s+20).pos);
   world.update(s,camera,wide||!!view.high);draw(race,preview,typeof view==='object',wide,camera.position);
+  reflect(scene,camera,world,s,compact);
   if(compact)renderer.render(scene,camera);else expose(scene,camera,distance,portrait);
   if(!preview&&typeof view!=='object')labels?.(race,camera,world.at);
  }

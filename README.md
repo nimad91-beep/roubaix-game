@@ -2,6 +2,32 @@
 
 A playable 3D cycling prototype. Start with **Lidl–Trek / Mads Pedersen**, turn on riding assistance, and try the one-minute Roubaix velodrome sprint. Move sideways to find clear road before sprinting. Sit close behind a wheel to conserve energy. The blue bar is a short burst reserve. Release Sprint to refill it.
 
+## Roubaix 12 · lighting checkpoint
+
+[Download the offline game](https://github.com/nimad91-beep/roubaix-game/raw/refs/tags/v12/builds/Roubaix-12.html) and open it in a WebGL 2 browser. This tag is a work in progress. [Roubaix 11](https://github.com/nimad91-beep/roubaix-game/releases/tag/release-11) remains the public release.
+
+- Choose **Arenberg challenge → Sun after rain** to see a low sun, reflected riders and roadside trees on the approach. Try **Morning sun** for a dry surface, or **Heavy rain** for standing water. The glossy layer projects a simplified nearby scene onto the local road plane. Its accuracy falls off on steep changes in grade.
+- **Handheld** uses a 320-pixel-wide reflection buffer. **Handheld + shadows** adds a 1024-pixel directional shadow map. **Full detail** uses a wider 576-pixel reflection buffer and a 2048-pixel shadow map. These presets still need testing on a physical Steam Deck.
+- Look for new spring foliage, hedges, orchards and varied parcels in the countryside. The two additional plant atlases are generated artwork bundled into the offline file.
+- Choose **Velodrome sprint** for the last kilometre. The approach now has two right turns, a short chute and a merge onto the back straight. The bell comes 300 m after entry and the last lap is 500 m. The [2024 finish map](https://d3g42de5vbfx19.cloudfront.net/races/roadbooks/2024_Paris-Roubaix_Women.pdf#page=8) and [Cyclingstage route](https://cdn.cyclingstage.com/images/paris-roubaix/2024/route.gpx) informed the layout. Corner radii and buildings are illustrative.
+
+Rebuild with `node scripts/offline.mjs` after installing `esbuild` and `three@0.160.0` with `npm install --no-save`. Run the following from the repository root.
+
+```sh
+node scripts/routes-test.mjs
+node scripts/arena.mjs
+node scripts/fields.mjs
+node scripts/gloss.mjs
+node scripts/pavement.mjs
+LONG=1 node race/test.mjs
+python scripts/candidate.py builds/Roubaix-12.html
+python scripts/ride.py builds/Roubaix-12.html captures gate turn bell fields woodland wet 164115-0-gold
+```
+
+The Python checks need Playwright and Chromium. The comparison script instruments an in-memory copy of the bundled renderer at fixed race distances. Set `GROUP=pack` for the whole field, `GROUP=sprint` to ride from the start of the final kilometre, and `FRAMES=4` to step forward at 50 ms intervals. `DECK=1` selects Handheld, `DECK=2` adds shadows and `DECK=0` selects Full detail. Developer timings include a blocking WebGL readback. The standalone game has no comparison hooks.
+
+Open checks include the reported horizontal bars on real Deck hardware, shadows and spectator transitions in motion, and the cost of reflections in rain. Recheck these before considering a public release.
+
 ## Roubaix 11
 
 [Download the standalone HTML](https://github.com/nimad91-beep/roubaix-game/raw/refs/tags/release-11/builds/Roubaix-11.html) and open it in a WebGL 2 browser. Choose **English** or **Dansk** beside the race date. The browser remembers the language when local storage is available.

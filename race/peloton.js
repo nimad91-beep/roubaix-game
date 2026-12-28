@@ -171,24 +171,26 @@ export function peloton(scene,world,course){
  const shirt=jerseyMaterial(atlas,world.climate),flat=jerseyMaterial(null,world.climate);
  const shadow=new T.MeshBasicMaterial({map:world.images.shadow,transparent:true,opacity:.71,depthWrite:false});
  const batches=[];
- function rig(far){
+ function rig(far,mirror=false){
   const parts=ridingParts(far),meshes={};
   for(const [key,g] of Object.entries(parts)){
    const size=field.length*(key==='body'||key==='bike'?1:2);
    const inst=new T.InstancedMesh(g,key==='body'?shirt:flat,size);
    inst.frustumCulled=false;inst.receiveShadow=true;
-   inst.castShadow=key!=='foot';inst.count=0;
+   if(mirror)inst.layers.set(1);
+   inst.castShadow=!mirror&&key!=='foot';inst.count=0;
    for(const name of ['skinTone','kitColor','trimColor','frameColor','badge']){
     const dim=name==='badge'?2:3;
     g.setAttribute(name,new T.InstancedBufferAttribute(new Float32Array(size*dim),dim));
    }
    meshes[key]=inst;batches.push(inst);scene.add(inst);
   }
+  if(mirror)return meshes;
   const shade=new T.InstancedMesh(new T.PlaneGeometry(1.35,2.52).rotateX(-Math.PI/2),shadow,field.length);
   shade.frustumCulled=false;shade.count=0;meshes.shade=shade;batches.push(shade);scene.add(shade);
   return meshes;
  }
- const middle=rig(false),far=rig(true);
+ const middle=rig(false),far=rig(true),reflection=rig(true,true);
  const transform=new T.Matrix4(),local=new T.Matrix4(),root=new T.Matrix4();
  const pivot=new V(0,.76,.54),hip=new V(),offset=new V();
  function place(inst,palette){
@@ -207,11 +209,11 @@ export function peloton(scene,world,course){
   local.set(norm/length,dx,0,x0,-dx*cy/length,dy,-sz,y0,-dx*sz/length,dz,cy,z0,0,0,0,1);
   place(mesh,palette);
  }
- function add(r,pose,angle,distant){
-  const m=distant?far:middle,p=palettes.get(r.bib);
+ function add(r,pose,angle,distant,contactRoll=0){
+  const m=distant===reflection?reflection:distant?far:middle,p=palettes.get(r.bib);
   root.copy(pose);
   local.identity();place(m.bike,p);
-  local.makeTranslation(0,.017,0);place(m.shade);
+  if(m.shade){local.makeRotationZ(contactRoll).setPosition(0,.017,0);place(m.shade)}
   const tilt=.006*Math.sin(2*angle)+(r.sprint?.069:0);
   // Compress the one-piece distance rig about the hoods to match
   // the close rider’s silhouette. Solve the legs from the unscaled hip.
@@ -245,6 +247,7 @@ export function peloton(scene,world,course){
  return {
   reset(){for(const mesh of batches)mesh.count=0},
   add,
+  reflect:(r,pose,angle)=>add(r,pose,angle,reflection),
   finish(){
    for(const mesh of batches){
     mesh.visible=mesh.count>0;

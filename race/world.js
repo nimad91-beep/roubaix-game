@@ -1,10 +1,13 @@
+import {planting} from './planting.js';
+import {arena} from './arena.js';
+import {approachHeading,approachBlend,bend,banking,runIn,lap} from './velodrome.js';
 import {textureOrigin,smoothRows} from './ribbons.js';
 import {pavingType,stoneMaterials,asphalt} from './pavement.js';
 import {chips,vergeMaterial} from './shoulder.js';
 import {supporters,fanRow} from './supporters.js';
 import {barrier,galvanized,raceFlags} from './barrier.js';
-import {climate} from './weather.js';
-import {plot,farms} from './farms.js';
+import {climate,surface,daylight} from './weather.js';
+import {plot,farms,stations,profile} from './farms.js';
 import {spring} from './spring.js';
 import {verge,branchwork,meadow,camper} from './roadside.js';
 import * as T from 'three';
@@ -29,16 +32,16 @@ export function pavingHeight(d,l,half){
 }
 export function path(c){
  const {heading,slope,track}=c.event;
- const ring=c.at(track),start=Math.floor(Math.min(c.at(c.start),ring))-160;
+ const ring=c.at(track),first=Math.floor(Math.min(c.at(c.start),ring-runIn))-160;
+ // Put the tangent point on an exact sample, including when the preceding
+ // express section ends between two physical metres.
+ const start=Number.isFinite(ring)?ring-Math.ceil(ring-first):first;
  const n=Math.ceil(c.goal+320-start),entry=Math.min(n,Math.ceil(ring-start));
  const angles=new Float64Array(n),grades=new Float64Array(n);
  const limit=.048;
  for(let j=0;j<entry;j++){
   const m=c.metres(start+j);
-  // Complete the stadium access turn on the approach, so the first
-  // straight is tangent to the GPX oval instead of its entry junction.
   let a=-heading(m);
-  if(m>track-80)a=mix(-heading(track-80),-heading(track+25),clamp((m-track+80)/72,0,1));
   // March GPX predates the Arenberg chicane. Approximate the late diversion
   // with a smooth right-left excursion returning to the forest axis.
   if(c.event===paris&&m>164300&&m<164400){
@@ -78,13 +81,18 @@ export function path(c){
   for(let k=-5;k<=5;k++)sum+=(6-Math.abs(k))*raw[clamp(j+k,0,entry-1)];
   angles[j]=sum/36;
  }
- // André-Pétrieux. 500 m lap, two 100 m straights and two 150 m bends.
- // Ease into constant curvature over 20 m. Each half-lap turns exactly π,
- // with the bell (300 m after entry) and finish centred on the same straight.
- const curve=d=>clamp((85-Math.abs(d%250-175))/20,0,1)
-                  +clamp((10-d%250)/20,0,1);
- for(let j=entry;j<n;j++){
-  angles[j]=angles[j-1]+Math.PI/150*curve(start+j-ring-.5+250);
+ if(entry<n){
+  // Keep the access turns independent of GPS smoothing. Use the same
+  // unwrapped orientation branch as the incoming street.
+  const ref=angles[entry-72];
+  const yaw=ref+wrap(-heading(track+25)+Math.PI-ref)-Math.PI;
+  for(let j=entry-98;j<entry;j++){
+   const d=j-entry;
+   angles[j]=mix(angles[j],approachHeading(d,yaw),approachBlend(d));
+   grades[j]*=clamp((-d-25)/35,0,1);
+  }
+  angles[entry]=yaw;
+  for(let j=entry+1;j<n;j++)angles[j]=angles[j-1]+Math.PI/150*bend(j-entry-.5);
  }
  let x=0,y=0,z=0;
  const pts=[];
@@ -96,7 +104,7 @@ export function path(c){
  return (s,l=0,up=0)=>{
   const t=clamp(s-start,0,pts.length-1.001),i=Math.floor(t),u=t-i,p=pts[i],q=pts[i+1];
   const a=mix(p[3],q[3],u),d=s-ring;
-  const bank=d<0?0:Math.min(1,d/22)*(.05+.22*curve(d));
+  const bank=banking(d);
   return {a,bank,pos:new V(mix(p[0],q[0],u)-Math.cos(a)*l,mix(p[1],q[1],u)+up+clamp(l+3.5,0,7)*bank,mix(p[2],q[2],u)+Math.sin(a)*l)};
  };
 }
@@ -106,8 +114,9 @@ export function landscape(scene,c){
  function mat(id,color,map,extra={}){
   return mats[id]??=new T.MeshStandardMaterial({color,map:map||null,side:T.DoubleSide,...extra});
  }
+ const ring=c.at(track),venue=Number.isFinite(ring)&&ring<c.goal+260;
  const air=climate();
- images.sky.repeat.x=-1;
+
  images.wall.repeat.set(4.5,4.7);images.roof.repeat.set(2.6,2.1);
  images.bark.repeat.set(.92,3.8);
  images.brickN.repeat.copy(images.wall.repeat);images.tileN.repeat.copy(images.roof.repeat);
@@ -118,24 +127,22 @@ export function landscape(scene,c){
    #include <begin_vertex>
    skyView=mat3(modelMatrix)*position;
   `);
-  shader.fragmentShader='varying vec3 skyView; uniform vec3 sunRay,hazeColor; uniform sampler2D day; uniform float skyMix,elapsed;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
-   vec3 ray=normalize(skyView);
-   float facing=max(0.,dot(ray,sunRay));
-   // Keep the solar disc fixed in the fair panorama. A separate layer of
-   // overcast follows the front and masks the low-angle scattered light.
-   vec3 fair=texture2D(day,vMapUv+vec2(0.,.019)).rgb;
-   vec3 storm=texture2D(map,vMapUv+vec2(.00062*elapsed,0.)).rgb*.87;
-   vec3 light=mix(fair,storm,skyMix);
-   float glow=.19*pow(facing,6.)+.49*pow(facing,53.)+2.8*pow(facing,1600.);
-   light+=vec3(1.,.86,.66)*glow*(1.-skyMix);
-   diffuseColor.rgb=mix(hazeColor,light,smoothstep(.507,.585,vMapUv.y));
+  shader.fragmentShader=`
+   varying vec3 skyView;
+   uniform vec3 sunRay,hazeColor;
+   uniform sampler2D day;
+   uniform float skyMix,elapsed,amber;
+   ${daylight}
+  `+shader.fragmentShader.replace('#include <map_fragment>',`
+   diffuseColor.rgb=skyRadiance(normalize(skyView),day,map,0.);
   `);
  };
  scene.add(sky);
  const banner=t=>mats[t]||mat(t,0xffffff,label(t));
  const stones=stoneMaterials(images,air);
- const road=asphalt(images,air);
- const trackMat=mat('track',0xffffff,images.concrete);
+ const road=asphalt(images,air),drive=asphalt(images,air,false);
+ const trackMat=mat('track',0xeee8df,images.concrete,{roughness:.43,normalMap:images.tarN,normalScale:new T.Vector2(.11,.11)});
+ surface(trackMat,images,air,false,'concrete');
  const flags=raceFlags(air);
  const panel=barrier(),distantPanel=barrier(true),zinc=galvanized();
  const rail=mat('rail',0x999b97),white=mat('white',0xfffdf1),black=mat('black',0x202428);
@@ -143,8 +150,7 @@ export function landscape(scene,c){
  const animateFans=supporters(scene,images,air);
  const people=mat('people',0xffffff,null,{vertexColors:true,side:T.FrontSide});
  const branch=branchwork(),trunk=new T.CylinderGeometry(.61,1,1,8);
- const foliage=mat('crown',0xb6cf93,images.crown,{alphaTest:.47});
- const leaves=mat('leaves',0xb4cd8a,images.crown,{alphaTest:.38});
+ const plant=planting(images,air,at);
  const wood=mat('wood',0x948e87,images.bark);
  const tufts=[meadow(330),meadow(112),meadow(222)],van=camper();
  const rape=verge(83,true);
@@ -154,32 +160,54 @@ export function landscape(scene,c){
  const roof=mat('roof',0xb7a69d,images.roof,{normalMap:images.tileN});
  const slate=mat('slate',0x4c5560);
  const plinth=mat('plinth',0x726556);
- const hedge=mat('hedge',0x50602c,images.grass);
  const pole=mat('pole',0x635746);
  const tower=new T.CylinderGeometry(.76,1,1,22);
  const cone=new T.ConeGeometry(1,1,20);
  const field=color=>mat('grass'+color,new T.Color(color).multiplyScalar(2.4),images.turf);
- const fieldBand=farms(images);
+ const fieldBand=farms(images,air);
  const rows=mat('rows',0xe8fbd4,images.leafy_grass,{vertexColors:true,normalMap:images.leafy_grassN,normalScale:new T.Vector2(.55,.55)});
  const wire=mat('wire',0x64594c);
  const rubble=chips(),margin=vergeMaterial(images,air);
  const shoulder=mat('earth',0xe8dfce,images.earth);
- function make(n){
-  const begin=n*40,end=begin+40,r=rng(n+895),group=new T.Group(),batches=new Map(),ribbons=new Map();
-  function obj(geo,m,s,l,h,w,height,depth=1,angle=0,tilt=0,pitch=0){
+ function make(key){
+  const stadium=key==='oval',n=stadium?7811:key;
+  const begin=stadium?ring:n*40,end=stadium?ring:Math.min(begin+40,ring);
+  const r=rng(n+895),group=new T.Group(),batches=new Map(),ribbons=new Map();
+  function obj(geo,m,s,l,h,w,height,depth=1,angle=0,tilt=0,pitch=0,along=0){
    const {pos,a}=at(s,l,h),key=geo.id+'_'+m.id;
+   if(along){pos.x+=along*Math.sin(a);pos.z+=along*Math.cos(a)}
    if(!batches.has(key))batches.set(key,{geo,m,ms:[]});
    batches.get(key).ms.push(new T.Matrix4().compose(pos,new T.Quaternion().setFromEuler(new T.Euler(pitch,a+angle,tilt,'YXZ')),new V(w,height,depth)));
   }
-  const plants=rng(113*n+251);
+  const plants=rng(113*n+251),flora=plant(n),habitat=rng(n*709+815);
   const variants=rng(n*3187+9819);
-  function sapling(s,l,h,angle,kind=0){
-   const w=[.54,.285,.78][kind]*h;
+  // The park and avenues have their own level aprons. Farmland follows
+  // the same sampled cross section as the field mesh, also on tight bends.
+  function soil(s,l){
+   if(stadium||s>=ring-runIn)return 0;
+   return profile(s,Math.sign(l),at).height(Math.abs(l)-width(c.metres(s))/2-.44);
+  }
+  function plantTree(s,l,h,angle,kind){
+   const y=soil(s,l);
+   if(y!==null)flora.tree(s,l,h,angle,kind,y-.24);
+  }
+  function sapling(s,l,h,angle,kind=0,along=0){
+   // Leave poplars in small groups. Mix mature specimens with the more
+   // open spring forms and use independent placement and detailing seeds.
+   const big=habitat(),base=soil(s,l);
+   if(base===null)return;
+   if(big>.49&&kind!==1){
+    const type=big<.68?0:big<.88?1:3;
+    flora.tree(s,l,h*(type===1?.92:.72),angle,type,base-.29,along);
+    return;
+   }
+   const w=[.54,.285,.78][kind]*h*(.8+.43*habitat());
    const col=boughs[Math.floor(variants()*3)];
-   obj(trees[kind],col,s,l,h/2-.63,w,h,1,angle);
-   obj(trees[kind],col,s,l,h/2-.63,w*.92,h,1,angle+Math.PI*.5);
+   obj(trees[kind],col,s,l,base+h/2-.33,w,h,1,angle,0,0,along);
+   obj(trees[kind],col,s,l,base+h/2-.33,w*.92,h,1,angle+Math.PI*.5,0,0,along);
   }
   group.userData.fans=[];
+  if(stadium)group.userData.lap=lap;
   function fansAt(s,l,k,y,grand=false){
    const pitch=k*Math.PI/2;
    const first=Math.abs(Math.floor(s/4)+k*5+(grand?3:0))%4;
@@ -194,12 +222,17 @@ export function landscape(scene,c){
    }
   }
   function oak(s,l,h){
-   const w=.4*h,theta=r()*3;
-   obj(trunk,wood,s,l,h*.228-.4,h*.014,h*.49,h*.015,theta,.014*(r()-.5));
-   obj(branch,people,s,l,-.28,w*.65,h*.66,w*.65,theta);
+   const w=.4*h,theta=r()*3,base=soil(s,l);
+   if(base===null)return;
+   obj(trunk,wood,s,l,base+h*.228-.4,h*.014,h*.49,h*.015,theta,.014*(r()-.5));
+   obj(branch,people,s,l,base-.28,w*.65,h*.66,w*.65,theta);
+   if(habitat()<.46){
+    flora.tree(s,l,h,theta,habitat()<.55?1:0,base-.31);
+    return;
+   }
    for(let axis=0;axis<2;axis++){
     const angle=theta+axis*1.57;
-    obj(trees[axis===0||Math.cos(s*4)>-.24?0:2],boughs[axis===0&&Math.sin(s)>.42?0:1+axis],s,l,h*.5-.47,h*(.36+r()*.13),h,1,angle);
+    obj(trees[axis===0||Math.cos(s*4)>-.24?0:2],boughs[axis===0&&Math.sin(s)>.42?0:1+axis],s,l,base+h*.5-.26,h*(.36+r()*.13),h,1,angle);
    }
   }
   function building(s,k,l,height,style,pub=false){
@@ -306,17 +339,35 @@ export function landscape(scene,c){
     }
    }
   }
-  const cuts=[begin,end,...SECTORS.flatMap(s=>[c.at(s.start),c.at(s.end)]),c.at(track)].filter(s=>s>=begin&&s<=end);
+  if(stadium)arena({ring,at,obj,strip,box,plane,trunk,mat,flags,trackMat,images,
+    fans:group.userData.fans,fansAt,sapling,r,slate,white,brick,glass,cream,rail});
+  const cuts=[begin,end,ring-runIn,ring-24,...SECTORS.flatMap(s=>[c.at(s.start),c.at(s.end)]),c.at(track)].filter(s=>s>=begin&&s<=end);
   for(let i=begin+2;i<end;i+=2)cuts.push(i);
   cuts.sort((a,b)=>a-b);
   for(let j=1;j<cuts.length;j++){
    const s=cuts[j-1],t=cuts[j];if(t-s<.0001)continue;
-   const m=c.metres((s+t)/2),sec=sector(m),stadium=m>=track;
+   const m=c.metres((s+t)/2),sec=sector(m),approach=s>=ring-runIn;
    const a=width(c.metres(s))/2,b=width(c.metres(t))/2;
-   if(!stadium&&sec?.stars){
+   if(sec?.stars){
     paving(s,t,a,b,stones[pavingType(sec,c.event.finish)]);
-   }else strip(stadium?trackMat:road,s,t,-a,a,-b,b,9);
+   }else{
+    // At the last corner the asphalt runs underneath the open concrete
+    // apron. Both are level here. A small vertical separation prevents
+    // coplanar faces at the oblique junction.
+    const inset=s>=ring-24?-.018:0;
+    strip(approach?drive:road,s,t,-a,a,-b,b,9,inset,inset);
+   }
    for(let k of [-1,1]){
+    if(approach){
+     if(s<ring-24){
+      strip(shoulder,s,t,k*a,k*(a+.45),k*b,k*(b+.45),2,0,-.021,0,.24);
+      strip(mat('service',0xd1caba,images.tarmac),s,t,k*(a+.45),k*(a+5.9),k*(b+.45),k*(b+5.9),4,-.021,-.085,0,1.35);
+      strip(field(0x788f56),s,t,k*(a+5.9),k*(a+10),k*(b+5.9),k*(b+10),4,-.085,-.62);
+     }else{
+      strip(mat('service',0xd1caba,images.tarmac),s,t,k*a,k*(a+4.4),k*b,k*(b+4.4),4,-.021,-.085);
+     }
+     continue;
+    }
     // Underlap the displaced outer stones so daylight cannot leak through the verge.
     if(sec?.stars)strip(shoulder,s,t,k*(a-.23),k*(a+.06),k*(b-.23),k*(b+.06),2,-.091,-.045,0,.15);
     // Connect differently displaced cobble and asphalt cross sections
@@ -329,31 +380,19 @@ export function landscape(scene,c){
      }
     }
     strip(sec?.stars?margin:shoulder,s,t,k*a,k*(a+.44),k*b,k*(b+.44),2,sec?.stars?-.045:0,-.05,0,.24);
-    const edge=stadium?12:9;
-    if(stadium){
-     strip(field(0x719454),s,t,k*(a+.44),k*edge,k*(b+.44),k*edge,7,-.05,-.28);
-     if(k<0)strip(field(0x77975a),s,t,-12,-62,-12,-62,9,-.28,-.35);
-    }else{
+    {
      // Use the same height function on both sides of each 40 m boundary.
      // Keep the road level independent of the surrounding drainage banks.
      if(!ribbons.has(rows))ribbons.set(rows,{p:[],uv:[],i:[],colors:[]});
      const data=ribbons.get(rows),lines=[];
-     const stations=[0,.42,1.05,1.48,2.1,2.74,3.8,5.4,7,9,12,16,21,28,37,48,62,81,104,132];
      for(const [d,half] of [[s,a],[t,b]]){
-      // Only the inside of a turn folds back on itself. Keep fields
-      // beyond the outside verge so the sky cannot show underneath.
-      const bend=-k*(at(d+12).a-at(d-12).a);
+      const cross=profile(d,k,at);
       mark(data,d,7);
-      const far=1-.86*clamp((bend-.09)*3.3,0,1);
-      const level=Math.sin(d*.061+1.9*k)*.11+.074*Math.cos(d*.17);
-      const depth=.35+.26*Math.sin(d*.027+k)**2;
-      const shape=[-.05,.01+level*.24,.041+level*.55,-.11,-depth,-.13,-.055+level,-.14+level,-.16+level];
       const swale=[0x8c9248,0x717e39,0x788e3e,0x617b34,0x423e22,0x49642b,0x82934a];
       const line=[];lines.push(line);
       for(let j=0;j<stations.length;j++){
-       const x=stations[j],l=half+.44+Math.min(x,9)+Math.max(0,x-9)*far;
-       const ripple=.58*Math.sin(d*.023+k+x*.104)+.41*Math.cos(d*.056-x*.12);
-       const y=shape[j]??(-.19+level+clamp((x-8)/28,0,1)*(ripple*1.6-.015*x));
+       const x=stations[j],l=half+.44+cross.offset(x);
+       const ripple=cross.ripple(x),y=cross.y(j);
        const {pos}=at(d,k*l,y);
        if(x>=3.8)line.push({pos,d,x:l-half-.44});
        if(x>3.8)continue;
@@ -370,7 +409,8 @@ export function landscape(scene,c){
    }
   }
   for(let s=begin;s<end;s+=4){
-   const m=c.metres(s),sec=sector(m),stadium=m>=track,edge=width(m)/2;
+   const m=c.metres(s),sec=sector(m),approach=s>=ring-runIn,edge=width(m)/2;
+   if(s>=ring-24)continue;
    const forest=c.event===paris&&m>164190&&m<166850,city=(c.event!==paris&&m>225450&&m<225760)||m<1600||m>c.event.finish-4700||(!sec&&m%8700<510);
    if(c.event!==paris&&m>=225600&&m<226200){
     for(const side of [-1,1]){
@@ -381,38 +421,49 @@ export function landscape(scene,c){
    if(sec?.stars&&c.event===paris&&m>184000&&m<252900&&Math.sin(s*1.72)>.04){
     obj(tufts[0],blade,s,.024*Math.sin(s),-.008,.21,.048,2.4);
    }
-   const fans=stadium||forest||sec&&(m-sec.start<140||sec.end-m<120||Math.sin(m*.031)>.58)||city;
+   const fans=forest||sec&&(m-sec.start<140||sec.end-m<120||Math.sin(m*.031)>.58)||city;
    for(let k of [-1,1]){
-    if(stadium&&k<0)continue;
     if(fans){
      const l=k*(edge+.51);
-     if(!stadium){
-      for(const d of [s-1,s+1]){
+     for(const d of [s-1,s+1]){
        // Fit both ends to the actual verge, including flared sector entrances.
        const offset=x=>k*(edge+clamp(width(c.metres(x))*.5-edge,-.09,.09)+.52+.025*Math.sin(x*1.4+k));
        const p=at(d-1,offset(d-1)).pos,q=at(d+1,offset(d+1)).pos;
        const delta=q.sub(p);
        const yaw=Math.atan2(delta.x,delta.z)-at(d).a;
-       const foot=city?.091:-.05;
+       const foot=approach?-.012:city?.091:-.05;
        const pitch=-Math.atan2(delta.y,Math.hypot(delta.x,delta.z));
        const lean=.016*Math.sin(d+k);
        obj(panel,zinc,d,offset(d),foot,1,1,delta.length()/2,yaw,lean,pitch);
        if(d>s&&sec&&(forest||Math.sin(s*.023)>.38)&&Math.sin(s*.191+1.15*k)>.77){
         obj(flags.draped[Math.cos(s+k)>0?0:1],flags.railCloth,d,offset(d),foot,1,1,1,yaw+(k<0?Math.PI:0),lean*k,pitch*k);
        }
-      }
-     }else obj(plane,banner('ROUBAIX    ◆    HAUTS-DE-FRANCE'),s,l,.52,4.1,1,1,Math.PI/2);
-     const ground=city&&!stadium?.09:-.045;
+     }
+     const ground=city&&!approach?.09:-.045;
      group.userData.fans.push(...fanRow(at,s,l,k,ground));
      fansAt(s,l+k*.85,k,ground);
-     if(stadium||forest||r()<.32)fansAt(s+.21,l+k*1.19,k,stadium?.52:.075,true);
+     if(forest||r()<.32)fansAt(s+.21,l+k*1.19,k,.075,true);
      if(r()<.105){
       obj(box,black,s,l+k*.93,1.75,.035,3.8,.035);
       const nation=c.event===paris&&r()<.5?1:0;
       obj(flags.flying[nation],flags.poleCloth,s,l+k*.93,3.37,1,1,1,(k===1?Math.PI:0)+.23);
      }
     }
-    if(city&&!stadium){
+    if(approach){
+     // The last avenue opens into the sports park. No terraces or street
+     // furniture may continue through the oval or close off its entrance.
+     if(s<ring-75&&s%12===0)sapling(s,k*(7.3+r()*2.9),9+r()*6,r()*3,Math.floor(r()*3));
+     if(s<ring-116&&s%32===0){
+      obj(box,black,s,k*5.45,3.55,.09,7.23,.09);
+      obj(box,black,s,k*4.86,7.1,1.21,.084,.093);
+      obj(box,cream,s,k*4.14,7.03,.75,.13,.36);
+     }
+     if(s<ring-185&&s%8===0&&k<0)building(s,k,13,6.53,2);
+     if(s<ring-98&&s%16===0&&k>0){
+      obj(box,slate,s,8.94,.85,.059,2.1,16.15);
+      for(const sign of [-1,1])obj(box,rail,s+sign*7.9,8.91,.83,.082,2.52,.083);
+     }
+    }else if(city){
      obj(box,slab,s,k*(edge+1.55),-.08,3.05,.34,4.14);
      if(s%8===0){
       const formal=m<390&&c.event===paris;
@@ -423,7 +474,7 @@ export function landscape(scene,c){
       obj(box,black,s,k*4.86,5.4,1.21,.084,.093);
       obj(box,cream,s,k*4.14,5.33,.75,.13,.36);
      }
-    }else if(!stadium){
+    }else{
      const tuft=()=>tufts[Math.floor(plants()*3)];
      const height=.18+r()*.32;
      obj(tuft(),blade,s,k*(edge+.86),-.068,1.12,fans?.135:height,4.1);
@@ -455,24 +506,35 @@ export function landscape(scene,c){
       }
      }
      if(forest){
-      oak(s+r()*1.6,k*(4.4+r()*2),13+r()*8);
-      obj(plane,leaves,s,k*(6+r()*3),.2+r()*.86,8,1.8+r()*1.7,1,1.25+r()*.7);
-      sapling(s,k*(10+r()*6),14+r()*7,r()*2,Math.floor(r()*3));
-      sapling(s,k*(18+r()*6),19+r()*5,.5,2);
-      if(r()<.6)sapling(s,k*(12+r()*6),14+r()*2,1,1);
-      sapling(s,k*23,17,r()*2,0);
+      const glade=Math.sin(.039*s+k*1.1)+.46*Math.cos(.14*s+2.3*k);
+      if(habitat()>.15+.32*Math.max(0,glade))oak(s+habitat()*2.9,k*(5+habitat()*2.5),12+habitat()*9);
+      flora.hedge(s,k*(6.7+habitat()*2),-.53,6+habitat()*3,1.68+habitat()*2,habitat()<.56?0:3,1.27+habitat()*.64);
+      sapling(s+habitat()*3,k*(10+habitat()*6),13+habitat()*7,habitat()*3,Math.floor(habitat()*3));
+      if(glade<.75)sapling(s,k*(20+habitat()*6),16+habitat()*7,habitat()*3,2);
+      if(habitat()<.46)plantTree(s-1,k*(13+habitat()*6),10+habitat()*6,habitat()*3,habitat()<.66?1:3);
      }else{
-      const gold=plot(s,k,c).type==='flower';
+      const parcel=plot(s,k,c),gold=parcel.type==='flower';
+      const vergeHeight=.36+habitat()*.33;
+      if(habitat()<.74)flora.hedge(s+habitat()*2,k*(edge+1.6+habitat()*.28),-.21,2.4+habitat()*2.7,vergeHeight,4,1.15+habitat()*.74);
       if(gold&&!(sec&&m>212040&&m<212275)&&!(m>244510&&m<244605)){
        obj(rape,blade,s,k*8,-.25,4.1,.98,4.08);
        obj(rape,blade,s,k*12.7,-.34,5.6,.89,4.27);
        obj(rape,blade,s,k*17.8,-.4,5.6,.81,4.26);
+       flora.hedge(s,k*(edge+4.92),-.28,5.9,1.07+habitat()*.28,5,1.38+habitat()*.42);
       }
-      if(Math.sin(m*.013+k*14)>.69&&!gold){
-       obj(plane,leaves,s,k*5,.48,6.5,2.43,1,Math.PI/2);
-       obj(plane,foliage,s,k*5,.59,3.1,2.2,1,.56);
+      const protectedView=(m>244510&&m<244613)||(m>226580&&m<226700);
+      const hedgeLine=Math.sin(s*.023+k*14)+.51*Math.sin(s*.051+1.53*k)+.21*Math.sin(s*.095+k*2);
+      if(hedgeLine>.56&&!gold&&!protectedView&&!fans){
+       const form=parcel.n%3===0?2:habitat()<.61?1:0;
+       flora.hedge(s+habitat()*.98,k*(edge+3.26+habitat()*.77),-.47,4.62+habitat()*2.4,1.2+habitat()*1.61,form,1.16+habitat()*.8);
+       if(habitat()<.67)flora.hedge(s-.75,k*(edge+3.51),-.37,3.5,1.1+habitat()*.81,habitat()<.43?2:0,.14+habitat()*.7);
       }
-      if(r()<.1&&!(m>244515&&m<244613)&&!(m>226610&&m<226700))oak(s,k*(11+r()*20),8+r()*8);
+      if(!protectedView&&!gold){
+       if(parcel.orchard&&s%12===0){
+        // Rows of fruit trees recede across selected parcels only.
+        for(let j=0;j<3;j++)plantTree(s+j*2+habitat()*1.7,k*(13+j*7.5+habitat()),4.4+habitat()*2.1,habitat()*3,2);
+       }else if(habitat()<.095)oak(s+habitat()*1.7,k*(11+habitat()*17),8+habitat()*9);
+      }
       if(s%40===0&&k===1){
        obj(box,pole,s,5.6,3.42,.155,7.07,.15);
        obj(box,slate,s,5.6,6.42,1.29,.108,.13);
@@ -480,47 +542,35 @@ export function landscape(scene,c){
      }
      if(s%8===0){
       if(!forest){
-       obj(plane,leaves,s,k*(38+r()*3),.95,12,4+r()*2,1,Math.PI/2);
-       if(s%112===0){
-        const off=k*(27+r()*7);
-        obj(box,brick,s,off,1.9,10,4.35,15);
-        for(const slope of [-1,1])obj(box,roof,s,off+slope*2.52,5,5.83,.21,15.6,0,slope*.39);
-        obj(box,glass,s-7.55,off,1.68,3.8,3.45,.12);
+       const boundary=plot(s,k,c);
+       const line=edge+.44+3.8+boundary.edge+Math.sin(.046*s+k)*1.46;
+       const base=soil(s,k*line);
+       if(habitat()<.8&&base!==null)flora.hedge(s,k*line,base-.65,8+habitat()*8,3.75+habitat()*3.05,habitat()<.49?3:1,1.24+habitat()*.7);
+       // Patchy windbreaks behind the crop give depth beyond the nearest
+       // hedge, with intermittent rows of Lombardy poplars in the distance.
+       const rear=plants()*19+82+Math.sin(.022*s+k)*8;
+       const contour=soil(s,k*rear);
+       if(contour!==null){
+        const canopy=.35+.45*Math.sin(.014*s+k)+.14*Math.sin(.123*s+2.7*k);
+        if(canopy>-.04)flora.hedge(s,k*rear,contour-.67,20+plants()*10,6.1+plants()*5,3,1.13+plants()*.92);
+        if(canopy>.47||plants()<.24)plantTree(s,k*(rear-3),11+plants()*9,plants()*3,canopy>.74?1:3);
+       }
+       if(s%112===0&&habitat()<.48){
+        const off=k*(27+r()*7),foot=soil(s,off);
+        if(foot===null)continue;
+        obj(box,brick,s,off,foot+1.71,10,4.73,15);
+        for(const slope of [-1,1])obj(box,roof,s,off+slope*2.52,foot+5,5.83,.21,15.6,0,slope*.39);
+        obj(box,glass,s-7.55,off,foot+1.68,3.8,3.45,.12);
        }
       }
-      const height=8+r()*12;
-      sapling(s,k*(46+r()*22),height,.4,Math.floor(r()*3));
+      const horizon=Math.sin(s*.027+1.4*k)-.29*Math.sin(s*.053+k);
+      if(horizon>-.54||habitat()<.24){
+       const height=8+habitat()*10;
+       sapling(s+habitat()*4,k*(46+habitat()*26),height,habitat()*3,Math.floor(habitat()*3));
+       if(horizon>.42)plantTree(s+4,k*(41+habitat()*16),10+habitat()*9,habitat()*3,habitat()<.57?1:0);
+      }
      }
     }
-   }
-   if(stadium){
-    // Repeat the same infield furniture on both passages of the finishing straight.
-    const lap=(s-c.at(track)+200)%500;
-    if(lap<44||lap>451){
-     obj(box,slab,s,-9.6,-.15,12,.28,4.07);
-     obj(plane,banner('PARIS   •   ROUBAIX'),s,-5.56,.52,4.06,.96,1,-Math.PI/2);
-     if(s%8===0){
-      obj(box,cream,s,-13.1,1.23,5.6,2.5,7.97);
-      obj(box,white,s,-13.1,2.85,6.6,.27,8.05,0,.16);
-      obj(box,glass,s,-10.25,1.69,.13,1.14,7.3);
-      fansAt(s,-7.4,-1,0);
-     }
-     for(const k of [10.5,15]){
-      obj(box,slate,s,k,4.25,.148,7.7,.148);
-     }
-     obj(box,slate,s,12,8.14,10.48,.33,4.16,0,.065);
-     obj(box,mat('navy',0x16385f),s,6.94,8.44,.15,.61,4.18);
-     fansAt(s,9.3,1,2.1,true);fansAt(s,10.34,1,2.59,true);
-    }
-    if(lap%124<4){
-     obj(trunk,rail,s,12,8,.206,16,.21);
-     obj(box,slate,s,12,16,2.4,1.34,.4);
-     for(let i=-1;i<2;i++)obj(box,white,s-.24,12+i*.72,16,.61,1.16,.09);
-    }
-    obj(box,slate,s,7,.35,4.8,1,4.2);
-    fansAt(s,6.9,1,1.12,true);
-    fansAt(s,7.8,1,1.66,true);
-    if(s%8===0)sapling(s,17,13+r()*6,.41,2);
    }
   }
   for(const sec of SECTORS){
@@ -582,53 +632,68 @@ export function landscape(scene,c){
    }
   }
   if(begin<=0&&end>0)arch(0,c.event===paris?'PARIS–ROUBAIX    DÉPART    COMPIÈGNE':'ANTWERPEN   /   START',8);
-  if(c.end===259700&&c.goal-500>=begin&&c.goal-500<end){
-   arch(c.goal-500,'ROUBAIX     /     CLOCHE',8);
-   obj(box,white,c.goal-500,0,.03,7,.035,.28,0,-at(c.goal-500).bank);
-  }
   const line=c.goal;
-  if(line>=begin&&line<end){
+  if(c.end!==259700&&line>=begin&&line<end){
    arch(line,c.end===259700?'ROUBAIX     /     ARRIVÉE':c.end===270800?'OUDENAARDE    /    FINISH':'FINISH',8);
    obj(box,white,line,0,.03,7,.035,.28,0,-at(line).bank);
   }
-  for(const [m,{p,uv,i,colors,rural,plot:coords,edges}] of ribbons){
+  flora.finish(group);
+  for(const [m,{p,uv,i,colors,rural,plot:coords,tint,edges}] of ribbons){
    const g=new T.BufferGeometry();
    g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(i);g.computeVertexNormals();
    const neighbors=[n-1,n+1].map(j=>chunks.get(j)?.userData.ends.get(m));
    group.userData.ends.set(m,smoothRows(g,edges,neighbors));
    if(rural)g.setAttribute("rural",new T.Float32BufferAttribute(rural,2));
+   if(tint)g.setAttribute('fieldTint',new T.Float32BufferAttribute(tint,2));
    if(coords)g.setAttribute("fieldPosition",new T.Float32BufferAttribute(coords,3));
    if(colors)g.setAttribute("color",new T.Float32BufferAttribute(colors,3));
    const mesh=new T.Mesh(g,m);mesh.receiveShadow=true;group.add(mesh);
   }
   for(const {geo,m,ms} of batches.values()){
    const mesh=new T.InstancedMesh(geo,m,ms.length);ms.forEach((a,i)=>mesh.setMatrixAt(i,a));
-   mesh.castShadow=m===zinc||boughs.includes(m)||stands.includes(m)||m===brick||m===people||m===wood||m===foliage||m===roof||m===slate;mesh.receiveShadow=m!==blade;
-   mesh.userData.source=geo;mesh.userData.shadow=mesh.castShadow;group.add(mesh);
+   mesh.castShadow=(stadium&&(m===mats.navy||m===mats.canopy))||m===zinc||boughs.includes(m)||stands.includes(m)||m===brick||m===people||m===wood||m===roof||m===slate;mesh.receiveShadow=m!==blade;
+   // Leave the ground, grass blades, fine barrier bars and road itself
+   // out of the planar pass. They contribute little at its resolution.
+   if((stadium&&m===mats.navy)||boughs.includes(m)||stands.includes(m)||geo===plane||m===brick||m===wood||m===slate||
+      m===glass||m===cream||m===roof||m===black||geo===van||m===flags.poleCloth||
+      m===flags.railCloth)mesh.layers.enable(1);
+   mesh.userData.reflect=mesh.layers.isEnabled(1);mesh.userData.source=geo;mesh.userData.shadow=mesh.castShadow;group.add(mesh);
   }
-  scene.add(group);chunks.set(n,group);
+  scene.add(group);chunks.set(key,group);
  }
  function update(s,cam,aerial=false){
   sky.position.copy(cam.position);
-  // Sun at U=.599 in the mirrored equirectangular image.
-  const solar=air.sunRay.value;
-  sky.rotation.y=.099*tau-Math.atan2(solar.z,solar.x);
   const n=Math.floor(s/40);
   const first=n-(aerial?3:1);
-  for(let j=first;j<=n+6;j++)if(!chunks.has(j))make(j);
+  if(venue&&s>=ring-550&&!chunks.has('oval'))make('oval');
+  // One lap later the riders pass the open gate. Keep its asphalt,
+  // barriers and spectators, even when resuming from a saved final lap.
+  if(venue&&s>=ring-180){
+   for(let j=Math.ceil((ring-120)/40);j*40<ring;j++)if(!chunks.has(j))make(j);
+  }
+  for(let j=first;j<=n+6&&j*40<ring;j++)if(!chunks.has(j))make(j);
   for(const [j,g] of chunks){
+   if(j==='oval')continue;
    const distance=j*40-s;
+   const gate=venue&&j*40>=ring-120;
    for(const mesh of g.children){
+    if(mesh.userData.plants){
+     mesh.castShadow=distance<110;
+     if(distance<64&&distance>-92)mesh.layers.enable(1);else mesh.layers.disable(1);
+    }
     const src=mesh.userData.source;
     if(!src)continue;
-    mesh.castShadow=mesh.userData.shadow&&distance<112;
+    if(mesh.userData.reflect){
+     if(distance<64&&distance>-92)mesh.layers.enable(1);else mesh.layers.disable(1);
+    }
+    mesh.castShadow=mesh.userData.shadow&&(gate||distance<112);
     if(src===panel)mesh.geometry=distance>28?distantPanel:panel;
     mesh.visible=distance<230&&(!(tufts.includes(src)||src===rubble||src===rape||src===branch)||distance<90);
    }
   }
   flags.position.value.copy(at(s).pos);
   animateFans(chunks,s,cam);
-  for(const [j,g] of chunks)if(j<first||j>n+6){
+  for(const [j,g] of chunks)if(j!=='oval'&&!(venue&&j*40>=ring-120)&&(j<first||j>n+6)){
    scene.remove(g);g.children.forEach(o=>o.isInstancedMesh?o.dispose():o.geometry.dispose());chunks.delete(j);
   }
  }

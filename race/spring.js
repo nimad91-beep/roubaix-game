@@ -3,7 +3,7 @@ import * as T from 'three';
 // Project the two audience rows onto shallow, contoured geometry. Separate
 // vertical strips give the people nearest the camera real depth at the rail.
 function cut(bounds,heads=0,reverse=false){
- const [x,y,w,h]=bounds,geo=new T.PlaneGeometry(1,1,heads?heads*12:1,heads?14:1);
+ const [x,y,w,h]=bounds,geo=new T.PlaneGeometry(1,1,heads?heads*4:1,heads?6:1);
  const {uv,position}=geo.attributes;
  for(let i=0;i<uv.count;i++){
   const u=uv.getX(i),v=uv.getY(i);

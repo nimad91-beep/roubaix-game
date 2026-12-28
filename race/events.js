@@ -41,5 +41,11 @@ export const ronde={...belgium,teams:belgianTeams,field:belgianField,features:[.
 for(const e of [paris,ronde]){
  e.sector=m=>e.features.find(s=>m>=s.start&&m<s.end);
  e.next=m=>e.features.find(s=>s.start>m);
- e.width=m=>roadWidth(e.features,m);
+ e.width=m=>{
+  const road=roadWidth(e.features,m);
+  if(e!==paris||m<track-144||m>track)return road;
+  // A narrower fenced approach flares back out into a seven-metre oval.
+  const u=Math.min(1,(m-track+144)/65,(track-m)/39);
+  return road-1.6*u*u*(3-2*u);
+ };
 }

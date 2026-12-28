@@ -1,9 +1,10 @@
+import {runIn,gateSpeed} from './velodrome.js';
 import {paris,ronde} from './events.js';
 const {finish}=paris;
 
 export const modes=[
  ['Arenberg challenge',164100,167000,1],
- ['Velodrome sprint',258900,finish,1],
+ ['Velodrome sprint',258700,finish,1],
  ['Carrefour to Roubaix',242200,finish,6],
  ['Mons-en-Pévèle',210900,214300,1],
  ['Full route · express',0,finish,38],
@@ -19,16 +20,25 @@ export class Course {
   const {features:SECTORS,sector,track,finish}=event;
   Object.assign(this,{title,start,end,scale});
   // Physical gaps stay in metres even in express races. Ease off the
-  // compression for pavé and restore real distance inside the stadium.
+  // compression for pavé. The final sector ends at the stadium run-in.
   this.parts=[];
   let x=0;
   const cuts=[0,...SECTORS.flatMap(s=>[s.start,s.end]),...(isFinite(track)?[track]:[]),finish];
   for(let i=1;i<cuts.length;i++){
-   let m=cuts[i-1],k=m>=track?1:sector(m)?Math.max(1,scale/2):scale;
+   let m=cuts[i-1],k=m>=track-runIn?1:sector(m)?Math.max(1,scale/2):scale;
    this.parts.push({m,x,k});
    x+=(cuts[i]-m)/k;
   }
   this.goal=this.at(end);
+ }
+ // Roubaix 11 compressed the final avenue in express mode. Translate
+ // old saves once while preserving exactly the same distance to the line.
+ checkpoint(x,hasRunIn){
+  if(hasRunIn||this.event!==paris||this.scale===1)return x;
+  const gate=this.at(this.event.track),begin=gate-runIn;
+  if(x<=begin)return x;
+  const extra=x-begin;
+  return extra<runIn/this.scale?begin+extra*this.scale:gate+extra-runIn/this.scale;
  }
  at(m){const p=this.parts.findLast(p=>p.m<=m)||this.parts[0];return p.x+(m-p.m)/p.k}
  metres(x){const p=this.parts.findLast(p=>p.x<=x)||this.parts[0];return p.m+(x-p.x)*p.k}
@@ -70,7 +80,7 @@ export class Race{
   const starters=field.filter(r=>r.bib!==bib).sort((a,b)=>b.stones+b.stamina-a.stones-a.stamina);
   // Road stages roll off inside the peloton. Reserve the front rows for
   // a sprint in the stadium. Distances are physical, even in express mode.
-  const start=c.at(c.start),sprint=c.start>=c.event.track;
+  const start=c.at(c.start),sprint=c.start>=c.event.track-runIn;
   const narrow=!sprint&&c.start!==0;
   const lanes=sprint?5:narrow?3:4;
   const place=sprint?8:narrow?51:60;
@@ -158,6 +168,8 @@ export class Race{
    if(r.energy<20)speed*=.74+.013*r.energy;
    if(pedal)speed=Math.max(2.4,speed);
    if(c.event===paris&&r.m>164290&&r.m<164400)speed=Math.min(speed,7.6);
+   if(c.event===paris&&r.m>c.event.track-150&&r.m<c.event.track)
+    speed=Math.min(speed,gateSpeed(r.m-c.event.track));
    if(me&&input.brake)speed=0;
    r.v+=clamp(speed-r.v,-(me&&input.brake?5:pedal?2.3:.85)*dt,(r.sprint?2.3:1.05)*dt);
    r.v=Math.max(0,r.v);

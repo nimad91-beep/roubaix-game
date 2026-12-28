@@ -93,7 +93,7 @@ export function stoneMaterials(images,air){
 
 // Keep paint in road coordinates while the aggregate repeats at a much
 // finer scale. A second, oblique sample breaks up the scanned tile.
-export function asphalt(images,air){
+export function asphalt(images,air,marked=true){
  const road=new T.MeshStandardMaterial({map:images.tarmac,side:T.DoubleSide,
   normalMap:images.tarN,normalScale:new T.Vector2(.72,.72),roughness:.83});
  road.onBeforeCompile=shader=>{
@@ -124,10 +124,11 @@ export function asphalt(images,air){
     float line=min(center,abs(across-.445)-.008);
     float aa=clamp(fwidth(laneUV.x)*.55,.00055,.024);
     float paint=(1.-smoothstep(-aa,aa,line+.0022*(.55-chips)))*(.45+.44*chips)*(1.-repair);
+    ${marked?'':'paint=0.;'}
     asphalt=mix(asphalt,vec3(.75,.735,.64)*(.71+1.6*aggregate.g),paint);
     diffuseColor.rgb*=mix(asphalt,fines,.79*edge);
    `);
  };
- surface(road,images,air,false);
+ surface(road,images,air,false,marked?'avenue':'drive');
  return road;
 }

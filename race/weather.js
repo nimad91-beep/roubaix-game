@@ -6,49 +6,121 @@ export function conditions(preset,t){
  const cloud=smooth(phase,5,32)*(1-smooth(phase,68,108));
  const rain=smooth(phase,21,41)*(1-smooth(phase,53,71));
  const film=smooth(phase,22,47)*(1-smooth(phase,73,112));
- const w=preset==='rain'?[1,.86+.13*Math.cos(t*.17),1]:preset==='cloudy'?[.86,0,0]:
+ const w=preset==='gold'?[.18,0,.81]:preset==='morning'?[.09,0,0]:preset==='rain'?[1,.86+.13*Math.cos(t*.17),1]:preset==='cloudy'?[.86,0,0]:
   preset==='sun'?[.05,0,0]:[cloud,rain,film];
  const light=(1-w[0])*(.94+.06*Math.cos(t*.18));
- return {cloud:w[0],rain:w[1],wet:w[2],light,label:w[1]>.08?'Rain':w[2]>.14?'Drying road':w[0]>.58?'Overcast':'Sunshine'};
+ return {cloud:w[0],rain:w[1],wet:w[2],light,label:preset==='gold'?'Sun after rain':preset==='morning'?'Morning sun':w[1]>.08?'Rain':w[2]>.14?'Drying road':w[0]>.58?'Overcast':'Sunshine'};
 }
 export function climate(){
  const skyMix={value:0},wetness={value:0},elapsed={value:0};
- return {skyMix,wetness,elapsed,compact:{value:0},kitDirt:{value:0}};
+ return {skyMix,wetness,elapsed,amber:{value:0},
+  reflectionMap:{value:null},reflectionVP:{value:new T.Matrix4()},roadUp:{value:new T.Vector3(0,1,0)},
+  compact:{value:0},kitDirt:{value:0}};
 }
+// Shared by the panorama and the coating. Sample a band of the original
+// sky with the photographed sun mapped to the light's current elevation.
+export const daylight=`
+ vec3 skyRadiance(vec3 ray,sampler2D clearMap,sampler2D greyMap,float lod){
+  float mu=max(0.,dot(ray,sunRay));
+  float az=atan(ray.z,ray.x)-atan(sunRay.z,sunRay.x);
+  float h=asin(clamp(ray.y,-1.,1.))*.31830989;
+  float elevation=asin(sunRay.y)*.31830989;
+  float v=h<elevation?.246*h/elevation:.246+.223*(h-elevation)/(.5-elevation);
+  vec2 uv=vec2(.599+az*.15915494,.5+h);
+  vec3 day=texture2D(clearMap,vec2(uv.x,.519+v),lod).rgb;
+  vec3 storm=texture2D(greyMap,uv+vec2(.00062*elapsed,0.),lod).rgb*.88;
+  float glow=.16*pow(mu,5.)+.27*pow(mu,48.)+2.6*pow(mu,1550.);
+  vec3 horizon=mix(vec3(1.),vec3(1.37,.87,.61),amber*pow(mu,2.));
+  day*=horizon;
+  day+=mix(vec3(1.,.88,.75),vec3(1.,.57,.23),amber)*glow;
+  return mix(hazeColor,mix(day,storm,skyMix),smoothstep(.004,.078,h));
+ }
+`;
 export function surface(material,images,uniforms,pave,id){
+ const concrete=id==='concrete';
  const original=material.onBeforeCompile;
- material.customProgramCacheKey=()=>pave?'rainPave'+id:'rainRoad';
+ material.customProgramCacheKey=()=>pave?'rainPave'+id:'rainRoad'+id;
  material.onBeforeCompile=shader=>{
   original.call(material,shader);
-  Object.assign(shader.uniforms,uniforms,{overcast:{value:images.sky},dapple:{value:images.farm_soil}});
-  shader.fragmentShader='uniform sampler2D overcast,dapple; uniform float wetness,elapsed;\n'+shader.fragmentShader
+  Object.assign(shader.uniforms,uniforms,{fairDay:{value:images.day},overcast:{value:images.sky},dapple:{value:images.farm_soil}});
+  shader.vertexShader='uniform mat4 reflectionVP; varying vec4 filmClip;\n'+shader.vertexShader
+   .replace('#include <project_vertex>',`
+    #include <project_vertex>
+    filmClip=reflectionVP*modelMatrix*vec4(transformed,1.);
+   `);
+  shader.fragmentShader=`
+   varying vec4 filmClip;
+   uniform sampler2D overcast,fairDay,dapple,reflectionMap;
+   uniform float wetness,elapsed,skyMix,amber;
+   uniform vec3 roadUp,sunRay,hazeColor;
+   ${daylight}
+  `+shader.fragmentShader
    .replace('#include <roughnessmap_fragment>',`
     #include <roughnessmap_fragment>
+    ${concrete?'float wheels=.37,edge=.15,paint=0.,repair=0.;':''}
     vec2 lane=${pave?'roadST':'vMapUv'}*vec2(${pave?'2.2,1.':'5.,5.'});
     float stain=texture2D(dapple,lane*.31).g;
     float rut=sin(lane.x*5.+sin(lane.y*.03141592654*${pave?'26.':'25.8'})*.43);
     float low=${pave?'gap':'(.21+.41*wheels+.24*edge)'};
     float pool=smoothstep(.61,.95,.62*low+.18*abs(rut)+stain*2.36+.19*wetness);
     float flood=${pave?'standing':'smoothstep(.66,.93,pool)*wetness'};
-    float water=wetness*max(.21+.65*pool,flood);
-    roughnessFactor=mix(${pave?'clamp(.19+rockRough*.72-wear*.23,.37,.98)':'roughnessFactor-.19*wheels-.09*paint'},.15,water);
-    diffuseColor.rgb*=1.-wetness*.49;
-    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.09,.064,.043),flood*.68);
+    float water=wetness*max(.39+.54*pool,flood);
+    ${concrete?'water*=.51;':''}
+    float polish=${pave?'clamp(.24+.54*tracks+.42*wear-.36*gap,0.,1.)':'clamp(.24+.57*wheels+.24*paint-.2*repair,0.,1.)'};
+    roughnessFactor=mix(${pave?'clamp(.36+rockRough*.34-polish*.16,.28,.84)':concrete?'.4':'roughnessFactor-.32-.22*polish'},.105,water);
+    diffuseColor.rgb*=1.-wetness*.48;
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.076,.056,.037),flood*.49);
    `)
    .replace('#include <normal_fragment_maps>',`
     #include <normal_fragment_maps>
-    vec3 surfaceNormal=normalize(mat3(viewMatrix)*vec3(0.,1.,0.));
-    // Small wind ripples disturb the sky reflection on the pooled film.
-    vec2 ripple=texture2D(dapple,lane*vec2(2.1,4.7)+vec2(.17,.05)*elapsed).rg-vec2(.10,.05);
-    surfaceNormal+=mat3(viewMatrix)*vec3(ripple.x,0.,ripple.y)*.65;
-    normal=normalize(mix(normal,surfaceNormal,max(.46*water*pool,.985*flood)));
+    vec3 surfaceNormal=${concrete?'normalize(normal)':'normalize(mat3(viewMatrix)*roadUp)'};
+    // Keep the broad film smooth while the underlying stone remains
+    // rough. Mixed-scale ripples are confined to water in depressions.
+    vec2 ripple=texture2D(dapple,lane*vec2(2.1,4.7)+vec2(.055,.014)*elapsed).rg-vec2(.10,.05);
+    surfaceNormal+=mat3(viewMatrix)*vec3(ripple.x,0.,ripple.y)*(.24*flood);
+    normal=normalize(mix(normal,surfaceNormal,max(.62*water*pool,.982*flood)));
    `)
    .replace('#include <opaque_fragment>',`
-    vec3 reflected=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
-    vec2 skyUV=vec2(atan(reflected.z,reflected.x)*.159155+.5,.55+abs(reflected.y)*.32);
-    vec3 env=texture2D(overcast,skyUV).rgb;
-    float glance=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
-    outgoingLight=mix(outgoingLight,env,water*(.032+.60*glance+.08*pool+.25*flood));
+    vec3 eyeRay=normalize(vViewPosition);
+    float dEye=length(vViewPosition);
+    vec3 coat=normalize(mix(surfaceNormal,normal,${pave?'.24':'.16'}*(1.-.6*flood)));
+    vec3 reflected=inverseTransformDirection(reflect(-eyeRay,coat),viewMatrix);
+    // Use the same rotating sky and overcast front as the visible dome.
+    float roughBlur=clamp(roughnessFactor*3.1,0.,2.8);
+    vec3 sky=skyRadiance(reflected,fairDay,overcast,roughBlur);
+    // Project the local reflection in perspective, independent of road
+    // orientation. Premultiplied mip levels soften dry aggregate and let
+    // reflected riders and trees sharpen as a film forms over the surface.
+    vec2 uvFilm=filmClip.xy/max(.01,filmClip.w)*.5+.5;
+    vec2 shift=(coat-surfaceNormal).xy*vec2(-.27,.41);
+    shift.y+=.045*(stain-.1)+.019*(ripple.x-.04)*flood;
+    uvFilm+=shift;
+    float boundary=max(abs(uvFilm.x-.5),abs(uvFilm.y-.5));
+    float valid=(1.-smoothstep(.46,.5,boundary))*(1.-smoothstep(24.,53.,dEye))*step(.01,filmClip.w);
+    // A bias alone leaves the low-resolution mirror sharp when magnified.
+    // Sample a true mip level for the spread of reflected light on dry tar.
+    float spread=max(0.,roughnessFactor-.13)*5.35;
+    vec4 mirror=textureLod(reflectionMap,uvFilm,spread);
+    // A broad glint around the sun is broken by reflected silhouettes.
+    float spec=pow(max(0.,dot(sunRay,reflected)),mix(49.,187.,water));
+    sky+=vec3(1.,.78,.5)*spec*(1.-skyMix)*.86;
+    vec3 env=sky*(1.-valid*mirror.a)+mirror.rgb*valid;
+    float facing=clamp(dot(coat,eyeRay),0.,1.);
+    float fresnel=pow(1.-facing,4.);
+    float coatWeight=mix(.105+.198*polish,.83+.14*flood,water);
+    float reflection=coatWeight*(.27+.73*fresnel);
+    // Suppress highlights inside joints and the mossy verge. The GGX
+    // light term still uses the real shadow map outside the sky reflection.
+    reflection*=1.-.55*low*(1.-water);
+    ${concrete?'reflection*=.63;':''}
+    // Roll the specular peak off in linear light. A low sun can otherwise
+    // clip several metres of road to solid white and erase surface detail.
+    float peak=max(totalSpecular.r,max(totalSpecular.g,totalSpecular.b));
+    outgoingLight-=totalSpecular*(1.-(1.-valid*mirror.a*.74)/(1.+peak*2.35));
+    outgoingLight=mix(outgoingLight,env,reflection);
+    float luminance=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
+    float over=max(0.,luminance-.56);
+    outgoingLight*=(luminance-over+over/(1.+over*2.4))/max(.0001,luminance);
     #include <opaque_fragment>
    `);
  };
@@ -86,9 +158,9 @@ function shower(scene){
  return (time,amount,y)=>{drops.visible=amount>.01;uniforms.seconds.value=time;uniforms.strength.value=amount;uniforms.ground.value=y};
 }
 export function atmosphere(scene,world,hemi,sun){
- const streaks=shower(scene),bright=new T.Color(0xd3dce2),grey=new T.Color(0xa4b0ba);
- const noon=new T.Color(0xffedd3),storm=new T.Color(0xd9e1eb);
- // The photographed sun sits at an elevation of 44 degrees after cropping.
+ const streaks=shower(scene),bright=new T.Color(0xc0d4e5),grey=new T.Color(0x99a9b5);
+ const noon=new T.Color(0xffefd7),storm=new T.Color(0xd9e1eb),sunset=new T.Color(0xffb36e),mist=new T.Color(0xffdfa9);
+ // In the source image, the sun is at an elevation of roughly 44 degrees.
  // Rotate its panorama and directional light together over the course of a race.
  const wetGround=new T.Color(0x858688);
  const dir=new T.Vector3(),right=new T.Vector3(),up=new T.Vector3();
@@ -101,15 +173,18 @@ export function atmosphere(scene,world,hemi,sun){
   u.kitDirt.value=race.weather==='rain'?.44+.56*smooth(t,0,45):
     (!race.weather||race.weather==='dynamic')?smooth(t,27,64):0;
   u.skyMix.value=w.cloud;u.elapsed.value=t;u.wetness.value=w.wet;
-  sun.color.copy(noon).lerp(storm,w.cloud);
-  sun.intensity=.82+3.03*w.light-.46*w.rain;
-  hemi.intensity=1.79+.84*w.cloud-.58*w.rain;
-  hemi.color.set(0xd6e6ff).lerp(storm,w.cloud);
+  const evening=race.weather==='gold',morning=race.weather==='morning';
+  const low=evening?1:morning?.66:.11;
+  u.amber.value=low*(1.-w.cloud);
+  sun.color.copy(noon).lerp(sunset,low).lerp(storm,w.cloud);
+  sun.intensity=.79+(3.48+low*.66)*w.light-.42*w.rain;
+  hemi.intensity=1.59+.97*w.cloud-.43*w.rain;
+  hemi.color.set(0xc5deff).lerp(storm,w.cloud);
   hemi.groundColor.set(0xb9a78e).lerp(wetGround,w.wet);
-  scene.fog.color.copy(bright).lerp(grey,w.cloud);
+  scene.fog.color.copy(bright).lerp(mist,low*.82).lerp(grey,w.cloud);
   scene.fog.density=.0053+.003*w.cloud+.0056*w.rain;
-  const az=2.48+t*.00007272;
-  dir.set(Math.cos(az),.98,Math.sin(az)).normalize();
+  const az=(evening?1.123:morning?5.93:2.48)+t*.00007272;
+  dir.set(Math.cos(az),evening?.304:morning?.446:.82,Math.sin(az)).normalize();
   // Snap the shadow camera to light-space texels. In particular, rail and
   // spoke shadows should stay still while the chase camera moves forward.
   right.set(dir.z,0,-dir.x).normalize();up.crossVectors(dir,right);

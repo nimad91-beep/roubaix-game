@@ -4,6 +4,7 @@ import {conditions} from './weather.js';
 import {controller} from './controls.js';
 import {paris,ronde} from './events.js';
 import {modes,Race} from './sim.js';
+import {runIn,bell} from './velodrome.js';
 let event=paris, {teams,field,trace}=event;
 import {display} from './view.js';
 
@@ -23,7 +24,7 @@ function checkpoint(){
    if(saved()?.mode===$('mode').value)localStorage.removeItem(storageKey);
    return;
   }
-  const state={weather:race.weather,mode:$('mode').value,time:race.time,bib:race.player.bib,assist:race.assist,
+  const state={runIn:true,weather:race.weather,mode:$('mode').value,time:race.time,bib:race.player.bib,assist:race.assist,
    pack:race.pack.map(({bib,x,lane,v,energy,kickLeft,gels,ready,crank,done})=>({bib,x,lane,v,energy,kickLeft,gels,ready,crank,done}))};
   localStorage.setItem(storageKey,JSON.stringify(state));savedAt=race.time;
  }catch{/* Local storage may be disabled in private browsing. */}
@@ -36,13 +37,17 @@ function continueRide(){
  $('weather').value=state.weather||'dynamic';$('assist').checked=state.assist;start();
  race.time=savedAt=state.time;
  const roster=new Map(race.pack.map(r=>[r.bib,r]));
- race.pack=state.pack.map(r=>Object.assign(roster.get(r.bib),r,{m:race.course.metres(r.x)}));
+ const c=race.course;
+ race.pack=state.pack.map(r=>{
+  const x=c.checkpoint(r.x,state.runIn);
+  return Object.assign(roster.get(r.bib),r,{x,m:c.metres(x)});
+ });
  race.results=race.pack.filter(r=>r.done).sort((a,b)=>a.done-b.done);
 }
 $('continue').onclick=continueRide;
 addEventListener('pagehide',()=>{if(playing)checkpoint()});
 function fill(id,items){$(id).replaceChildren(...items.map(([name,value])=>new Option(name,value)))}
-const durations=['4–5 min','1 min','6 min','5 min','12–15 min',t('6–8 hours'),'7 min','2 min','10–13 min'];
+const durations=['4–5 min','1–2 min','6 min','5 min','12–15 min',t('6–8 hours'),'7 min','2 min','10–13 min'];
 function modeList(){
  const mode=$('mode').value||'0';
  fill('mode',modes.map(([n],i)=>[t(n)+'  ·  '+t(durations[i]),i]));
@@ -85,11 +90,16 @@ function instructions(){
 $('assist').onchange=instructions;
 $('quality').onchange=()=>{preview();$('quality').focus()};
 $('weather').onchange=()=>{preview();$('weather').focus()};
+function graphics(r){
+ const value=$('quality').value;
+ r.handheld=value==='deck'||value==='plus';
+ r.shadows=value==='plus';
+}
 function preview(){
  playing=false;cancelAnimationFrame(frame);
  $('menu').hidden=false;$('hud').hidden=$('overlay').hidden=true;
  const demo=event===paris?new Race(['Arenberg',164660,165100,1],21):new Race(['Oude Kwaremont',251970,252300,1,ronde],131);
- demo.handheld=$('quality').value==='deck';demo.weather=$('weather').value;render(demo,-1);instructions();
+ graphics(demo);demo.weather=$('weather').value;render(demo,-1);instructions();
  $('mode').focus({preventScroll:true});
  continuation();
 }
@@ -100,7 +110,7 @@ function continuation(){
 function start(){
  $('start').blur();keys.clear();setView(0);savedAt=0;
  race=new Race(modes[$('mode').value],+$('rider').value,$('assist').checked);
- race.handheld=$('quality').value==='deck';race.weather=$('weather').value;
+ graphics(race);race.weather=$('weather').value;
  $('menu').hidden=true;$('hud').hidden=false;
  resume();
 }
@@ -253,7 +263,7 @@ function hud(input){
  $('progress').style.width=Math.min(100,Math.max(0,100*(m-c.start)/(c.end-c.start)))+'%';
  $('draft').textContent=p.sprint?'Sprint!':p.draft>.15?t('Draft  ')+Math.round(p.draft*100)+'%':race.place===1?t('Leading'):t('In the wind');
  $('distance').textContent=dist(c.end-m)+t(' left  ·  ')+Math.round(altitude(m))+' m  ·  '+t(conditions(race.weather,race.time).label)+'  ·  '+Math.floor(race.time/60)+':'+String(Math.floor(race.time%60)).padStart(2,'0');
- $('zone').textContent=m>=track?(m>=259200?t('Velodrome · final lap'):t('Velodrome · bell ahead')):s?'#'+s.num+'  '+s.name+'  '+'★'.repeat(s.stars):a&&a.start<c.end?a.name+t(' in ')+dist(a.start-m):c.end===259700?t('Roubaix · velodrome ahead'):c.end===270800?'Oudenaarde':t('Finish ahead');
+ $('zone').textContent=m>=track?(m>=track+bell?t('Velodrome · final lap'):t('Velodrome · bell ahead')):m>=track-42?t('Right onto the track'):m>=track-107?t('Right turn · velodrome gate'):m>=track-runIn?t('Avenue Fleming · run-in'):s?'#'+s.num+'  '+s.name+'  '+'★'.repeat(s.stars):a&&a.start<c.end?a.name+t(' in ')+dist(a.start-m):c.end===259700?t('Roubaix · velodrome ahead'):c.end===270800?'Oudenaarde':t('Finish ahead');
  const hint=p.energy<12?t('Ease off and recover'):p.kickLeft<4?t('Release Sprint to recharge'):race.time<7?(race.assist?t('Pedalling for you • Steer to pass'):t('Hold Y, R2 or W to pedal')):event===paris&&p.m>164290&&p.m<164400?t('Arenberg chicane'):c.goal-p.x<185?t('Sprint for the line!'):'';
  $('hint').textContent=hint;$('hint').hidden=!hint;
  const deck=padState(),held={ArrowLeft:deck.steer<0,ArrowRight:deck.steer>0,ArrowUp:input.pedal,ArrowDown:deck.brake,ShiftLeft:input.sprint};
