@@ -50,7 +50,10 @@ export function stoneMaterials(images,air){
      float lateral=abs(roadST.x-1.);
      float bank=smoothstep(.70,.92,lateral);
      waterline=-.040-.042*(1.-wetness)-.068*bank-rural.y;
-     transformed.y+=mix(stoneY,max(stoneY,waterline),smoothstep(.2,.8,wetness));
+     // Taper sub-stone displacement continuously before thinning the
+     // distant mesh. Keep normal maps and the wet wheel beds throughout.
+     float relief=1.-smoothstep(10.,17.,length(cameraPosition-position));
+     transformed.y+=mix(stoneY,max(stoneY,waterline),smoothstep(.2,.8,wetness))*relief;
     `);
    shader.fragmentShader='varying float meadow,waterline; varying vec2 roadST; uniform sampler2D mossMap,seams,dirt;\n'+shader.fragmentShader
     .replace('#include <map_fragment>',`

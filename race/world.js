@@ -2,6 +2,7 @@ import {planting} from './planting.js';
 import {arena} from './arena.js';
 import {approachHeading,approachBlend,bend,banking,runIn,lap} from './velodrome.js';
 import {textureOrigin,smoothRows} from './ribbons.js';
+import {columns,reliefBand,relief} from './relief.js';
 import {pavingType,stoneMaterials,asphalt} from './pavement.js';
 import {chips,vergeMaterial} from './shoulder.js';
 import {supporters,fanRow} from './supporters.js';
@@ -9,7 +10,7 @@ import {barrier,galvanized,raceFlags} from './barrier.js';
 import {climate,surface,daylight} from './weather.js';
 import {plot,farms,stations,profile} from './farms.js';
 import {spring} from './spring.js';
-import {verge,branchwork,meadow,camper} from './roadside.js';
+import {verge,branchwork,meadow,grassPatch,grassMaterial,camper} from './roadside.js';
 import * as T from 'three';
 import {paris} from './events.js';
 import {clamp} from './sim.js';
@@ -152,9 +153,10 @@ export function landscape(scene,c){
  const branch=branchwork(),trunk=new T.CylinderGeometry(.61,1,1,8);
  const plant=planting(images,air,at);
  const wood=mat('wood',0x948e87,images.bark);
- const tufts=[meadow(330),meadow(112),meadow(222)],van=camper();
+ const grasses=[330,112,222].map(meadow),tufts=grasses.map(g=>g[0]),van=camper();
  const rape=verge(83,true);
  const blade=new T.MeshBasicMaterial({color:0xadc28c,side:T.DoubleSide,vertexColors:true});
+ const grass=grassMaterial(blade);
  const brick=mat('brick',0xffffff,images.wall,{normalMap:images.brickN});
  const slab=mat('slab',0xa19888),glass=mat('glass',0x3c4651),cream=mat('cream',0xf3ecd2);
  const roof=mat('roof',0xb7a69d,images.roof,{normalMap:images.tileN});
@@ -311,7 +313,8 @@ export function landscape(scene,c){
    if(!ribbons.has(stone))ribbons.set(stone,{p:[],uv:[],i:[]});
    const data=ribbons.get(stone),{p,uv,i}=data;
    data.rural??=[];
-   const across=72,along=Math.ceil((t-s)*22),origin=textureOrigin(s,1.49);
+   const across=columns,along=Math.ceil((t-s)*22),origin=textureOrigin(s,1.49);
+   reliefBand(data,along,at((s+t)*.5).pos,t-s,Math.max(a,b));
    for(let row=0;row<=along;row++){
     const v=row/along,d=mix(s,t,v),half=mix(a,b,v);
     if(!row||row===along)mark(data,d,across+1);
@@ -642,7 +645,7 @@ export function landscape(scene,c){
    obj(box,white,line,0,.03,7,.035,.28,0,-at(line).bank);
   }
   flora.finish(group);
-  for(const [m,{p,uv,i,colors,rural,plot:coords,tint,edges}] of ribbons){
+  for(const [m,{p,uv,i,colors,rural,plot:coords,tint,edges,bands}] of ribbons){
    const g=new T.BufferGeometry();
    g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(i);g.computeVertexNormals();
    const neighbors=[n-1,n+1].map(j=>chunks.get(j)?.userData.ends.get(m));
@@ -651,9 +654,16 @@ export function landscape(scene,c){
    if(tint)g.setAttribute('fieldTint',new T.Float32BufferAttribute(tint,2));
    if(coords)g.setAttribute("fieldPosition",new T.Float32BufferAttribute(coords,3));
    if(colors)g.setAttribute("color",new T.Float32BufferAttribute(colors,3));
-   const mesh=new T.Mesh(g,m);mesh.receiveShadow=true;group.add(mesh);
+   const mesh=new T.Mesh(g,m);
+   if(bands)mesh.userData.relief=relief(g,bands);
+   mesh.receiveShadow=true;group.add(mesh);
   }
   for(const {geo,m,ms} of batches.values()){
+   const variant=tufts.indexOf(geo);
+   if(variant>=0){
+    for(const layer of grasses[variant])group.add(grassPatch(layer,grass,ms));
+    continue;
+   }
    const mesh=new T.InstancedMesh(geo===viewers?seats(audience):geo,m,ms.length);
    ms.forEach((a,i)=>mesh.setMatrixAt(i,a));
    if(geo===viewers){
@@ -670,7 +680,10 @@ export function landscape(scene,c){
   }
   scene.add(group);chunks.set(key,group);
  }
+ const frustum=new T.Frustum(),vp=new T.Matrix4();
  function update(s,cam,aerial=false){
+  cam.updateMatrixWorld();
+  frustum.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
   sky.position.copy(cam.position);
   const n=Math.floor(s/40);
   const first=n-(aerial?3:1);
@@ -686,6 +699,14 @@ export function landscape(scene,c){
    const distance=j*40-s;
    const gate=venue&&j*40>=ring-120;
    for(const mesh of g.children){
+    if(mesh.userData.grass){
+     mesh.userData.grass(cam.position,frustum);
+     continue;
+    }
+    if(mesh.userData.relief){
+     mesh.visible=mesh.userData.relief(cam.position,frustum);
+     continue;
+    }
     if(mesh.userData.plants){
      mesh.castShadow=distance<110;
      if(distance<64&&distance>-92)mesh.layers.enable(1);else mesh.layers.disable(1);
@@ -697,7 +718,7 @@ export function landscape(scene,c){
     }
     mesh.castShadow=mesh.userData.shadow&&(gate||distance<112);
     if(src===panel)mesh.geometry=distance>28?distantPanel:panel;
-    mesh.visible=distance<230&&(!(tufts.includes(src)||src===rubble||src===rape||src===branch)||distance<90);
+    mesh.visible=distance<230&&(!(src===rubble||src===rape||src===branch)||distance<90);
    }
   }
   flags.position.value.copy(at(s).pos);
@@ -711,5 +732,5 @@ export function landscape(scene,c){
    chunks.delete(j);
   }
  }
- return {update,at,images,climate:air,cards:[stand,...boughs,blade]};
+ return {update,at,images,climate:air,cards:[stand,...boughs,blade,grass]};
 }

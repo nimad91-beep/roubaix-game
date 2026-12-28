@@ -162,12 +162,18 @@ export function camper(){
  return finish();
 }
 
-// Shallow, tightly grouped clumps with curved blades and small seed heads.
+// Keep a few long stems visible out to the hedges. Progressively add
+// slender, curved blades and seed heads from exactly the same seeded tufts.
 export function meadow(seed){
- const r=rng(seed),p=[],rgb=[],idx=[];
- function tri(a,b,c,col,lo,hi){
-  const i=p.length/3;p.push(...a,...b,...c);idx.push(i,i+1,i+2);
-  for(const t of [lo,lo,hi])rgb.push(col.r*t,col.g*t,col.b*t);
+ const r=rng(seed);
+ const layers=[94,46,22].map(end=>({end,p:[],rgb:[],root:[]}));
+ function tri(layer,a,b,c,col,lo,hi,x,z){
+  const {end,p,rgb,root}=layers[layer];
+  p.push(...a,...b,...c);
+  for(const t of [lo,lo,hi]){
+   rgb.push(col.r*t,col.g*t,col.b*t);
+   root.push(x,z,end);
+  }
  }
  for(let j=0;j<94;j++){
   const x=r()-.5,z=r()-.5,h=.23+r()**2*.72;
@@ -175,17 +181,69 @@ export function meadow(seed){
   for(let i=0;i<8;i++){
    const a=r()*6.283,bx=x+.038*Math.cos(a),bz=z+.01*Math.sin(a),y=h*(.52+.56*r());
    const w=.004+.008*r(),dx=(r()-.47)*.19,dz=(r()-.5)*.043;
-   const l=[bx-w,0,bz],q=[bx+w,0,bz],m=[bx+dx*.38-w*.6,y*.62,bz+dz*.4],n=[m[0]+w*1.2,m[1],m[2]];
-   tri(l,q,m,col,.23,.82);tri(m,n,q,col,.82,.23);tri(m,n,[bx+dx,y,bz+dz],col,.82,1.45);
+   const tip=[bx+dx,y,bz+dz];
+   if(i<3){
+    tri(i?1:0,[bx-w*1.35,0,bz],[bx+w*1.35,0,bz],tip,col,.23,1.45,bx,bz);
+   }else{
+    const l=[bx-w,0,bz],q=[bx+w,0,bz],m=[bx+dx*.38-w*.6,y*.62,bz+dz*.4],n=[m[0]+w*1.2,m[1],m[2]];
+    tri(2,l,q,m,col,.23,.82,bx,bz);
+    tri(2,m,n,q,col,.82,.23,bx,bz);
+    tri(2,m,n,tip,col,.82,1.45,bx,bz);
+   }
   }
   if(r()<.14){
    const flower=new T.Color(r()<.62?0xffdb56:0xf5ebcf);
    for(let i=0;i<4;i++){
     const u=x+r()*.077,v=z+r()*.022;
-    tri([u-.012,h,v],[u+.012,h,v],[u,h+.084,v+.004],flower,.7,1);
+    tri(1,[u-.012,h,v],[u+.012,h,v],[u,h+.084,v+.004],flower,.7,1,u,v);
    }
   }
  }
- const g=new T.BufferGeometry();
- g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));g.setIndex(idx);g.computeVertexNormals();return g;
+ return layers.map(({end,p,rgb,root})=>{
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(p,3));
+  g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+  g.setAttribute('stem',new T.Float32BufferAttribute(root,3));
+  g.userData.end=end;
+  return g;
+ });
+}
+
+export function grassMaterial(base){
+ const m=base.clone();
+ m.customProgramCacheKey=()=>'meadow';
+ m.onBeforeCompile=shader=>{
+  shader.vertexShader='attribute vec3 stem;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+   float dist=length(instanceMatrix[3].xyz-cameraPosition);
+   float fade=smoothstep(.57*stem.z,stem.z,dist);
+   vec3 transformed=mix(position,vec3(stem.x,0.,stem.y),fade);
+  `);
+ };
+ return m;
+}
+
+// Visibility is per clump, never the bounding sphere of a whole roadside
+// section. The last visible blade contracts all the way to its root before
+// its instance is dropped. Keep the matrix buffer static between changes.
+export function grassPatch(geometry,material,matrices){
+ const mesh=new T.InstancedMesh(geometry,material,matrices.length);
+ mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+ mesh.frustumCulled=false;
+ const bounds=matrices.map(m=>new T.Sphere(new V().setFromMatrixPosition(m),2.85));
+ const active=[],limit=geometry.userData.end**2;
+ mesh.name='Verge grass';
+ mesh.userData.grass=(eye,frustum)=>{
+  let count=0,dirty=false;
+  for(let i=0;i<bounds.length;i++){
+   const b=bounds[i];
+   if(b.center.distanceToSquared(eye)>=limit||!frustum.intersectsSphere(b))continue;
+   if(active[count]!==i){
+    active[count]=i;mesh.setMatrixAt(count,matrices[i]);dirty=true;
+   }
+   count++;
+  }
+  mesh.count=count;mesh.visible=count>0;
+  if(dirty)mesh.instanceMatrix.needsUpdate=true;
+ };
+ return mesh;
 }
