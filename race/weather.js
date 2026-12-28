@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {sunlight} from './sunlight.js';
 const smooth=(x,a,b)=>T.MathUtils.smoothstep(x,a,b);
 // Blend the final sliver of clear-day visibility into the horizon before
 // the far clip. The existing atmospheric fog handles shorter wet views.
@@ -19,7 +20,7 @@ export function conditions(preset,t){
 }
 export function climate(){
  const skyMix={value:0},wetness={value:0},elapsed={value:0};
- return {skyMix,wetness,elapsed,amber:{value:0},
+ return {woods:{value:0},skyMix,wetness,elapsed,amber:{value:0},
   reflectionMap:{value:null},reflectionVP:{value:new T.Matrix4()},roadUp:{value:new T.Vector3(0,1,0)},
   compact:{value:0},kitDirt:{value:0}};
 }
@@ -39,7 +40,7 @@ export const daylight=`
   vec3 day=texture2D(clearMap,vec2(uv.x,.519+v),lod).rgb;
   float glow=.16*pow(mu,5.)+.27*pow(mu,48.)+2.6*pow(mu,1550.);
   vec3 horizon=mix(vec3(1.),vec3(1.37,.87,.61),amber*pow(mu,2.));
-  day*=horizon;
+  day*=horizon*vec3(.82,.93,1.08);
   day+=mix(vec3(1.,.88,.75),vec3(1.,.57,.23),amber)*glow;
   return mix(hazeColor,mix(day,storm,skyMix),smoothstep(.004,.078,h));
  }
@@ -74,8 +75,11 @@ export function surface(material,images,uniforms,pave,id){
     float flood=${pave?'standing':'smoothstep(.66,.93,pool)*wetness'};
     float water=wetness*max(.39+.54*pool,flood);
     ${concrete?'water*=.51;':''}
+    // Different mineral faces take a different polish, even in one rut.
+    float grain=${pave?'smoothstep(.06,.32,granite.g)*(1.-gap)':'smoothstep(.035,.17,stain)'};
     float polish=${pave?'clamp(.24+.54*tracks+.42*wear-.36*gap,0.,1.)':'clamp(.24+.57*wheels+.24*paint-.2*repair,0.,1.)'};
-    roughnessFactor=mix(${pave?'clamp(.36+rockRough*.34-polish*.16,.28,.84)':concrete?'.4':'roughnessFactor-.32-.22*polish'},.105,water);
+    polish=clamp(polish+.42*grain-.11,0.,1.);
+    roughnessFactor=mix(${pave?'clamp(.36+rockRough*.32-polish*.26,.19,.84)':concrete?'.4':'roughnessFactor-.29-.28*polish'},.105,water);
     diffuseColor.rgb*=1.-wetness*.48;
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.076,.056,.037),flood*.49);
    `)
@@ -115,16 +119,22 @@ export function surface(material,images,uniforms,pave,id){
     vec3 env=sky*(1.-valid*mirror.a)+mirror.rgb*valid;
     float facing=clamp(dot(coat,eyeRay),0.,1.);
     float fresnel=pow(1.-facing,4.);
-    float coatWeight=mix(.105+.198*polish,.83+.14*flood,water);
-    float reflection=coatWeight*(.27+.73*fresnel);
+    float coatWeight=mix(.095+.32*polish,.85+.14*flood,water);
+    float reflection=coatWeight*(.22+.78*fresnel);
     // Suppress highlights inside joints and the mossy verge. The GGX
     // light term still uses the real shadow map outside the sky reflection.
-    reflection*=1.-.55*low*(1.-water);
+    reflection*=1.-.72*low*(1.-water);
     ${concrete?'reflection*=.63;':''}
     // Roll the specular peak off in linear light. A low sun can otherwise
     // clip several metres of road to solid white and erase surface detail.
     float peak=max(totalSpecular.r,max(totalSpecular.g,totalSpecular.b));
     outgoingLight-=totalSpecular*(1.-(1.-valid*mirror.a*.74)/(1.+peak*2.35));
+    // A microfacet highlight moves over individual exposed faces as the
+    // camera passes. Integrate the lobe at distance to avoid single-pixel sparks.
+    float alignment=max(0.,dot(reflected,sunRay));
+    float exponent=mix(38.,320.,polish)/(1.+min(4.,fwidth(alignment)*420.));
+    float sheen=pow(alignment,exponent)*polish*(1.-skyMix)*(1.-valid*mirror.a);
+    env+=vec3(1.,.87,.69)*sheen*1.55;
     outgoingLight=mix(outgoingLight,env,reflection);
     float luminance=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
     float over=max(0.,luminance-.56);
@@ -132,6 +142,7 @@ export function surface(material,images,uniforms,pave,id){
     #include <opaque_fragment>
    `);
  };
+ sunlight(material,uniforms,images);
 }
 function shower(scene){
  const count=6300,g=new T.BufferGeometry(),points=new Float32Array(count*6);
@@ -166,8 +177,8 @@ function shower(scene){
  return (time,amount,y)=>{drops.visible=amount>.01;uniforms.seconds.value=time;uniforms.strength.value=amount;uniforms.ground.value=y};
 }
 export function atmosphere(scene,world,hemi,sun){
- const streaks=shower(scene),bright=new T.Color(0xc0d4e5),grey=new T.Color(0x99a9b5);
- const noon=new T.Color(0xffefd7),storm=new T.Color(0xd9e1eb),sunset=new T.Color(0xffb36e),mist=new T.Color(0xffdfa9);
+ const streaks=shower(scene),bright=new T.Color(0xb6cee5),grey=new T.Color(0x99a9b5);
+ const noon=new T.Color(0xffeacb),storm=new T.Color(0xd9e1eb),sunset=new T.Color(0xffb36e),mist=new T.Color(0xffdfa9);
  // In the source image, the sun is at an elevation of roughly 44 degrees.
  // Rotate its panorama and directional light together over the course of a race.
  const wetGround=new T.Color(0x858688);
@@ -178,6 +189,9 @@ export function atmosphere(scene,world,hemi,sun){
  return (race,focus,shadowFocus=focus)=>{
   const t=race.time,w=conditions(race.weather||'dynamic',t);
   const u=world.climate;
+  const m=race.player.m;
+  const woods=race.course.event.finish===259700?smooth(m,164125,164240)*(1-smooth(m,166770,166905)):0;
+  u.woods.value=woods;
   u.kitDirt.value=race.weather==='rain'?.44+.56*smooth(t,0,45):
     (!race.weather||race.weather==='dynamic')?smooth(t,27,64):0;
   u.skyMix.value=w.cloud;u.elapsed.value=t;u.wetness.value=w.wet;
@@ -186,11 +200,11 @@ export function atmosphere(scene,world,hemi,sun){
   u.amber.value=low*(1.-w.cloud);
   sun.color.copy(noon).lerp(sunset,low).lerp(storm,w.cloud);
   sun.intensity=.79+(3.48+low*.66)*w.light-.42*w.rain;
-  hemi.intensity=1.59+.97*w.cloud-.43*w.rain;
-  hemi.color.set(0xc5deff).lerp(storm,w.cloud);
+  hemi.intensity=1.44+1.12*w.cloud-.43*w.rain+.24*woods*w.light;
+  hemi.color.set(0xb5d6ff).lerp(storm,w.cloud);
   hemi.groundColor.set(0xb9a78e).lerp(wetGround,w.wet);
   scene.fog.color.copy(bright).lerp(mist,low*.82).lerp(grey,w.cloud);
-  scene.fog.density=.0053+.003*w.cloud+.0056*w.rain;
+  scene.fog.density=.0050+.0033*w.cloud+.0056*w.rain+.0015*woods;
   const az=(evening?1.123:morning?5.93:2.48)+t*.00007272;
   dir.set(Math.cos(az),evening?.304:morning?.446:.82,Math.sin(az)).normalize();
   // Snap the shadow camera to light-space texels. In particular, rail and

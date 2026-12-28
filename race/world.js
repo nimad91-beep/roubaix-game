@@ -1,3 +1,4 @@
+import {lightMask,sunlight} from './sunlight.js';
 import {planting} from './planting.js';
 import {roadSpace} from './road-space.js';
 import {arena} from './arena.js';
@@ -128,6 +129,7 @@ export function landscape(scene,c,renderer){
   return h;
  }
  const air=climate();
+ images.lightMask=lightMask();
 
  images.wall.repeat.set(4.5,4.7);images.roof.repeat.set(2.6,2.1);
  images.bark.repeat.set(.92,3.8);
@@ -184,6 +186,7 @@ export function landscape(scene,c,renderer){
  const wire=mat('wire',0x64594c);
  const rubble=chips(),margin=vergeMaterial(images,air);
  const shoulder=mat('earth',0xe8dfce,images.earth);
+ for(const material of [shoulder,margin,rows,brick,slab,roof,wood])sunlight(material,air,images);
  function* build(key){
   const stadium=key==='oval',n=stadium?7811:key;
   const begin=stadium?ring:n*40,end=stadium?ring:Math.min(begin+40,ring);

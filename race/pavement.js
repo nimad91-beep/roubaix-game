@@ -76,7 +76,7 @@ export function stoneMaterials(images,air){
      // Retain the individual stone colours under dust instead of
      // painting opaque stripes across the wheel beds.
      vec3 base=mix(granite,chalk*(.42+granite.g*1.72),wear);
-     base*=1.-.26*gap*gap;
+     base*=1.-.47*gap*gap;
      base=mix(base,mud*(.83+meadow*.36),clamp(.42*gap*gap+edge*.85,0.,1.));
      float crown=1.-smoothstep(.015,.16,abs(st.x-1.+drift));
      vec3 mossColor=texture2D(mossMap,st*vec2(2.8,1.3)).rgb;
@@ -84,7 +84,7 @@ export function stoneMaterials(images,air){
      float tufts=smoothstep(.23,.71,crown*(.26+gap+mud.r*1.7)*broken);
      float weeds=smoothstep(.39,.8,gap+.42*mud.r)*(edge+crown*.26);
      diffuseColor.rgb=mix(base,mossColor*vec3(.66,.83,.31),min(.96,tufts*meadow+weeds));
-     diffuseColor.rgb*=occlusion*(1.09+.96*mud.g);
+     diffuseColor.rgb*=occlusion*(.96+1.04*mud.g);
      float rockRough=${legacy?'.76':'detail.g'};
     `);
   };
@@ -103,14 +103,16 @@ export function asphalt(images,air,marked=true){
   shader.uniforms.grit={value:images.earth};
   shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`
    #include <uv_vertex>
-   vNormalMapUv=uv*vec2(4.2,5.4);
+   // Oblique axes keep long cracks from repeating in parallel columns.
+   // Each coefficient along the road wraps exactly after 200 UV tiles.
+   vNormalMapUv=mat2(4.12,.84,-1.08,5.29)*uv;
   `);
   shader.fragmentShader='uniform sampler2D grit;\n'+shader.fragmentShader
    .replace('#include <map_fragment>',`
     vec2 laneUV=vMapUv;
     float across=abs(laneUV.x-.5);
     vec3 aggregate=texture2D(map,vNormalMapUv).rgb;
-    vec3 coarse=texture2D(map,mat2(1.24,.93,-1.2,1.6)*laneUV).rgb;
+    vec3 coarse=texture2D(map,mat2(.71,1.42,-1.84,.93)*laneUV+.049*sin(laneUV.y*.03141592654*vec2(57.,125.))).rgb;
     vec3 fines=texture2D(grit,laneUV*vec2(1.64,1.3)).rgb;
     float wheels=1.-smoothstep(.017,.094,abs(abs(across-.25)-.108));
     float edge=smoothstep(.421,.504,across+.064*(fines.r-.19));
@@ -121,7 +123,10 @@ export function asphalt(images,air,marked=true){
     float seam=max(abs(laneUV.x-.08-1.98*repairSeed.r)-.086,
                    abs(localY-.48)-.32)+.064*(fines.r-.19);
     float repair=(1.-smoothstep(-.004,.003,seam))*smoothstep(.145,.245,repairSeed.g);
-    vec3 asphalt=mix(aggregate,coarse,.33)*(.97-.14*wheels-.34*repair);
+    vec3 asphalt=mix(aggregate,coarse,.22+.56*smoothstep(.08,.27,fines.g))*(.94-.24*wheels-.43*repair);
+    float seal=1.-smoothstep(.001,.0035+fwidth(laneUV.x),abs(seam));
+    asphalt*=1.-.32*seal*smoothstep(.145,.245,repairSeed.g);
+    asphalt*=.9+.20*smoothstep(.08,.31,fines.r);
     float chips=smoothstep(.025,.137,aggregate.g+.39*(fines.r-.16));
     float center=max(across-.010,(abs(fract(laneUV.y)-.5)-.167)*1.28);
     float line=min(center,abs(across-.445)-.008);

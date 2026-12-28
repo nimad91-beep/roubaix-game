@@ -1,3 +1,4 @@
+import {sunlight} from './sunlight.js';
 import * as T from 'three';
 
 // Shared by the mesh and planting. The far side of the inside of a bend
@@ -126,6 +127,7 @@ export function farms(images,air){
     diffuseColor.rgb=base*(1.-damp*(.13+.14*mottling));
    `);
   };
+  if(air)sunlight(material,air,images);
   mats[type]={material,size};
  }
  return function band(ribbons,parcel,points,mark){
