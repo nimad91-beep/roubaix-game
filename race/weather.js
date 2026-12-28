@@ -189,12 +189,13 @@ export function atmosphere(scene,world,hemi,sun){
   // spoke shadows should stay still while the chase camera moves forward.
   right.set(dir.z,0,-dir.x).normalize();up.crossVectors(dir,right);
   const target=sun.target.position.copy(shadowFocus);
-  const texel=2*sun.shadow.camera.right/sun.shadow.mapSize.x;
+  const {camera,mapSize}=sun.shadow;
   for(const axis of [right,up]){
+   const texel=axis===right?2*camera.right/mapSize.x:2*camera.top/mapSize.y;
    const x=shadowFocus.dot(axis);
    target.addScaledVector(axis,Math.round(x/texel)*texel-x);
   }
-  sun.position.copy(target).addScaledVector(dir,90);
+  sun.position.copy(target).addScaledVector(dir,(camera.near+camera.far)/2);
   for(const [m,c] of cards)m.color.copy(c).multiplyScalar(1.07-.15*w.cloud-.26*w.rain);
   streaks(t,w.rain,focus.y);
  };

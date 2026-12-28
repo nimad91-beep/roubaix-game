@@ -162,7 +162,6 @@ export function landscape(scene,c){
  const roof=mat('roof',0xb7a69d,images.roof,{normalMap:images.tileN});
  const slate=mat('slate',0x4c5560);
  const plinth=mat('plinth',0x726556);
- const pole=mat('pole',0x635746);
  const tower=new T.CylinderGeometry(.76,1,1,22);
  const cone=new T.ConeGeometry(1,1,20);
  const field=color=>mat('grass'+color,new T.Color(color).multiplyScalar(2.4),images.turf);
@@ -540,8 +539,11 @@ export function landscape(scene,c){
        }else if(habitat()<.095)oak(s+habitat()*1.7,k*(11+habitat()*17),8+habitat()*9);
       }
       if(s%40===0&&k===1){
-       obj(box,pole,s,5.6,3.42,.155,7.07,.15);
+       // Put the post in the same casting and reflecting set as its
+       // crossarm. A floating rectangular shadow used to cross the road.
+       obj(box,wood,s,5.6,3.42,.155,7.07,.15);
        obj(box,slate,s,5.6,6.42,1.29,.108,.13);
+       for(const side of [-1,1])obj(box,slate,s,5.6+side*.49,6.55,.069,.17,.082);
       }
      }
      if(s%8===0){
@@ -670,23 +672,27 @@ export function landscape(scene,c){
     mesh.customDepthMaterial=standDepth;
     mesh.userData.ownGeometry=true;
    }
-   mesh.castShadow=(stadium&&(m===mats.navy||m===mats.canopy))||m===zinc||boughs.includes(m)||m===stand||m===brick||m===people||m===wood||m===roof||m===slate;mesh.receiveShadow=m!==blade;
+   mesh.castShadow=(stadium&&(m===mats.navy||m===mats.canopy))||m===zinc||boughs.includes(m)||m===stand||m===brick||m===people||m===wood||m===roof||m===slate||
+     m===black||m===cream||m===mats.red||m===plinth;
+   mesh.receiveShadow=m!==blade;
    // Leave the ground, grass blades, fine barrier bars and road itself
    // out of the planar pass. They contribute little at its resolution.
    if((stadium&&m===mats.navy)||boughs.includes(m)||m===stand||geo===plane||m===brick||m===wood||m===slate||
       m===glass||m===cream||m===roof||m===black||geo===van||m===flags.poleCloth||
       m===flags.railCloth)mesh.layers.enable(1);
-   mesh.userData.reflect=mesh.layers.isEnabled(1);mesh.userData.source=geo;mesh.userData.shadow=mesh.castShadow;group.add(mesh);
+   mesh.userData.reflect=mesh.layers.isEnabled(1);mesh.userData.source=geo;group.add(mesh);
   }
   scene.add(group);chunks.set(key,group);
  }
  const frustum=new T.Frustum(),vp=new T.Matrix4();
- function update(s,cam,aerial=false){
+ function update(s,cam,aerial=false,shadows=true){
   cam.updateMatrixWorld();
   frustum.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
   sky.position.copy(cam.position);
   const n=Math.floor(s/40);
-  const first=n-(aerial?3:1);
+  // Keep the low sun's up-light casters even after the rider has passed.
+  // Three culls against the light camera, independently of the view camera.
+  const first=n-(aerial?3:shadows?2:1);
   if(venue&&s>=ring-550&&!chunks.has('oval'))make('oval');
   // One lap later the riders pass the open gate. Keep its asphalt,
   // barriers and spectators, even when resuming from a saved final lap.
@@ -697,7 +703,6 @@ export function landscape(scene,c){
   for(const [j,g] of chunks){
    if(j==='oval')continue;
    const distance=j*40-s;
-   const gate=venue&&j*40>=ring-120;
    for(const mesh of g.children){
     if(mesh.userData.grass){
      mesh.userData.grass(cam.position,frustum);
@@ -708,7 +713,6 @@ export function landscape(scene,c){
      continue;
     }
     if(mesh.userData.plants){
-     mesh.castShadow=distance<110;
      if(distance<64&&distance>-92)mesh.layers.enable(1);else mesh.layers.disable(1);
     }
     const src=mesh.userData.source;
@@ -716,7 +720,6 @@ export function landscape(scene,c){
     if(mesh.userData.reflect){
      if(distance<64&&distance>-92)mesh.layers.enable(1);else mesh.layers.disable(1);
     }
-    mesh.castShadow=mesh.userData.shadow&&(gate||distance<112);
     if(src===panel)mesh.geometry=distance>28?distantPanel:panel;
     mesh.visible=distance<230&&(!(src===rubble||src===rape||src===branch)||distance<90);
    }

@@ -1,0 +1,28 @@
+import * as T from 'three';
+
+// A single stabilized light. The road can point anywhere in the horizontal
+// plane. At the highest sun angle the vertical projection spans only ~64%
+// of that, so a rectangular map leaves room for slopes, trees and bends.
+export const shadowLead=42;
+export function shadowVolume(sun){
+ Object.assign(sun.shadow.camera,{left:-72,right:72,top:54,bottom:-54,near:1,far:303});
+ sun.shadow.camera.updateProjectionMatrix();
+ sun.shadow.normalBias=.025;sun.shadow.bias=-.000063;
+}
+export function shadowQuality(renderer,sun,enabled,compact){
+ // Changing only WebGLShadowMap.enabled leaves the light count unchanged
+ // in cached programs when switching presets or returning from photo mode.
+ renderer.shadowMap.enabled=sun.castShadow=enabled;
+ const width=Math.min(compact?1536:3072,renderer.capabilities.maxTextureSize);
+ const shadow=sun.shadow;
+ if(enabled&&shadow.mapSize.x!==width){
+  shadow.map?.dispose();shadow.map=null;
+  shadow.mapSize.set(width,Math.round(width*.75));
+ }
+}
+
+// PCF can sample the first/last texel at an oblique angle. Ease the
+// contribution to zero before any of the six clip planes is reached.
+T.ShaderChunk.shadowmap_pars_fragment=T.ShaderChunk.shadowmap_pars_fragment.replace('return shadow;',`
+ vec3 edge=abs(shadowCoord.xyz-.5);
+ return mix(shadow,1.,smoothstep(.36,.49,max(edge.z,max(edge.x,edge.y))));`);
