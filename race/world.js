@@ -156,7 +156,7 @@ export function landscape(scene,c,renderer){
  const flags=raceFlags(air);
  const panel=barrier(),distantPanel=barrier(true),zinc=galvanized();
  const rail=mat('rail',0x999b97),white=mat('white',0xfffdf1),black=mat('black',0x202428);
- const {trees,boughs,viewers,stand,standDepth,seats}=spring(images,air);
+ const {tree,boughs,viewers,stand,standDepth,seats}=spring(images,air);
  const animateFans=supporters(scene,images,air);
  const people=mat('people',0xffffff,null,{vertexColors:true,side:T.FrontSide});
  const branch=branchwork(),trunk=new T.CylinderGeometry(.61,1,1,8);
@@ -213,8 +213,8 @@ export function landscape(scene,c,renderer){
    }
    const w=[.54,.285,.78][kind]*h*(.8+.43*habitat());
    const col=boughs[Math.floor(variants()*3)];
-   obj(trees[kind],col,s,l,base+h/2-.33,w,h,1,angle,0,0,along);
-   obj(trees[kind],col,s,l,base+h/2-.33,w*.92,h,1,angle+Math.PI*.5,0,0,along);
+   obj(tree(kind,l,w),col,s,l,base+h/2-.33,w,h,1,angle,0,0,along);
+   obj(tree(kind,l,w),col,s,l,base+h/2-.33,w*.92,h,1,angle+Math.PI*.5,0,0,along);
   }
   group.userData.fans=[];
   if(stadium)group.userData.lap=lap;
@@ -243,7 +243,8 @@ export function landscape(scene,c,renderer){
    }
    for(let axis=0;axis<2;axis++){
     const angle=theta+axis*1.57;
-    obj(trees[axis===0||Math.cos(s*4)>-.24?0:2],boughs[axis===0&&Math.sin(s)>.42?0:1+axis],s,l,base+h*.5-.26,h*(.36+r()*.13),h,1,angle);
+    const width=h*(.36+r()*.13);
+    obj(tree(axis===0||Math.cos(s*4)>-.24?0:2,l,width),boughs[axis===0&&Math.sin(s)>.42?0:1+axis],s,l,base+h*.5-.26,width,h,1,angle);
    }
   }
   function building(s,k,l,height,style,pub=false){

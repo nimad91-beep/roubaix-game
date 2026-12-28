@@ -24,8 +24,8 @@ export function crowdFade(shader){
 
 // Project the two audience rows onto shallow, contoured geometry. Separate
 // vertical strips give the people nearest the camera real depth at the rail.
-function cut(bounds,heads=0){
- const [x,y,w,h]=bounds,geo=new T.PlaneGeometry(1,1,heads?heads*2:1,heads?4:1);
+function cut(bounds,heads=0,prune=false){
+ const [x,y,w,h]=bounds,geo=new T.PlaneGeometry(1,1,heads?heads*2:1,heads?4:prune?5:1);
  const {uv,position}=geo.attributes;
  for(let i=0;i<uv.count;i++){
   const u=uv.getX(i),v=uv.getY(i);
@@ -34,6 +34,7 @@ function cut(bounds,heads=0){
    const lean=T.MathUtils.smoothstep(v,.24,.68);
    position.setZ(i,lean*.155+body*(.012+.033*Math.sin(Math.PI*v)));
   }
+  if(prune)position.setX(i,(u-.5)*(.31+.69*T.MathUtils.smoothstep(v,.24,.68)));
   uv.setXY(i,(x+u*w)/1536,1-(y+(1-v)*h)/1024);
  }
  geo.computeVertexNormals();
@@ -42,7 +43,9 @@ function cut(bounds,heads=0){
 export function spring(images,air){
  const fans=[[4,2,758,526],[762,2,772,526],[0,532,750,492],[750,532,786,492]];
  const viewers=cut([0,0,1536,1024],5);
- const trees=[[1,0,530,1024],[534,0,276,1024],[812,0,724,1024]].map(b=>cut(b));
+ const grove=[[1,0,530,1024],[534,0,276,1024],[812,0,724,1024]];
+ const trees=grove.map(b=>cut(b)),trimmed=grove.map(b=>cut(b,0,true));
+ const tree=(kind,l,w)=>Math.abs(l)<w*.52+3.6?trimmed[kind]:trees[kind];
 
  const photo=(map,color,alphaTest)=>new T.MeshBasicMaterial({map,color,side:T.DoubleSide,alphaTest,alphaToCoverage:true});
  const stand=photo(images.supporters,0xffffff,.48);
@@ -116,5 +119,5 @@ export function spring(images,air){
     diffuseColor.rgb*=mix(.42,1.08,smoothstep(.02,.74,feet));
    `);
  };
- return {trees,boughs,viewers,stand,standDepth,seats};
+ return {tree,boughs,viewers,stand,standDepth,seats};
 }

@@ -2,6 +2,23 @@
 
 A playable 3D cycling prototype. Start with **Lidl–Trek / Mads Pedersen**, turn on riding assistance, and try the one-minute Roubaix velodrome sprint. Move sideways to find clear road before sprinting. Sit close behind a wheel to conserve energy. The blue bar is a short burst reserve. Release Sprint to refill it.
 
+## Roubaix 13 · preview checkpoint
+
+[Download the new standalone HTML](builds/Roubaix-13-preview.html) with the **Download raw file** button and open it offline in a WebGL 2 browser. This branch starts at [v12](https://github.com/nimad91-beep/roubaix-game/tree/v12). Release 11 remains public.
+
+- **Velodrome sprint** clears the brick terrace from the run-in. The high chase camera ducks under the gantry. Test both views at 258.739 and 258.873 km.
+- **Arenberg challenge** adds longer, fading shadows, batched crowds, animated middle-distance fans, more clearance under the canopy and progressive preparation of the next road section. Handheld + shadows uses 1536 × 1152 and Full detail uses up to 3072 × 2304. Plain Handheld retains contact shadows.
+- The lens rejects false contact shading on depth steps. Repeated bars were reproduced with deliberately quantized depth reads in Full detail. Normal 24-bit software rendering did not reproduce that pattern. Physical Steam Deck verification and final heavy-rain tuning remain open.
+
+Build with `node scripts/offline.mjs` after installing the dependencies below. Run `node scripts/arena.mjs`, `node scripts/canopy.mjs`, `node scripts/stream.mjs`, `node scripts/crowd.mjs`, `node scripts/shadows.mjs`, `node scripts/relief.mjs` and `node scripts/depth.mjs` for focused checks. To repeat the stress test, run the following in a shell with Playwright, Chromium, NumPy and Pillow installed.
+
+```sh
+for build in 12 13-preview; do
+  GROUP=solo DECK=0 DEPTH_BITS=11 python scripts/ride.py "builds/Roubaix-$build.html" "captures/bands-$build" 164117-0-sun 164117-1-sun 164117-2-sun 45232-0-sun 164115-0-rain
+done
+python scripts/bands.py captures/bands-12 captures/bands-13-preview
+```
+
 ## Roubaix 12 · lighting checkpoint
 
 [Download the offline game](https://github.com/nimad91-beep/roubaix-game/raw/refs/tags/v12/builds/Roubaix-12.html) and open it in a WebGL 2 browser. This tag is a work in progress. [Roubaix 11](https://github.com/nimad91-beep/roubaix-game/releases/tag/release-11) remains the public release.

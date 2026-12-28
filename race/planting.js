@@ -53,21 +53,39 @@ export function planting(images,air,at){
   const patches=new Map();
   // Bow each layer in depth. Offset, mirror and lean the crown relative to
   // its original trunk, with a second layer seen around the first in turns.
-  function layer(material,rect,base,angle,width,height,lean,tint,reverse,phase){
+  function layer(material,rect,base,angle,width,height,lean,tint,reverse,phase,road){
    if(!patches.has(material))patches.set(material,{p:[],uv:[],normal:[],colour:[],motion:[],idx:[]});
    const {p,uv,normal,colour,motion,idx}=patches.get(material);
-   const [x,y,w,h,foot]=rect;
+   const [atlasX,y,w,h,foot]=rect;
    const co=Math.cos(angle),si=Math.sin(angle);
    const tree=material===trees,n=tree?6:4,rows=tree?5:3;
    const depth=width*(.073+.064*random()),bias=(random()-.5)*.11;
    for(let j=0;j<=rows;j++)for(let i=0;i<=n;i++){
     const u=i/n,v=j/rows;
-    const lateral=(u-(foot-x)/w)*(reverse?-1:1);
+    const lateral=(u-(foot-atlasX)/w)*(reverse?-1:1);
     const dx=lateral*width+v*v*lean,round=(.77-3*lateral*lateral)*v;
     const dz=depth*round,dy=(v+v*v*(bias*lateral+.021*Math.sin(phase+i*1.34)))*height;
     const a=p.length/3;
-    p.push(base.x+dx*co+dz*si,base.y+dy,base.z-dx*si+dz*co);
-    uv.push((x+w*u)/1536,1-(y+h*(1-v))/1024);
+    let x=dx*co+dz*si,z=-dx*si+dz*co;
+    if(road){
+     // Prune inward-growing low branches in the local road frame.
+     // The crown arches back over the road above the cameras. The
+     // resulting shape also casts the shadow and appears in reflections.
+     const {sx,sz,space,ground}=road;
+     // Limit the low span along the street too. On the chicane an
+     // otherwise clear bough can cross the next tangent of the road.
+     const high=T.MathUtils.smoothstep(dy+ground,6.1,11.3);
+     const along=x*sz-z*sx,limit=space+2.3;
+     const shorten=(along-limit*Math.tanh(along/limit))*(1-high);
+     x-=sz*shorten;z+=sx*shorten;
+     const inward=x*sx+z*sz;
+     if(inward>0){
+      const trim=(inward-space*Math.tanh(inward/space))*(1-high);
+      x-=sx*trim;z-=sz*trim;
+     }
+    }
+    p.push(base.x+x,base.y+dy,base.z+z);
+    uv.push((atlasX+w*u)/1536,1-(y+h*(1-v))/1024);
     // Radiating virtual normals model the leafy envelope on both sides.
     const tip=2*v-.63,nx=lateral*1.74,nz=.16*Math.sin(phase+i+j*.6);
     const length=Math.hypot(nx,nz,tip)||1;
@@ -86,8 +104,11 @@ export function planting(images,air,at){
    if(kind===0)tone.multiply(new T.Color(.75,.99,.85));
    if(kind===2)tone.multiply(new T.Color(1.09,1.02,1.19));
    const phase=random()*Math.PI*2,lean=(random()-.5)*h*.114;
-   layer(trees,rect,pos,a+angle,w,h,lean,tone,random()<.5,phase);
-   layer(trees,rect,pos,a+angle+1.4+.34*random(),w*(.62+random()*.29),h*.965,-lean*.48,tone,true,phase);
+   const k=Math.sign(l),road=Math.abs(l)<w*.74+5?{
+    sx:k*Math.cos(a),sz:-k*Math.sin(a),space:Math.max(.7,Math.abs(l)-3.85),ground:y
+   }:null;
+   layer(trees,rect,pos,a+angle,w,h,lean,tone,random()<.5,phase,road);
+   layer(trees,rect,pos,a+angle+1.4+.34*random(),w*(.62+random()*.29),h*.965,-lean*.48,tone,true,phase,road);
   }
   function hedge(d,l,y,w,h,kind,yaw=Math.PI/2){
    const {pos,a}=at(d,l,y);
