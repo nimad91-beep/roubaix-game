@@ -50,7 +50,11 @@ export function lens(renderer){
     // texels can otherwise round the two offsets in the same direction.
     vec2 h=floor(axis*min(19.,64./d)*size+.5)/size;
     float a=d-metres(coord+h),b=d-metres(coord-h);
-    occlusion+=(absorb(a)+absorb(b))*smoothstep(.009,.049,a+b);
+    // A plane remains monotonic even if the driver rounds depth to
+    // terraces. A single nearer step opposite an equal-depth tap is
+    // ambiguous. Require support on both sides of a true concavity.
+    float valley=smoothstep(.0,.009,min(a,b));
+    occlusion+=(absorb(a)+absorb(b))*valley;
    }
    if(!portrait && blur>.1){
     vec2 p=coord+axis*blur;

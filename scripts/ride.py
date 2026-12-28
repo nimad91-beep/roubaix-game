@@ -19,6 +19,16 @@ views = dict(
 html,folder,*names=sys.argv[1:]
 dest=Path(folder);dest.mkdir(exist_ok=True,parents=True)
 html=Path(html).read_text()
+# Optional fault injection into the *test copy only*. No browser flags,
+# hardware assumptions or precision fallback in the shipped HTML.
+if os.getenv('DEPTH_BITS'):
+ bits=int(os.environ['DEPTH_BITS'])
+ assert 8<=bits<=24 and os.getenv('DECK')=='0','Use Full detail for the depth pass'
+ levels=float(2**bits-1)
+ source='float z=texture2D(depthMap,p).x;'
+ assert html.count(source)==1
+ html=html.replace(source,f'float z=floor(texture2D(depthMap,p).x*{levels}+.5)/{levels};')
+ print('Simulated depth read precision',bits,flush=True)
 race=re.search(r'new ([\w$]+)\(\["Arenberg"',html)[1]
 render=re.search(r'weather=[\w$]+\("weather"\).value,([\w$]+)\([\w$]+,-1',html)[1]
 js="""window.showRide=([m,v,w,h,mode,seconds])=>{
@@ -32,7 +42,7 @@ js="""window.showRide=([m,v,w,h,mode,seconds])=>{
    const x=r.pack[i];x.x=rider.x+3*i+(i-1)*1.5;x.m=x.x;x.lane=[0,-.96,1.04,-.43,.57][i];
   }
   r.pack.sort((a,b)=>b.x-a.x);
- }else if(mode==='solo')r.pack=[r.player];
+ }else if(mode==='solo'){r.pack=[r.player];r.player.lane=0}
  else if(mode==='sprint'){
   r.time=0;
   while(r.player.m<m&&r.time<150)r.tick(.025,{pedal:true,sprint:r.time<8,steer:0});
@@ -48,8 +58,9 @@ js="""window.showRide=([m,v,w,h,mode,seconds])=>{
   const steps=Math.ceil(40/fps);
   for(let i=0;i<steps;i++)r.tick(1/(fps*steps),{pedal:true,steer:0});
   rideFrame();
+  const submit=performance.now()-then;
   gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));
-  return {ms:performance.now()-then,calls:stats[0],triangles:stats[1],width:c.width,height:c.height,
+  return {ms:performance.now()-then,submit,calls:stats[0],triangles:stats[1],width:c.width,height:c.height,
    m:r.player.m,v:r.player.v,t:r.time,glError:gl.getError(),frame:save?c.toDataURL('image/jpeg',.965).split(',')[1]:null};
  };
 };""".replace('RACE',race).replace('RENDER',render)
@@ -85,6 +96,17 @@ with sync_playwright() as pw:
   p.evaluate('args=>showRide(args)',[m,v,w,handheld,os.getenv('GROUP','break'),float(os.getenv('SECONDS_RACE','84' if w=='dynamic' else '9'))])
   p.screenshot(path=str(dest/(key+'.png')))
   print(key,round(time.time()-start,1),flush=True)
+  meta=p.evaluate('''() => {
+   const c=document.querySelector('canvas'),gl=c.getContext('webgl2');
+   const ext=gl.getExtension('WEBGL_debug_renderer_info'),r=window.sampleRace;
+   return {driver:ext&&gl.getParameter(ext.UNMASKED_RENDERER_WEBGL),
+    width:c.width,height:c.height,viewport:[innerWidth,innerHeight],glError:gl.getError(),
+    depth:gl.getParameter(gl.DEPTH_BITS),m:r.player.m,x:r.player.x,time:r.time,
+    riders:r.pack.length,weather:r.weather};
+  }''')
+  assert meta['glError']==0,meta
+  meta.update(camera=v,deck=handheld,simulatedBits=os.getenv('DEPTH_BITS'))
+  (dest/(key+'.json')).write_text(json.dumps(meta,indent=2))
   assert not errors,errors[:1]
   count=int(os.getenv('FRAMES',0))
   if count:
@@ -93,6 +115,7 @@ with sync_playwright() as pw:
     for index in range(count):
      row=p.evaluate('([rate,save])=>rideStep(rate,save)',[fps,os.getenv('SAVE','1')=='1'])
      data=row.pop('frame')
+     if os.getenv('SCREENS')=='1':p.screenshot(path=str(dest/(key+'-%04d.png'%index)))
      if data:(dest/(key+'-%04d.jpg'%index)).write_bytes(base64.b64decode(data))
      assert not errors,errors[:1]
      assert row['glError']==0,row
