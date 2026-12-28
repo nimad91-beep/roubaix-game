@@ -1,4 +1,5 @@
 import {planting} from './planting.js';
+import {roadSpace} from './road-space.js';
 import {arena} from './arena.js';
 import {approachHeading,approachBlend,bend,banking,runIn,lap,bell} from './velodrome.js';
 import {textureOrigin,smoothRows} from './ribbons.js';
@@ -45,9 +46,13 @@ export function path(c){
  if(c.scale>2){
   // Express skips entire turns. Follow the shortest arc and average grade
   // over several physical metres to avoid rapid camera oscillations.
+  // The repeated Kwaremont loops cross their own approach if the GPS
+  // switchbacks are taken at the usual 21 m radius after compression.
+  // Widen just those bends, preserving race metres and grades.
+  const returns=c.event.features.filter(f=>f.name==='Oude Kwaremont').slice(1).map(f=>c.at(f.start));
   for(let j=1;j<entry;j++){
-   const prev=angles[j-1];
-   angles[j]=prev+clamp(.078*wrap(angles[j]-prev),-limit,limit);
+   const prev=angles[j-1],turn=returns.some(d=>Math.abs(start+j-d)<60)?1/30:limit;
+   angles[j]=prev+clamp(.078*wrap(angles[j]-prev),-turn,turn);
    grades[j]=mix(grades[j-1],grades[j],.08);
   }
  }else{
@@ -160,7 +165,7 @@ export function landscape(scene,c,renderer){
  const animateFans=supporters(scene,images,air);
  const people=mat('people',0xffffff,null,{vertexColors:true,side:T.FrontSide});
  const branch=branchwork(),trunk=new T.CylinderGeometry(.61,1,1,8);
- const plant=planting(images,air,at);
+ const plant=planting(images,air,at),space=roadSpace(c,at);
  const wood=mat('wood',0x948e87,images.bark);
  const grasses=[330,112,222].map(meadow),tufts=grasses.map(g=>g[0]),van=camper();
  const rape=verge(83,true);
@@ -189,13 +194,31 @@ export function landscape(scene,c,renderer){
    if(!batches.has(key))batches.set(key,{geo,m,ms:[]});
    batches.get(key).ms.push(new T.Matrix4().compose(pos,new T.Quaternion().setFromEuler(new T.Euler(pitch,a+angle,tilt,'YXZ')),new V(w,height,depth)));
   }
-  const plants=rng(113*n+251),flora=plant(n),habitat=rng(n*709+815);
+  const plants=rng(113*n+251),flora=plant(n,site),habitat=rng(n*709+815);
   const variants=rng(n*3187+9819);
   // The park and avenues have their own level aprons. Farmland follows
   // the same sampled cross section as the field mesh, also on tight bends.
+  const crossSections=[new Map(),new Map()];
+  function ground(d,k,half){
+   const cache=crossSections[k>0?1:0];
+   if(!cache.has(d))cache.set(d,profile(d,k,at,space.fieldLimit(d,k)-half-.44));
+   return cache.get(d);
+  }
   function soil(s,l){
    if(stadium||s>=ring-runIn)return 0;
-   return profile(s,Math.sign(l),at).height(Math.abs(l)-width(c.metres(s))/2-.44);
+   const half=width(c.metres(s))/2;
+   return ground(s,Math.sign(l),half).height(Math.abs(l)-half-.44);
+  }
+  function site(s,l,y,along,radius,span,yaw){
+   const next=space.place(s,l,along,radius,span,yaw);
+   if(next===null)return null;
+   if(next!==l){
+    // Re-anchor all layers on the new patch of soil, never in mid-air.
+    const base=soil(s,next);
+    if(base===null)return null;
+    y+=base-(soil(s,l)??0);
+   }
+   return {l:next,y};
   }
   function plantTree(s,l,h,angle,kind){
    const y=soil(s,l);
@@ -213,10 +236,13 @@ export function landscape(scene,c,renderer){
    }
    const w=[.54,.285,.78][kind]*h*(.8+.43*habitat());
    const col=boughs[Math.floor(variants()*3)];
-   obj(tree(kind,l,w),col,s,l,base+h/2-.33,w,h,1,angle,0,0,along);
-   obj(tree(kind,l,w),col,s,l,base+h/2-.33,w*.92,h,1,angle+Math.PI*.5,0,0,along);
+   const spot=site(s,l,base,along,w*.514);
+   if(!spot)return;
+   obj(tree(kind),col,s,spot.l,spot.y+h/2-.33,w,h,1,angle,0,0,along);
+   obj(tree(kind),col,s,spot.l,spot.y+h/2-.33,w*.92,h,1,angle+Math.PI*.5,0,0,along);
   }
   group.userData.fans=[];
+  group.userData.section=begin;
   if(stadium)group.userData.lap=lap;
   const audience=[];
   function fansAt(s,l,k,y,grand=false){
@@ -235,17 +261,22 @@ export function landscape(scene,c,renderer){
   function oak(s,l,h){
    const w=.4*h,theta=r()*3,base=soil(s,l);
    if(base===null)return;
-   obj(trunk,wood,s,l,base+h*.228-.4,h*.014,h*.49,h*.015,theta,.014*(r()-.5));
-   obj(branch,people,s,l,base-.28,w*.65,h*.66,w*.65,theta);
+   const tilt=.014*(r()-.5);
+   let spot;
    if(habitat()<.46){
-    flora.tree(s,l,h,theta,habitat()<.55?1:0,base-.31);
-    return;
+    spot=flora.tree(s,l,h,theta,habitat()<.55?1:0,base-.31);
+    if(spot)spot.y+=.31;
+   }else{
+    const widths=[h*(.36+r()*.13),h*(.36+r()*.13)];
+    spot=site(s,l,base,0,.514*Math.max(...widths));
+    if(spot)for(let axis=0;axis<2;axis++){
+     obj(tree(axis===0||Math.cos(s*4)>-.24?0:2),boughs[axis===0&&Math.sin(s)>.42?0:1+axis],
+      s,spot.l,spot.y+h*.5-.26,widths[axis],h,1,theta+axis*1.57);
+    }
    }
-   for(let axis=0;axis<2;axis++){
-    const angle=theta+axis*1.57;
-    const width=h*(.36+r()*.13);
-    obj(tree(axis===0||Math.cos(s*4)>-.24?0:2,l,width),boughs[axis===0&&Math.sin(s)>.42?0:1+axis],s,l,base+h*.5-.26,width,h,1,angle);
-   }
+   if(!spot)return;
+   obj(trunk,wood,s,spot.l,spot.y+h*.228-.4,h*.014,h*.49,h*.015,theta,tilt);
+   obj(branch,people,s,spot.l,spot.y-.28,w*.65,h*.66,w*.65,theta);
   }
   function building(s,k,l,height,style,pub=false){
    const half=pub?4.65:3.37,front=l-half;
@@ -382,7 +413,7 @@ export function landscape(scene,c,renderer){
      if(!ribbons.has(rows))ribbons.set(rows,{p:[],uv:[],i:[],colors:[]});
      const data=ribbons.get(rows),lines=[];
      for(const [d,half] of [[s,a],[t,b]]){
-      const cross=profile(d,k,at);
+      const cross=ground(d,k,half);
       mark(data,d,7);
       const swale=[0x8c9248,0x717e39,0x788e3e,0x617b34,0x423e22,0x49642b,0x82934a];
       const line=[];lines.push(line);

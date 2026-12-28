@@ -48,42 +48,28 @@ export function planting(images,air,at){
     `);
   };
  }
- return function start(seed){
+ return function start(seed,site){
   const random=rng(seed*7151+119);
   const patches=new Map();
   // Bow each layer in depth. Offset, mirror and lean the crown relative to
   // its original trunk, with a second layer seen around the first in turns.
-  function layer(material,rect,base,angle,width,height,lean,tint,reverse,phase,road){
+  function layer(material,rect,base,angle,width,height,lean,tint,reverse,phase){
+   // Consume the same two variation samples even if a tight bend leaves
+   // no room to plant here. Later trees must not reshuffle.
+   const depth=width*(.073+.064*random()),bias=(random()-.5)*.11;
+   if(!base)return;
    if(!patches.has(material))patches.set(material,{p:[],uv:[],normal:[],colour:[],motion:[],idx:[]});
    const {p,uv,normal,colour,motion,idx}=patches.get(material);
    const [atlasX,y,w,h,foot]=rect;
    const co=Math.cos(angle),si=Math.sin(angle);
    const tree=material===trees,n=tree?6:4,rows=tree?5:3;
-   const depth=width*(.073+.064*random()),bias=(random()-.5)*.11;
    for(let j=0;j<=rows;j++)for(let i=0;i<=n;i++){
     const u=i/n,v=j/rows;
     const lateral=(u-(foot-atlasX)/w)*(reverse?-1:1);
     const dx=lateral*width+v*v*lean,round=(.77-3*lateral*lateral)*v;
     const dz=depth*round,dy=(v+v*v*(bias*lateral+.021*Math.sin(phase+i*1.34)))*height;
     const a=p.length/3;
-    let x=dx*co+dz*si,z=-dx*si+dz*co;
-    if(road){
-     // Prune inward-growing low branches in the local road frame.
-     // The crown arches back over the road above the cameras. The
-     // resulting shape also casts the shadow and appears in reflections.
-     const {sx,sz,space,ground}=road;
-     // Limit the low span along the street too. On the chicane an
-     // otherwise clear bough can cross the next tangent of the road.
-     const high=T.MathUtils.smoothstep(dy+ground,6.1,11.3);
-     const along=x*sz-z*sx,limit=space+2.3;
-     const shorten=(along-limit*Math.tanh(along/limit))*(1-high);
-     x-=sz*shorten;z+=sx*shorten;
-     const inward=x*sx+z*sz;
-     if(inward>0){
-      const trim=(inward-space*Math.tanh(inward/space))*(1-high);
-      x-=sx*trim;z-=sz*trim;
-     }
-    }
+    const x=dx*co+dz*si,z=-dx*si+dz*co;
     p.push(base.x+x,base.y+dy,base.z+z);
     uv.push((atlasX+w*u)/1536,1-(y+h*(1-v))/1024);
     // Radiating virtual normals model the leafy envelope on both sides.
@@ -97,24 +83,26 @@ export function planting(images,air,at){
    }
   }
   function tree(d,l,h,angle,kind,y=-.42,along=0){
-   const {pos,a}=at(d,l,y);
-   if(along){pos.x+=along*Math.sin(a);pos.z+=along*Math.cos(a)}
    const rect=crowns[kind],w=h*rect[5]*(.73+.35*random());
    const tone=new T.Color().setRGB(.83+.31*random(),.88+.20*random(),.73+.39*random());
    if(kind===0)tone.multiply(new T.Color(.75,.99,.85));
    if(kind===2)tone.multiply(new T.Color(1.09,1.02,1.19));
    const phase=random()*Math.PI*2,lean=(random()-.5)*h*.114;
-   const k=Math.sign(l),road=Math.abs(l)<w*.74+5?{
-    sx:k*Math.cos(a),sz:-k*Math.sin(a),space:Math.max(.7,Math.abs(l)-3.85),ground:y
-   }:null;
-   layer(trees,rect,pos,a+angle,w,h,lean,tone,random()<.5,phase,road);
-   layer(trees,rect,pos,a+angle+1.4+.34*random(),w*(.62+random()*.29),h*.965,-lean*.48,tone,true,phase,road);
+   // Enclose the off-centre trunk anchor, lean, bowed layers and wind.
+   const spot=site(d,l,y,along,.545*w+Math.abs(lean)+.21);
+   const {pos,a}=spot?at(d,spot.l,spot.y):{pos:null,a:0};
+   if(along&&pos){pos.x+=along*Math.sin(a);pos.z+=along*Math.cos(a)}
+   layer(trees,rect,pos,a+angle,w,h,lean,tone,random()<.5,phase);
+   layer(trees,rect,pos,a+angle+1.4+.34*random(),w*(.62+random()*.29),h*.965,-lean*.48,tone,true,phase);
+   return spot;
   }
   function hedge(d,l,y,w,h,kind,yaw=Math.PI/2){
-   const {pos,a}=at(d,l,y);
    const tone=new T.Color().setRGB(.73+.36*random(),.77+.22*random(),.72+.41*random());
    if(kind===5)tone.multiply(new T.Color(1.24,1.17,.77));
-   layer(brush,shrubs[kind],pos,a+yaw,w,h,(random()-.5)*h*.21,tone,random()<.5,random()*6.28);
+   const lean=(random()-.5)*h*.21;
+   const spot=site(d,l,y,0,.106*w+.21,.52*w+Math.abs(lean),yaw);
+   const {pos,a}=spot?at(d,spot.l,spot.y):{pos:null,a:0};
+   layer(brush,shrubs[kind],pos,a+yaw,w,h,lean,tone,random()<.5,random()*6.28);
   }
   function finish(group){
    for(const [material,data] of patches){

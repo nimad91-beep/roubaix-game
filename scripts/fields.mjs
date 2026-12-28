@@ -33,8 +33,9 @@ for(const mode of modes){
 assert.equal(kinds.size,6);assert(joins>1000);
 console.log({joins,materials:[...kinds]});
 
-for(const side of [-1,1])for(let s=0;s<271000;s+=183){
- const cross=profile(s,side,d=>({a:Math.sin(d*.023)*1.83}));
+for(const side of [-1,1])for(let s=0;s<271000;s+=183)for(const limit of [Infinity,64,15.3,9.2,4.7]){
+ const cross=profile(s,side,d=>({a:Math.sin(d*.023)*1.83}),limit);
+ assert(cross.offset(132)<=limit+1e-8);
  for(const [i,x] of stations.entries()){
   const at=cross.offset(x);
   assert(Math.abs(cross.height(at)-cross.y(i))<1e-7);

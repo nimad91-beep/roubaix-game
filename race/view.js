@@ -1,4 +1,5 @@
 import {roadMirror} from './reflections.js';
+import {pelotonAngle,pelotonRadius} from './road-space.js';
 import {peloton} from './peloton.js';
 import {kneeFlex,finish,polish} from './equipment.js';
 import {shadowLead,shadowVolume,shadowQuality} from './shadows.js';
@@ -187,7 +188,7 @@ export function display(canvas,labels){
   camera.lookAt(world.at(s+look,preview?-.76:l*.66,aim).pos);
   camera.fov=preview?31:view===1?73:view===2?54:47;
   if(wide){
-   const angle=(view.angle||0)+.17, radius=27*(view.radius||1);
+   const angle=(view.angle||0)+pelotonAngle,radius=pelotonRadius*(view.radius||1);
    camera.position.copy(world.at(s-radius*Math.cos(angle),radius*Math.sin(angle),17*(view.eye||1)).pos);
    camera.lookAt(world.at(s+4,0,.8).pos);
    camera.fov=52;

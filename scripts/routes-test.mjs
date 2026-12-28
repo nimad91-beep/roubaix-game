@@ -23,6 +23,15 @@ for(const mode of modes){
  }
 
  assert(gradeError<1e-6);
+ if(c.scale>2){
+  // Nearby returning roads need space for verges and spectators. Exclude the oval.
+  const points=[];
+  for(let d=Math.ceil(c.at(c.start));d<Math.min(c.goal,gate-350);d++)points.push(at(d).pos);
+  for(let a=0;a<points.length;a++)for(let b=a+70;b<Math.min(points.length,a+440);b++){
+   const p=points[a],q=points[b];
+   assert((p.x-q.x)**2+(p.z-q.z)**2>25**2,c.title+' road folds back at '+a+' / '+b);
+  }
+ }
  if(c.end===paris.finish){
   assert(Math.abs(c.at(paris.track-300)+1100-c.goal)<1e-7);
   for(const [a,b,degrees] of [[-67,-42,94],[-42,-23,0],[-23,0,84]]){

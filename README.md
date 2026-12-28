@@ -2,15 +2,16 @@
 
 A playable 3D cycling prototype. Start with **Lidl–Trek / Mads Pedersen**, turn on riding assistance, and try the one-minute Roubaix velodrome sprint. Move sideways to find clear road before sprinting. Sit close behind a wheel to conserve energy. The blue bar is a short burst reserve. Release Sprint to refill it.
 
-## Roubaix 13 · preview checkpoint
+## Roubaix 13 · preview 2
 
 [Download the new standalone HTML](builds/Roubaix-13-preview.html) with the **Download raw file** button and open it offline in a WebGL 2 browser. This branch starts at [v12](https://github.com/nimad91-beep/roubaix-game/tree/v12). Release 11 remains public.
 
+- **Road clearance** checks tree crowns, trunks and hedges against nearby stretches of road, including the opposite side of a bend. Plants move farther into the field or are skipped if there is no safe ground. Field edges follow the bends. Two repeated Kwaremont turns in Flanders Express have a wider rendered radius to prevent the road from crossing itself. Race distances and grades are unchanged.
 - **Velodrome sprint** clears the brick terrace from the run-in. The high chase camera ducks under the gantry. Test both views at 258.739 and 258.873 km.
 - **Arenberg challenge** adds longer, fading shadows, batched crowds, animated middle-distance fans, more clearance under the canopy and progressive preparation of the next road section. Handheld + shadows uses 1536 × 1152 and Full detail uses up to 3072 × 2304. Plain Handheld retains contact shadows.
 - The lens rejects false contact shading on depth steps. Repeated bars were reproduced with deliberately quantized depth reads in Full detail. Normal 24-bit software rendering did not reproduce that pattern. Physical Steam Deck verification and final heavy-rain tuning remain open.
 
-Build with `node scripts/offline.mjs` after installing the dependencies below. Run `node scripts/arena.mjs`, `node scripts/canopy.mjs`, `node scripts/stream.mjs`, `node scripts/crowd.mjs`, `node scripts/shadows.mjs`, `node scripts/relief.mjs` and `node scripts/depth.mjs` for focused checks. To repeat the stress test, run the following in a shell with Playwright, Chromium, NumPy and Pillow installed.
+Build with `node scripts/offline.mjs` after installing the dependencies below. Run `node scripts/tree-clearance.mjs` to scan all nine routes for vegetation crossing the road. Use `ROUTES=0,3,4,8 node scripts/tree-clearance.mjs` for a shorter check. Run `node scripts/routes-test.mjs`, `node scripts/arena.mjs`, `node scripts/canopy.mjs`, `node scripts/stream.mjs`, `node scripts/crowd.mjs`, `node scripts/shadows.mjs`, `node scripts/relief.mjs` and `node scripts/depth.mjs` for focused checks. To repeat the stress test, run the following in a shell with Playwright, Chromium, NumPy and Pillow installed.
 
 ```sh
 for build in 12 13-preview; do

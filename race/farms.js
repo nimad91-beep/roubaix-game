@@ -4,23 +4,32 @@ import * as T from 'three';
 // is compressed laterally to avoid the ground folding back through the road.
 export const stations=[0,.42,1.05,1.48,2.1,2.74,3.8,5.4,7,9,12,16,21,28,37,48,62,81,104,132];
 const saturate=x=>Math.max(0,Math.min(1,x));
-export function profile(d,k,at){
+export function profile(d,k,at,limit=Infinity){
  const bend=-k*(at(d+12).a-at(d-12).a);
- const far=1-.86*saturate((bend-.09)*3.3);
+ // At a hairpin, stop the field before it crosses onto another road.
+ // Keep the verge intact and use this same mapping for all plant roots.
+ const pivot=Math.min(9,Math.max(3.8,limit*.5));
+ const natural=1-.86*saturate((bend-.09)*3.3);
+ const far=Math.min(natural,Math.max(.001,(limit-pivot)/(132-pivot)));
  const level=Math.sin(d*.061+1.9*k)*.11+.074*Math.cos(d*.17);
  const depth=.35+.26*Math.sin(d*.027+k)**2;
  const bank=[-.05,.01+level*.24,.041+level*.55,-.11,-depth,-.13,-.055+level,-.14+level,-.16+level];
- const offset=x=>Math.min(x,9)+Math.max(0,x-9)*far;
+ const offset=x=>Math.min(x,pivot)+Math.max(0,x-pivot)*far;
  const ripple=x=>.58*Math.sin(d*.023+k+x*.104)+.41*Math.cos(d*.056-x*.12);
- const y=i=>bank[i]??(-.19+level+saturate((stations[i]-8)/28)*(ripple(stations[i])*1.6-.015*stations[i]));
+ function y(i){
+  if(i<bank.length)return bank[i];
+  // Do not squeeze a distant hillside into the last few metres of a bend.
+  const x=offset(stations[i]);
+  return -.19+level+saturate((x-8)/28)*(ripple(x)*1.6-.015*x);
+ }
  // Interpolate the actual low-poly land surface, not the underlying waves.
  function height(distance){
   if(distance<=0)return y(0);
-  const x=Math.min(distance,9)+Math.max(0,distance-9)/far;
-  const i=stations.findIndex(z=>z>=x-1e-8);
+  const i=stations.findIndex(z=>offset(z)>=distance-1e-8);
   if(i<0)return null;
   if(!i)return y(0);
-  return y(i-1)+(y(i)-y(i-1))*(x-stations[i-1])/(stations[i]-stations[i-1]);
+  const left=offset(stations[i-1]),right=offset(stations[i]);
+  return y(i-1)+(y(i)-y(i-1))*(distance-left)/(right-left);
  }
  return {y,offset,ripple,height};
 }
