@@ -1,4 +1,8 @@
-# Roubaix
+# Roubaix · Release 12
+
+[Download Release 12 for offline play](https://github.com/nimad91-beep/roubaix-game/raw/refs/tags/release-12/builds/Roubaix-Release-12.html) · [Release notes](https://github.com/nimad91-beep/roubaix-game/releases/tag/release-12)
+
+Open the downloaded HTML in a WebGL 2 browser. Release 12 promotes [development build v16](https://github.com/nimad91-beep/roubaix-game/commit/2323d15) with the public version label. The earlier `v12` tag preserves the lighting checkpoint. Run `node scripts/offline.mjs` to rebuild `builds/Roubaix-Release-12.html`.
 
 A playable 3D cycling prototype. Start with **Lidl–Trek / Mads Pedersen**, turn on riding assistance, and try the one-minute Roubaix velodrome sprint. Move sideways to find clear road before sprinting. Sit close behind a wheel to conserve energy. The blue bar is a short burst reserve. Release Sprint to refill it.
 
@@ -43,7 +47,7 @@ These are separate seven-frame runs on Chromium with SwiftShader software render
 
 ## Roubaix 13 · preview 2
 
-[Download the new standalone HTML](builds/Roubaix-13-preview.html) with the **Download raw file** button and open it offline in a WebGL 2 browser. This branch starts at [v12](https://github.com/nimad91-beep/roubaix-game/tree/v12). Release 11 remains public.
+[Download the new standalone HTML](builds/Roubaix-13-preview.html) with the **Download raw file** button and open it offline in a WebGL 2 browser. This branch starts at [v12](https://github.com/nimad91-beep/roubaix-game/tree/v12). Release 11 remains available in the archive.
 
 - **Road clearance** checks tree crowns, trunks and hedges against nearby stretches of road, including the opposite side of a bend. Plants move farther into the field or are skipped if there is no safe ground. Field edges follow the bends. Two repeated Kwaremont turns in Flanders Express have a wider rendered radius to prevent the road from crossing itself. Race distances and grades are unchanged.
 - **Velodrome sprint** clears the brick terrace from the run-in. The high chase camera ducks under the gantry. Test both views at 258.739 and 258.873 km.
@@ -61,7 +65,7 @@ python scripts/bands.py captures/bands-12 captures/bands-13-preview
 
 ## Roubaix 12 · lighting checkpoint
 
-[Download the offline game](https://github.com/nimad91-beep/roubaix-game/raw/refs/tags/v12/builds/Roubaix-12.html) and open it in a WebGL 2 browser. This tag is a work in progress. [Roubaix 11](https://github.com/nimad91-beep/roubaix-game/releases/tag/release-11) remains the public release.
+[Download the offline game](https://github.com/nimad91-beep/roubaix-game/raw/refs/tags/v12/builds/Roubaix-12.html) and open it in a WebGL 2 browser. This tag is a work in progress. [Roubaix 11](https://github.com/nimad91-beep/roubaix-game/releases/tag/release-11) was the public release at that time.
 
 - Choose **Arenberg challenge → Sun after rain** to see a low sun, reflected riders and roadside trees on the approach. Try **Morning sun** for a dry surface, or **Heavy rain** for standing water. The glossy layer projects a simplified nearby scene onto the local road plane. Its accuracy falls off on steep changes in grade.
 - **Handheld** uses a 320-pixel-wide reflection buffer. **Handheld + shadows** adds a 1024-pixel directional shadow map. **Full detail** uses a wider 576-pixel reflection buffer and a 2048-pixel shadow map. These presets still need testing on a physical Steam Deck.
@@ -91,7 +95,7 @@ Open checks include the reported horizontal bars on real Deck hardware, shadows 
 
 Use **G** or click the **right stick (R3)** to take one of three gels. Each tops up the blue sprint meter by up to 40 points. Wait 20 seconds between gels. Pause and choose **How to ride** or **Sådan kører du** for a short guide to drafting, energy and passing.
 
-The published release uses the tag [release-11](https://github.com/nimad91-beep/roubaix-game/releases/tag/release-11). The earlier [v11 checkpoint](https://github.com/nimad91-beep/roubaix-game/tree/v11) remains available.
+Release 11 uses the tag [release-11](https://github.com/nimad91-beep/roubaix-game/releases/tag/release-11). The earlier [v11 checkpoint](https://github.com/nimad91-beep/roubaix-game/tree/v11) remains available.
 
 Handheld shows more spectators and scenery ahead. Full detail also extends shadow coverage and uses higher precision for contact shading. The remaining reports of lines across the road and verge need confirmation on Steam Deck.
 
