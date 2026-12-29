@@ -81,7 +81,7 @@ export function wake(scene,world,course){
      const seed=(Math.floor(phase)*7.47+r.bib*41.11+j*5.2)%97;
      const x=r.x-.59-t*r.v*2.35;
      if(!course.event.sector(course.metres(x))?.stars)continue;
-     const side=.96+.85*Math.sin(seed);
+     const side=.96+.85*Math.sin(seed)+.52*Math.cos(time*1.14-t*1.8);
      const {pos}=world.at(x,r.lane+t*side,.33+t*(1.15+.45*Math.cos(seed*9)));
      const spread=1.46+3.1*t;
      matrix.makeScale(spread*1.52,spread,1).setPosition(pos);

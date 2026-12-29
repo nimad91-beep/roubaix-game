@@ -135,7 +135,7 @@ export function raceFlags(air){
     #include <begin_vertex>
     vec3 anchor=instanceMatrix[3].xyz;
     float phase=mod(dot(anchor.xz,vec2(.31,.22)),6.2832);
-    float gust=(.8+.2*sin(clockTime*2.7+phase))*(1.-film*.41);
+    float gust=(.86+.2*sin(clockTime*2.7+phase)+.23*cos(clockTime*1.14))*(1.-film*.41);
     ${onPole?`
      float reach=position.x/1.19;
      float wave=phase+clockTime*6.9-position.x*6.6+position.y*1.13;

@@ -7,6 +7,7 @@ import {textureOrigin,smoothRows} from './ribbons.js';
 import {reliefBand,buildStones,relief} from './relief.js';
 import {pavingType,stoneMaterials,asphalt} from './pavement.js';
 import {chips,vergeMaterial} from './shoulder.js';
+import {service} from './service.js';
 import {supporters,fanRow} from './supporters.js';
 import {barrier,galvanized,raceFlags} from './barrier.js';
 import {climate,surface,daylight} from './weather.js';
@@ -169,7 +170,7 @@ export function landscape(scene,c,renderer){
  const branch=branchwork(),trunk=new T.CylinderGeometry(.61,1,1,8);
  const plant=planting(images,air,at),space=roadSpace(c,at);
  const wood=mat('wood',0x948e87,images.bark);
- const grasses=[330,112,222].map(meadow),tufts=grasses.map(g=>g[0]),van=camper();
+ const grasses=[330,112,222].map(meadow),tufts=grasses.map(g=>g[0]),van=camper(),supportCar=service(),motorbike=service(true);
  const rape=verge(83,true);
  const blade=new T.MeshBasicMaterial({color:0xadc28c,side:T.DoubleSide,vertexColors:true});
  const grass=grassMaterial(blade,air);
@@ -545,7 +546,13 @@ export function landscape(scene,c,renderer){
       obj(tuft(),blade,s,k*(edge+3.78),-.24,1.48,.46+plants()*.47,4.11);
       const landmark=(m>244490&&m<244620)||(m>226610&&m<226700);
       const campsite=sec&&!landmark&&(Math.sin(s*.024+2*k)>.48||m>212070&&m<212250);
-      if(campsite&&s%16===0&&Math.cos(.132*s+k)>.015){
+      const stop=!landmark&&s%128===32&&k===(s%256===32?1:-1);
+      const bay=k*(edge+4.1);
+      if(stop&&space.place(s,bay,0,1.25,2.4,Math.PI/2)===bay){
+       const motorcycle=s%256===32;
+       obj(motorcycle?motorbike:supportCar,people,s,bay,-.115,1,1,1,k<0?Math.PI:0);
+       group.userData.fans.push(...fanRow(at,s+4,k*(edge+2.6),k,-.1).slice(0,2));
+      }else if(campsite&&s%16===0&&Math.cos(.132*s+k)>.015){
        const stretch=.89+plants()*.21;
        obj(van,people,s,k*(edge+6.6),-.14,1,stretch,stretch,(Math.sin(s)>.1?Math.PI:0)+.48*plants()-.24);
        if(plants()>.45){
@@ -761,7 +768,7 @@ export function landscape(scene,c,renderer){
    // Leave the ground, grass blades, fine barrier bars and road itself
    // out of the planar pass. They contribute little at its resolution.
    if((stadium&&m===mats.navy)||boughs.includes(m)||m===stand||geo===plane||m===brick||m===wood||m===slate||
-      canopies.includes(geo)||m===glass||m===cream||m===roof||m===black||geo===van||m===flags.poleCloth||
+      canopies.includes(geo)||m===glass||m===cream||m===roof||m===black||geo===van||geo===motorbike||geo===supportCar||m===flags.poleCloth||
       m===flags.railCloth)mesh.layers.enable(1);
    mesh.userData.reflect=mesh.layers.isEnabled(1);mesh.userData.source=geo;group.add(mesh);
   }

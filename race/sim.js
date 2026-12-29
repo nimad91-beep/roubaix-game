@@ -160,6 +160,10 @@ export class Race{
     r.lane=lane;
    }
    const hill=slope(r.m);
+   // Blend the pose in simulation time so cameras and paused photos agree.
+   const standing=pedal?(r.sprint?1:clamp((hill-.035)*14,0,.82)):0;
+   r.stand=(r.stand||0)+(standing-(r.stand||0))*(1-Math.exp(-dt*5));
+   r.fatigue=clamp((42-r.energy)/38,0,1);
    const effort=pedal?(r.sprint?1.7:me&&input.pedal?1.06:1):0;
    const base=11.15+r.stamina*.22+(me&&auto?.28:0);
    let speed=base*effort**.52+draft*.56-stars*(.94-.045*r.stones)-hill*48;
@@ -185,7 +189,7 @@ export class Race{
    }
    r.v=(x-r.x)/dt;
    // Forward wheel travel and pedalling are independent when freewheeling.
-   r.crank=((r.crank??(r.x*.69+r.bib))+(pedal?Math.min(r.v*.96,r.sprint?12.4:9.55)*dt:0))%(2*Math.PI);
+   r.crank=((r.crank??(r.x*.69+r.bib))+(pedal?Math.min(r.v*1.12,(r.sprint?12.4:9.55)+.35*Math.sin(r.bib)-r.stand*(r.sprint?0:1.55)-r.fatigue*.74)*dt:0))%(2*Math.PI);
    const cost=(.14+(10-r.stamina)*.018+stars*.034+Math.max(0,hill)*4)*(1-draft*.85);
    const load=r.v/Math.max(1,base-stars*.5);
    r.energy=clamp(r.energy+dt*(!pedal?1.8:r.sprint?-1.25:.12+draft*.19-cost*load**3),0,100);

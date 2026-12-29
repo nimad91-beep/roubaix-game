@@ -28,6 +28,10 @@ function rollingStock(){
   const t=TAU*i/24,k=i%2?1:-1;
   p.rod(polar(k*.024,.022,t+(i%4<2?.78:-.78)),polar(0,.281,t),.00099,0x2a292b,4);
  }
+ // Paired silver rim markings give the rotating wheel a visible reference.
+ for(const k of [-1,1])for(const a of [0,Math.PI])for(const d of [0,.072,.144]){
+  p.rod(polar(.013*k,.298,a+d),polar(.013*k,.305,a+d+.036),.003,0xb7bdc1,4);
+ }
  // 160 mm disc brake with radial cut-outs between its six swept arms.
  p.turn(center,[[-.038,.069,0x767980],[-.038,.08,0xd1d2d5],[-.036,.08,alloy],[-.036,.069,steel]],36);
  for(let i=0;i<6;i++){
@@ -94,7 +98,9 @@ export function bicycle(group,accentColor,bikeColor){
  const BB=new T.Vector3(0,.28,-.05),ST=new T.Vector3(0,.79,-.238);
  const paint=finishType('paint',{color:bikeColor,roughness:.29,metalness:.21});
  paint.userData.frame=true;paint.userData.polish='paint';
- const coat=finishType('alloy',{roughness:.42,metalness:.19,side:T.DoubleSide});
+ const coat=finishType('alloy',{roughness:.28,metalness:.39,side:T.DoubleSide});
+ coat.userData.polish='alloy';
+ tire.userData.polish='alloy';
  const frame=new Parts(),mounts=new Parts();
  // The down tube climbs to a raised crown, clearing the front tyre
  // even on the inside of the bend. The tube profiles flatten at the BB.
@@ -130,7 +136,11 @@ export function bicycle(group,accentColor,bikeColor){
   const r=.064-.0055*i,x=.011+.0049*i;
   sprockets.push([x,r-.006,steel],[x,r,0x92949a],[x+.002,r,0x64666a],[x+.002,r-.007,0x32353e]);
  }
- mounts.turn([0,.35,-.52],sprockets,18);
+ const hub=new Parts();
+ hub.turn(center,sprockets,24);
+ for(let i=0;i<24;i++)hub.rod(polar(.026,.046,i*TAU/24),polar(.026,.052,i*TAU/24),.0025,alloy,4);
+ const cassette=assembled(group,hub,coat);
+ cassette.position.copy(rearWheel.position);
  mounts.sweep([[.029,.399,-.52,.0035],[.043,.375,-.048,.0035]],steel,5);
  mounts.rod([.046,.214,-.508],[.041,.184,-.052],.003,alloy,5);
  mounts.sweep([[.061,.35,-.522,.008,.013],[.069,.317,-.544,.012,.019],
@@ -138,6 +148,11 @@ export function bicycle(group,accentColor,bikeColor){
  for(const [x,y,z] of [[.06,.31,-.541],[.046,.235,-.507]]){
   mounts.turn([x,y,z],[[-.004,0,steel],[-.003,.022,carbon],[.003,.022,carbon],[.004,0,alloy]],12);
   mounts.rod([x,y,z],[x+.013,y,z],.005,alloy);
+ }
+ // Contrasting aero seatstay caps and cable ports.
+ for(const k of [-1,1]){
+  mounts.rod([k*.03,.608,-.28],[k*.024,.647,-.242],.009,alloy);
+  mounts.rod([k*.022,.713,.348],[k*.018,.731,.34],.007,carbon);
  }
  cockpit(mounts);
  assembled(group,frame,paint);
@@ -166,5 +181,5 @@ export function bicycle(group,accentColor,bikeColor){
   const mount=new T.Group();mount.position.set(0,y,z);mount.rotation.x=pitch;group.add(mount);
   assembled(mount,bottleGeo,drink);assembled(mount,cageGeo,coat);
  }
- return {BB,ST,barCenter:new T.Vector3(0,.74,.48),frontWheel,rearWheel,crankGroup,pedalRight,pedalLeft};
+ return {BB,ST,barCenter:new T.Vector3(0,.74,.48),frontWheel,rearWheel,crankGroup,pedalRight,pedalLeft,cassette};
 }

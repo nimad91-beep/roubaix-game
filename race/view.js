@@ -86,9 +86,9 @@ function bunch(scene,world,course){
    }
    // Aim the frame into the corner around the tyre contact, including
    // the two right turns before the left-hand laps.
-   const turn=r.m>=course.event.track-240?(world.at(r.x+1.5).a-world.at(r.x-1.5).a)/3:0;
+   const turn=(world.at(r.x+3).a-world.at(r.x-3).a)/6;
    const lean=turn?T.MathUtils.clamp(Math.atan(turn*r.v*r.v/9.81),-.43,.43):Math.atan(bank);
-   const roll=-lean+Math.sin(angle)*(r.sprint?.082:.023);
+   const roll=-lean+Math.sin(angle)*(.021+.087*(r.stand||0)+.017*(r.fatigue||0));
    model.group.rotation.set(-Math.atan(rise),a,roll,'YXZ');
    const contactRoll=-Math.atan(bank)-roll;
    model.group.updateMatrix();
@@ -98,7 +98,7 @@ function bunch(scene,world,course){
     continue;
    }
    for(const footprint of footprints)footprint.rotation.set(-Math.PI/2,0,contactRoll,'ZXY');
-   model.update(angle,r.v,r.x,r.sprint,r.bib%13);model.group.updateMatrixWorld(true);
+   model.update(angle,r.v,r.x,r.sprint,r.bib%13,r.stand,r.fatigue);model.group.updateMatrixWorld(true);
    {
     const plate=number(r);plate.visible=true;
     const bib=shorts.get(r.bib);bib.visible=true;bib.matrix.copy(model.pelvis.matrixWorld);bib.matrixWorldNeedsUpdate=true;

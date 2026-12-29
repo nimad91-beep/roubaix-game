@@ -29,7 +29,7 @@ export function fanRow(at,s,l,k,y){
   const d=s+(i-2)*.774+(r()-.5)*.215;
   const railGap=.29+r()*.167;
   const {pos,a}=at(d,l+k*railGap,y);
-  const style=pick(['clap','clap','clap','wave','pump','phone','phone','lean','lean','pockets','watch']);
+  const style=pick(['clap','flag','clap','wave','pump','photo','phone','lean','lean','pockets','watch']);
   const brim=r()<.66,coat=pick(jackets),portrait=pick(portraits),hair=hairTones[portraits.indexOf(portrait)];
   out.push({
    d,k,pos,railGap,yaw:a+k*PI/2,
@@ -52,7 +52,7 @@ export function fanPose(f,s,time){
  const clap=.5+.5*cos(beat*2.75);
  const effort=.21+.79*reaction;
  return {
-  lean:(f.style==='pockets'?.04:f.lean)+.068*reaction+.022*sin(beat*.63),
+  lean:(f.style==='pockets'?.04:f.lean)+(f.style==='lean'?.207:.068)*reaction+.022*sin(beat*.63),
   yaw:.38*follow+.083*sin(f.phase),
   head:.66*follow+.064*sin(beat*.47)-.16*f.k,
   rock:.026*effort*sin(beat*.68),
@@ -230,6 +230,7 @@ export function supporters(scene,images,air){
  const sleeve=batch(loft([[-.19,.011,.011],[-.08,.056,.06],[.045,.072,.073],[.36,.068,.071],[.53,.056,.056,0,.77],[.65,.067,.067],[.87,.06,.062],[.968,.057,.058,0,.78],[1.02,.04,.04],[1.03,.023,.022,0,.6]],9,.065),garment('sleeve',images),4,true);
  const palms=batch(loft([[-.019,.024,.021],[.005,.034,.022],[.044,.045,.02],[.078,.042,.016],[.087,.031,.011]],8),cloth,2);
  const digit=batch(new T.SphereGeometry(1,5,4),plain,10);
+ const props=batch(simple,plain,16);
  const phone=batch(new T.BoxGeometry(.083,.16,.015),plain);
  const lens=batch(new T.CylinderGeometry(.009,.009,.006,8),plain,2);
  const matrix=new T.Matrix4(),local=new T.Matrix4(),scale=new V(),colour=new T.Color(),rotation=new T.Quaternion();
@@ -288,6 +289,12 @@ export function supporters(scene,images,air){
    }
   }
   const framing=.623+.023*m.wave;
+  if(style==='photo'){
+   const y=.53+.235*m.reach+.013*m.wave;
+   place(props,0x151619,trunk,p.set(0,y,.289),angles(0,0,0),.21,.14,.1);
+   place(props,0xe5e1d8,trunk,p.set(0,y,.418),angles(0,0,0),.107,.11,.178);
+   place(props,0x1b2531,trunk,p.set(0,y,.521),angles(0,0,0),.135,.135,.054);
+  }
   if(!medium&&style==='phone'){
    place(phone,0x11151c,trunk,p.set(0,framing+.054,.51),angles(-.082,0,0));
    if(detail)for(const dy of [.09,.111])place(lens,0x727882,trunk,p.set(.021,framing+dy,.516),angles(PI/2,0,0));
@@ -301,6 +308,19 @@ export function supporters(scene,images,air){
    if(style==='clap'){
     wrist.set(k*m.clap,.442+.036*m.pump,.457);
     tilt=.056;turn=-k*PI/2;
+   }else if(style==='photo'){
+    wrist.set(k*.099,.49+.235*m.reach+.013*m.wave,k===1?.37:.291);
+    tilt=.23;turn=-k*.78;
+   }else if(style==='flag'&&side===k){
+    wrist.set(k*(.31+.118*m.wave),.64+.24*m.reach,.342);
+    tilt=.17;fist=true;
+    const a=-k*(.26+.26*m.wave),dx=-Math.sin(a),dy=Math.cos(a);
+    place(props,0xddddcf,trunk,p.set(wrist.x+dx*.23,wrist.y+dy*.23,.342),angles(0,0,a),.017,.68,.017);
+    for(let n=0;n<3;n++){
+     const x=k*(n+.5)*.11;
+     place(props,(f.k>0?[0x1944af,0xffffff,0xdf2d3d]:[0x171718,0xffd126,0xe12a32])[n],trunk,
+      p.set(wrist.x+dx*.446+x*dy,wrist.y+dy*.446-x*dx,.342+x*.19*m.pump),angles(0,-.19*m.pump,a),.116,.215,.012);
+    }
    }else if(style==='phone'){
     wrist.set(k*.057,framing,.485);tilt=.18;turn=-k*.65;
    }else if(style==='pockets'||(style==='watch'&&side===k)){

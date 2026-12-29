@@ -216,14 +216,14 @@ export function peloton(scene,world,course){
   root.copy(pose);
   local.identity();place(m.bike,p);
   if(m.shade){local.makeRotationZ(contactRoll).setPosition(0,.017,0);place(m.shade)}
-  const tilt=.006*Math.sin(2*angle)+(r.sprint?.069:0);
+  const tilt=.006*Math.sin(2*angle)+(r.stand??(r.sprint?1:0))*(.151+.014*Math.sin(angle*2-.45));
   // Compress the one-piece distance rig about the hoods to match
   // the close rider’s silhouette. Solve the legs from the unscaled hip.
   local.makeRotationX(tilt);
   offset.copy(pivot).applyMatrix4(local).negate().add(pivot);
   local.setPosition(offset);
   hip.set(0,.898,-.25).applyMatrix4(local);
-  const compression=tuck(r.bib%13,r.v,r.x,r.sprint,angle);
+  const compression=tuck(r.bib%13,r.v,r.x,r.sprint,angle)+.066*(r.fatigue||0)-.048*(r.stand||0);
   const height=1-1.11*compression;
   local.elements[5]*=height;local.elements[6]*=height;
   offset.copy(pivot).applyMatrix4(local.setPosition(0,0,0)).negate().add(pivot);

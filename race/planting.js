@@ -36,7 +36,7 @@ export function planting(images,air,at){
      #include <begin_vertex>
      float t=elapsed*1.28+crown.y;
      float drift=sin(t)+.38*sin(2.42*t+crown.x*1.6)+.19*sin(t*.43);
-     transformed.xz+=vec2(.73,.41)*crown.z*drift;
+     transformed.xz+=vec2(.73,.41)*crown.z*drift*(1.+.38*cos(elapsed*1.14)+.24*wetness);
     `)
     .replace('#include <color_vertex>',`
      #include <color_vertex>

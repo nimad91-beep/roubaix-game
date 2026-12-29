@@ -26,7 +26,7 @@ export function createCyclist(kitColor, accentColor) {
   const calfMat=skinMat.clone();calfMat.userData.surface='calf';
   const forearmMat=skinMat.clone();forearmMat.userData.surface='forearm';
 
-  const {BB,ST,barCenter,frontWheel,rearWheel,crankGroup,pedalRight,pedalLeft}=bicycle(group,accentColor,bikeColor);
+  const {BB,ST,barCenter,frontWheel,rearWheel,crankGroup,pedalRight,pedalLeft,cassette}=bicycle(group,accentColor,bikeColor);
 
   // ─── Rider ───
   const rider = new THREE.Group();
@@ -271,16 +271,16 @@ export function createCyclist(kitColor, accentColor) {
   }
 
   const delta=new THREE.Vector3();
-  function update(crankAngle, speed, distance, sprint,variant=0) {
+  function update(crankAngle, speed, distance, sprint,variant=0,stand=sprint?1:0,fatigue=0) {
     // Variation comes from anonymous rig presets independent of the roster.
     torso.scale.x=1+.067*Math.sin(variant*5);
     torso.scale.z=1+.058*Math.cos(variant*11);
     pelvis.scale.x=1+.045*Math.sin(variant*5);
     // Pitch from the hips and counter the bicycle's roll through the shoulders.
     // The sleeve and forearm follow a new hand-to-shoulder vector on each side.
-    const pitch=tuck(variant,speed,distance,sprint,crankAngle);
+    const pitch=tuck(variant,speed,distance,sprint,crankAngle)+.066*fatigue-.048*stand;
     const drive=Math.sin(crankAngle-.26);
-    spine.rotation.set(pitch,-drive*(sprint?.057:.022),-drive*(sprint?.083:.034),'YXZ');
+    spine.rotation.set(pitch,-drive*(.022+.051*stand),-drive*(.034+.078*stand+.017*fatigue),'YXZ');
     spine.position.copy(pelvisPos).applyQuaternion(spine.quaternion).negate().add(pelvisPos);
     for(const {g,shoulder,hand,length,axis} of arms){
       delta.copy(shoulder).applyQuaternion(spine.quaternion).add(spine.position).sub(hand);
@@ -290,7 +290,7 @@ export function createCyclist(kitColor, accentColor) {
       g.position.copy(hand).applyQuaternion(g.quaternion).multiplyScalar(-stretch).add(hand);
     }
     const nod=Math.sin(variant*1.6+distance*.21);
-    head.position.y=headPos.y+.009*nod-.019*(sprint?1:0);
+    head.position.y=headPos.y+(.009+.015*fatigue)*nod-.019*(sprint?1:0);
     head.position.z=headPos.z+.011*Math.sin(variant*7);
     head.scale.x=1+.045*Math.cos(variant*8);
     head.scale.y=1+.041*Math.sin(variant*9);
@@ -299,11 +299,12 @@ export function createCyclist(kitColor, accentColor) {
     // Glance to the side occasionally, keeping gaze level under load.
     const glance=Math.max(0,Math.cos(variant*3.1+distance*.036))**12;
     const yaw=.085*Math.sin(variant*7+distance*.09)+(variant%2?1:-1)*glance*(sprint?.05:.49);
-    head.rotation.set(.092+.068*Math.sin(variant+distance*.34)-pitch*.76+(sprint?.05:0),
+    head.rotation.set(.092+fatigue*(.23+.085*nod)+.068*Math.sin(variant+distance*.34)-pitch*.76+(sprint?.05:0),
       yaw,.026*drive-yaw*.16,'YXZ');
 
     // Rotate crank
     crankGroup.rotation.x = crankAngle;
+    cassette.rotation.x=2*crankAngle;
     pedalRight.rotation.x = pedalLeft.rotation.x = -crankAngle;
 
     // Wheel rotation
@@ -328,7 +329,7 @@ export function createCyclist(kitColor, accentColor) {
     // Pivot through both hood contacts. Rising from the saddle now
     // moves the hips forward and up while both gloves stay on the bars.
     const bob=Math.sin(crankAngle*2)*.006;
-    rider.rotation.x=bob+(sprint?.069:0);
+    rider.rotation.x=bob+stand*(.151+.014*Math.sin(crankAngle*2-.45));
     rider.position.copy(pivot).applyQuaternion(rider.quaternion).negate().add(pivot);
     inversePose.copy(rider.quaternion).invert();
     solveLeg(legR,pedalR);solveLeg(legL,pedalL);
