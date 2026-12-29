@@ -221,6 +221,12 @@ export function display(canvas,labels){
    camera.lookAt(world.at(s,l,.889).pos);
    camera.fov=Math.min(84,46/Math.min(1,camera.aspect));
   }
+  if(view===6){
+   const line=course.goal;
+   camera.position.copy(world.at(line+1.5,-course.event.width(course.end)*.5-.55,2.38).pos);
+   camera.lookAt(world.at(s,l,1).pos);
+   camera.fov=52;
+  }
   // Measure to the rider after limiting the camera to the available road width.
   const portrait=typeof view==='object'&&!view.high&&!wide;
   const distance=portrait?camera.position.distanceTo(world.at(s,l,1.08).pos):wide?30:typeof view==='object'?Math.hypot(view.radius,view.eye-.89):reverse?5.7:view===5?9.6:view===2?8:preview?4.2:5.4;
@@ -235,7 +241,7 @@ export function display(canvas,labels){
   world.update(s,camera,wide||!!view.high,sun.castShadow,reverse);draw(race,preview,typeof view==='object',wide,camera.position,reverse);
   reflect(scene,camera,world,s,compact);
   if(compact)renderer.render(scene,camera);else expose(scene,camera,distance,portrait);
-  if(!preview&&typeof view!=='object')labels?.(race,camera,world.at);
+  if(!preview&&!race.player.done&&typeof view!=='object')labels?.(race,camera,world.at);
  }
  return render;
 }

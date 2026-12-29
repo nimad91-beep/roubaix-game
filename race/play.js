@@ -1,3 +1,8 @@
+import {replay,results} from './results.js';
+import {radio} from './broadcast.js';
+import {soundtrack} from './sound.js';
+const audio=soundtrack();
+let report;
 import {orders,order} from './tactics.js';
 import {nameplates} from './names.js';
 import {t,languages,decimal} from './language.js';
@@ -25,7 +30,7 @@ function checkpoint(){
    if(saved()?.mode===$('mode').value)localStorage.removeItem(storageKey);
    return;
   }
-  const state={setup:race.setup,strategy:race.strategy,runIn:true,weather:race.weather,mode:$('mode').value,time:race.time,bib:race.player.bib,assist:race.assist,
+  const state={stats:race.stats,setup:race.setup,strategy:race.strategy,runIn:true,weather:race.weather,mode:$('mode').value,time:race.time,bib:race.player.bib,assist:race.assist,
    pack:race.pack.map(({bib,x,lane,v,energy,kickLeft,gels,ready,crank,stand,fatigue,strain,repair,exposure,limit,faults,fault,done})=>({bib,x,lane,v,energy,kickLeft,gels,ready,crank,stand,fatigue,strain,repair,exposure,limit,faults,fault,done}))};
   localStorage.setItem(storageKey,JSON.stringify(state));savedAt=race.time;
  }catch{/* Local storage may be disabled in private browsing. */}
@@ -39,6 +44,7 @@ function continueRide(){
  $('failures').checked=!!state.setup?.failures;
  $('weather').value=state.weather||'dynamic';$('assist').checked=state.assist;start();
  race.time=savedAt=state.time;
+ Object.assign(race.stats,state.stats);
  Object.assign(race.strategy,state.strategy,{next:0});
  const roster=new Map(race.pack.map(r=>[r.bib,r]));
  const c=race.course;
@@ -100,6 +106,7 @@ function graphics(r){
  r.shadows=value==='plus';
 }
 function preview(){
+ audio.stop();
  playing=false;cancelAnimationFrame(frame);
  $('menu').hidden=false;$('hud').hidden=$('overlay').hidden=true;
  const demo=event===paris?new Race(['Arenberg',164660,165100,1],21):new Race(['Oude Kwaremont',251970,252300,1,ronde],131);
@@ -112,6 +119,9 @@ function continuation(){
  if(state)$('continue').textContent=t('Continue · ')+t(modes[state.mode][0])+' · '+Math.floor(state.time/60)+' min';
 }
 function start(){
+ report=radio();
+ $('news').hidden=true;
+ $('pausePage').classList.remove('finished');
  $('start').blur();keys.clear();setView(0);savedAt=0;
  race=new Race(modes[$('mode').value],+$('rider').value,$('assist').checked);
  race.setup={width:parseInt($('tyres').value),pressure:parseInt($('psi').value),failures:$('failures').checked};
@@ -121,12 +131,18 @@ function start(){
  resume();
 }
 function resume(){
+ audio.start($('sound').checked);
  sprintTap=false;document.activeElement?.blur();$('overlay').hidden=true;playing=true;last=performance.now();cancelAnimationFrame(frame);frame=requestAnimationFrame(loop);
 }
 function pause(){
  if(!race||!playing)return;
  checkpoint();playing=false;keys.clear();cancelAnimationFrame(frame);
  const p=race.player,done=p.done;
+ $('pausePage').classList.toggle('finished',!!done);
+ $('replay').hidden=!done||race.film.length<2;
+ $('summary').hidden=!done;
+ if(done){audio.finish();results($,race)}else audio.stop();
+ $('mute').textContent=t($('sound').checked?'Mute sound':'Enable sound');
  $('tag').textContent=t(race.course.title)+' · '+t(conditions(race.weather,race.time).label);
  $('heading').textContent=done?(race.place===1?t('Victory!'):t('Finished in place ')+race.place):t('Race paused');
  $('detail').textContent=done?p.name+' · '+Math.floor(done/60)+' min '+Math.floor(done%60)+' s · '+(race.place===1?t('First over the line'):decimal(done-race.results[0].done)+t(' s behind ')+race.results[0].name):
@@ -134,10 +150,15 @@ function pause(){
  const [x,y]=trace[Math.max(0,Math.min(trace.length-1,Math.round(p.m/500)))];
  $('dot').setAttribute('cx',x);$('dot').setAttribute('cy',y);
  $('overlay').hidden=false;$('resume').hidden=!!done;
- $(done?'openPhoto':'resume').focus();
+ $(done?($('replay').hidden?'openPhoto':'replay'):'resume').focus();
 }
 $('start').onclick=$('restart').onclick=start;$('resume').onclick=resume;$('quit').onclick=preview;
 $('pause').onclick=pause;
+$('replay').onclick=()=>replay($,render,race,view);
+$('mute').onclick=()=>{
+ $('sound').checked=!$('sound').checked;
+ $('mute').textContent=t($('sound').checked?'Mute sound':'Enable sound');
+};
 const viewNames=['Chase','Rider','High','Peloton','TV front','TV chase'];
 let lastView=0;
 function setView(i){
@@ -194,7 +215,7 @@ $('gel').onclick=()=>{
  race.messageUntil=race.time+2;
  $('gel').blur();
 };
-const padState=controller($,()=>!$('manual').hidden?'help':!photo.hidden?'photo':!$('menu').hidden?'menu':playing?'race':'pause',pause);
+const padState=controller($,()=>!$('playback').hidden?'replay':!$('manual').hidden?'help':!photo.hidden?'photo':!$('menu').hidden?'menu':playing?'race':'pause',pause);
 $('angle').addEventListener('reverse',()=>{shot.angle-=Math.PI/4;shoot()});
 $('angle').onclick=()=>{shot.angle+=Math.PI/4;shoot()};
 $('aerial').onclick=()=>toggleWide(false);
@@ -226,6 +247,11 @@ $('savePhoto').onclick=()=>{
  },'image/jpeg',.95);
 };
 addEventListener('keydown',e=>{
+ if(!$('playback').hidden){
+  e.preventDefault();
+  if(['Escape','Enter','Space','KeyP'].includes(e.code)&&!e.repeat)$('endReplay').click();
+  return;
+ }
  if(!$('manual').hidden){
   if(e.code==='Escape'||e.code==='KeyP'){e.preventDefault();if(!e.repeat)$('backHelp').click()}
   return;
@@ -276,6 +302,12 @@ function hud(input){
  const p=race.player,c=race.course,m=Math.max(c.start,Math.min(p.m,c.end)),s=sector(m),a=next(m);
  $('place').textContent=race.place;$('speed').textContent=Math.round(p.v*3.6);
  const gap=Math.max(0,race.pack[0].x-p.x);
+ const live=report(race,msg=>audio.cue(msg));
+ $('news').hidden=!live.news;
+ $('call').textContent=live.news;
+ $('splitTime').textContent=live.split;
+ if(live.group)$('move').textContent+=' · '+live.group;
+ audio.ride(race,conditions(race.weather,race.time));
  $('gap').textContent=race.place===1?t('Leading'):Math.round(gap)+t(' m to leader');
  const gradient=Math.round(100*event.slope(m));
  $('slope').textContent=(gradient>0?'+':'')+gradient+'%';

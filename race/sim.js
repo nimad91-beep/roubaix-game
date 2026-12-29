@@ -1,3 +1,4 @@
+import {stats,record} from './broadcast.js';
 import {standard,wind,wakeOffset,terrain,fatigue,incident} from './handling.js';
 import {conditions} from './weather.js';
 import {strategy,plan,accelerate} from './tactics.js';
@@ -78,7 +79,7 @@ function passingLine(pack,i,r,block,margin){
 export class Race{
  constructor(mode,bib,assist=true){
   const c=this.course=new Course(mode);
-  this.setup=standard();this.strategy=strategy();this.assist=assist;this.time=0;this.results=[];
+  this.stats=stats();this.film=[];this.setup=standard();this.strategy=strategy();this.assist=assist;this.time=0;this.results=[];
   const {field}=c.event;
   const starters=field.filter(r=>r.bib!==bib).sort((a,b)=>b.stones+b.stamina-a.stones-a.stamina);
   // Road stages roll off inside the peloton. Reserve the front rows for
@@ -108,9 +109,9 @@ export class Race{
   p.kickLeft+=gain;p.gels--;p.ready=this.time+20;
   return gain;
  }
- tick(dt,input){
+ tick(dt,input,after=false){
   const {player,pack,course:c}=this;
-  if(player.done)return;
+  if(player.done&&!after)return;
   const {sector,width,slope}=c.event;
   this.time+=dt;plan(this);
   const weather=conditions(this.weather,this.time);
@@ -141,7 +142,7 @@ export class Race{
    const auto=me?this.assist:true;
    const steer=me?input.steer:0;
    const sprint=me?input.sprint:accelerate(r,left);
-   const pedal=!service&&(!me||(input.pedal||sprint||auto)&&!input.brake);
+   const pedal=r.pedalling=!service&&(!me||(input.pedal||sprint||auto)&&!input.brake);
    r.sprint=!!(sprint&&pedal&&r.kickLeft>1&&r.energy>4);
    if(me&&steer)r.holdLine=this.time+1.15;
    const chase=auto&&!steer&&!(r.holdLine>this.time);
@@ -210,12 +211,13 @@ export class Race{
    r.energy=clamp(r.energy+dt*(!pedal?1.8:r.sprint?-1.25:.12+draft*.19-Math.max(0,r.drive)*2.1-cost*load**3),0,100);
    r.kickLeft=clamp(r.kickLeft+dt*(r.sprint?-9.2+(.18*r.kick):sprint?0:(1.6+draft*3)*(1-.64*r.strain)),0,100);
    if(this.setup.failures&&left>160&&r.m<c.event.track-150)
-    incident(r,x-r.x,road.risk,this.strategy.seed,this.time);
+    incident(r,x-r.x,road.risk/Math.max(1,(c.goal-c.at(c.start))/26000),this.strategy.seed,this.time);
    r.x=x;r.m=c.metres(x);
    if(x>=c.goal){r.done=this.time-(x-c.goal)/Math.max(.1,r.v);this.results.push(r)}
   }
   pack.sort((a,b)=>b.x-a.x);
   this.results.sort((a,b)=>a.done-b.done);
   this.place=1+(player.done?this.results:pack).indexOf(player);
+  if(!after)record(this,dt);
  }
 }

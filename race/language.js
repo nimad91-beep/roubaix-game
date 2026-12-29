@@ -1,4 +1,8 @@
 const da={
+ 'Race sound':'Løbslyd','Race radio':'Løbsradio','Final sprint':'Slutspurt','Break caught':'Udbrud hentet',
+ 'Sector ahead':'Sektor forude','Top speed':'Topfart','In the draft':'I læ','Sprinting':'Sprinttid','In front':'I front','On cobbles':'På brosten',
+ 'Repairs':'Reparationer','Gels used':'Geler brugt','Attacks':'Angreb','Finish replay':'Se opløbet igen','Replay':'Gengivelse',
+ 'Back to results · B / Esc':'Tilbage til resultat · B / Esc','Mute sound':'Slå lyd fra','Enable sound':'Slå lyd til',
  'Team order':'Holdordre','Free ride':'Frit løb','Lead out':'Træk op','Chase break':'Hent udbrud','Send ahead':'Send frem',
  'No fresh teammate':'Ingen friske hjælpere','Breakaway':'Udbrud','Attack':'Angreb',
  'Team · L3 or T cycles Free ride, Lead out, Chase and Send ahead. Follow your pilot for shelter, close a gap or send a teammate up the road. Tired riders drop out of the rotation. A sprint binding on L3 takes priority.':'Hold · L3 eller T skifter mellem Frit løb, Træk op, Hent udbrud og Send frem. Læg dig på hjul af din hjælper, luk et hul eller send en holdkammerat frem. Trætte ryttere falder fra. Sprint på L3 har forrang.',
@@ -76,7 +80,7 @@ export function languages(select,refresh){
  const camera=document.getElementById('camera'),title=camera.title;
  function apply(){
   document.documentElement.lang=language;
-  document.title=t('Roubaix / The Hell of the North')+' · v20 preview';
+  document.title=t('Roubaix / The Hell of the North')+' · v21 preview';
   camera.title=t(title);
   for(const [node,key,original] of nodes)node.data=language==='da'?original.replace(original.trim(),t(key)):original;
  }

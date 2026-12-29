@@ -1,3 +1,44 @@
+# Roubaix · v21 playtest
+
+Open `builds/Roubaix-21-preview.html` in a WebGL 2 browser. It contains the v20 simulation and v21 presentation in one offline file. The next proposed course is covered in [the Milan–San Remo development plan](Milan-San-Remo.md).
+
+## Three rides to try
+
+1. **Arenberg challenge.** Start on 32 mm tyres at 4 bar with mechanical failures off. Watch the wind arrow. Ride slightly downwind of a wheel and check the draft percentage. Try the crown, the stones either side and the gutter near the edge. Repeat in heavy rain.
+2. **Carrefour to Roubaix.** Compare 28 mm at 5 bar with 36 mm at 3 bar. Narrow, firm tyres favour tarmac. Wide, softer tyres reduce losses and vibration on the stones. The middle is stable and a dry gutter is fast, but its edge increases puncture risk and wet gutters reduce steering response. These are game settings only.
+3. **Velodrome sprint.** Call for a lead-out with T or L3. Save a burst for the last lap. Select Finish replay from the results and use B or Esc to return. The replay shows up to eight seconds of recorded racing at half speed, with a cut to the finish camera. A very late resume can shorten the clip.
+
+## v20 · 0cc707c
+
+The wind shifts the slipstream sideways. Drafting reduces the extra cost of exposure. Assistance follows the offset wheel and rivals try to form echelons. Riders with strong cobble ratings move forward near sector entrances. Repeated efforts build strain, reducing sprint speed and slowing blue-bar recovery. Draft or coast to recover.
+
+Mechanical failures are off by default. When enabled, all riders can suffer a puncture or drop a chain. A repair slows the bike for eight or four seconds respectively. There is no repair key. The close of each race and the stadium run-in are protected. A mechanical is possible, never guaranteed.
+
+## v21 · presentation
+
+- Race sound mixes synthesized wind, tyres, chain, freewheel, rain and crowd noise. Toggle it at the start or in pause. If a browser blocks automatic audio, use a click or keyboard input to resume.
+- Race radio captions announce attacks, gaps, incoming sectors and the final sprint. Spoken calls use a matching offline browser voice when available. Captions and notification tones work without one.
+- The clock at the upper right measures the time from the leader passing your position to you reaching it. The break time measures the interval from the last escapee to the first chaser at the same point. Both need enough crossing history. The centre panel still shows physical metres.
+- Results show the first three, the riders immediately ahead of you, the winning margin or your deficit, and eight statistics. Attacks counts rival moves. Sprinting and drafting times can overlap. A private simulation completes podium places after an early player finish, with a two-minute limit.
+- Existing full-route saves can be resumed. Statistics added in this build start at zero on older saves. The replay buffer stays in memory.
+
+## Rebuild and verify
+
+Use Node 22 or newer and install `npm install --no-save esbuild@0.28.2 three@0.160.0`. Run the following from the project root. Browser tests use Python Playwright, Chromium and software graphics at a 1280 × 800 viewport. These tests do not measure physical handheld performance.
+
+```sh
+node scripts/offline.mjs
+node scripts/handling.mjs
+node scripts/broadcast.mjs
+node scripts/tactics.mjs
+node scripts/passing.mjs
+node race/test.mjs
+python scripts/candidate.py builds/Roubaix-21-preview.html
+python scripts/finish.py builds/Roubaix-21-preview.html
+```
+
+---
+
 # Roubaix · v19 playtest
 
 Open `builds/Roubaix-19-preview.html` in a WebGL 2 browser. This preview includes the two previous checkpoints. Release 12 remains the public game.
