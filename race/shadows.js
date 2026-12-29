@@ -9,15 +9,16 @@ export function shadowVolume(sun){
  sun.shadow.camera.updateProjectionMatrix();
  sun.shadow.normalBias=.025;sun.shadow.bias=-.000063;
 }
-export function shadowQuality(renderer,sun,enabled,compact){
+export function shadowQuality(renderer,sun,enabled,compact,ultra=false){
  // Changing only WebGLShadowMap.enabled leaves the light count unchanged
  // in cached programs when switching presets or returning from photo mode.
  renderer.shadowMap.enabled=sun.castShadow=enabled;
- const width=Math.min(compact?1536:3072,renderer.capabilities.maxTextureSize);
+ const width=Math.min(compact?1536:ultra?6144:3072,renderer.capabilities.maxTextureSize);
  const shadow=sun.shadow;
  if(enabled&&shadow.mapSize.x!==width){
   shadow.map?.dispose();shadow.map=null;
   shadow.mapSize.set(width,Math.round(width*.75));
+  shadow.normalBias=width>4096?.014:.025;
  }
 }
 

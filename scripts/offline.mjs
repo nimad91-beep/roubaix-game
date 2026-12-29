@@ -1,13 +1,42 @@
-// From the repository root, run npm install --no-save esbuild three@0.160.0
-// then node scripts/offline.mjs to create a self-contained game.
+// Run from the repository root with esbuild and three@0.160.0 installed.
+// Pass --portable for the email companion. Both builds run entirely offline.
 import {build} from 'esbuild';
-import {readFile, writeFile} from 'node:fs/promises';
+import {readFile,writeFile,readdir,mkdir} from 'node:fs/promises';
+import {basename,dirname} from 'node:path';
+const portable=process.argv.includes('--portable'),variant=portable?'Portable':'Desktop';
+const destination=process.argv.slice(2).find(a=>!a.startsWith('--'))||'builds/Roubaix-23-HD-'+variant+'.html';
 const [html,license]=await Promise.all(['index.html','node_modules/three/LICENSE'].map(f=>readFile(f,'utf8')));
+const folder='race/desktop/';
+const assets=new Set((await readdir(folder)).filter(f=>f.endsWith('.webp')).map(f=>basename(f,'.webp')));
+if(!portable&&assets.size!==22)throw Error('Missing desktop maps. See HD.md');
+const packs={name:'desktop',setup(b){
+ // Insert large encoded files after minification. This also keeps the
+ // compact version of each replaced scan out of the desktop output.
+ b.onLoad({filter:/[/]maps[/]\w+\.js$/},async({path})=>{
+  const id=basename(path,'.js');
+  if(assets.has(id))return {contents:'export default "__WEBP_'+id+'__"'};
+  if(id==='surfaces'){
+   const js=await readFile(path,'utf8');
+   return {contents:js.replace(/export const (\w+)=[^;]*;base64,[^;]*;/g,(all,k)=>assets.has(k)?'export const '+k+'="__WEBP_'+k+'__";':all)};
+  }
+ });
+}};
 const {outputFiles}=await build({
- entryPoints:['race/play.js'], bundle:true, format:'esm', target:'es2022',
- minify:true, legalComments:'inline', write:false, outfile:'game.js'
+ entryPoints:['race/play.js'], bundle:true,format:'esm',target:'es2022',
+ define:{__HD_MAPS__:String(!portable)},minify:true,legalComments:'inline',write:false,outfile:'game.js',plugins:portable?[]:[packs]
 });
 const script=outputFiles[0].text.replaceAll('</script','<\\/script');
 const start=html.indexOf('<script type="importmap">');
 if(start<0)throw new Error('Expected the module imports in index.html');
-await writeFile(process.argv[2]||'builds/Roubaix-23-preview.html',html.slice(0,start)+'<script type="module">/*'+license+'*/\n'+script+'</script></body></html>');
+const seen=new Set(),parts=[html.slice(0,start)+'<script type="module">/*'+license+'*/\n'];
+let pos=0;
+for(const m of script.matchAll(/__WEBP_(\w+)__/g)){
+ const id=m[1];if(!assets.has(id))throw Error(id);
+ seen.add(id);
+ parts.push(script.slice(pos,m.index),'data:image/webp;base64,',(await readFile(folder+id+'.webp')).toString('base64'));
+ pos=m.index+m[0].length;
+}
+if(!portable&&seen.size!==assets.size)throw Error('Unused maps '+[...assets].filter(a=>!seen.has(a)));
+parts.push(script.slice(pos),'</script></body></html>');
+await mkdir(dirname(destination),{recursive:true});
+await writeFile(destination,parts.join(''));

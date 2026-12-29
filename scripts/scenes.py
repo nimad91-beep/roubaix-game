@@ -1,5 +1,5 @@
 """Replay a JSON sequence of fixed scenarios in the packaged offline renderer."""
-import re, json, sys
+import re, json, sys, os
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 html=Path(sys.argv[1]).read_text()
@@ -34,7 +34,7 @@ let currentRace;
 window.startRun=cfg=>{
  config=cfg;
  const r=new RACE(MODES[cfg.stage],cfg.bib||21);
- r.time=cfg.t??9;r.weather=cfg.w||'sun';r.handheld=cfg.h!==0;r.shadows=cfg.h===2;
+ r.time=cfg.t??9;r.weather=cfg.w||'sun';r.ultra=cfg.h===0;r.handheld=cfg.h!==0;r.shadows=cfg.h===2;
  if(cfg.group==='solo')r.pack=[r.player];
  if(cfg.group==='break'){
   const rider=r.player;r.pack=[rider,...r.pack.filter(x=>x!==rider).slice(0,4)];
@@ -71,16 +71,16 @@ window.shoot=cfg=>{
 html=html.replace('</script></body>',js+'</script></body>')
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader'])
- p=b.new_page(viewport=dict(width=1280,height=800),offline=True)
+ p=b.new_page(viewport=dict(width=int(os.getenv("WIDTH",1280)),height=int(os.getenv("HEIGHT",800))),offline=True)
  p.set_default_timeout(300000)
  errs=[]
  def err(e):
   errs.append(str(e));print(str(e)[:1400],flush=True)
  p.on('pageerror',err)
  p.on('console',lambda msg:err(msg.text) if msg.type=='error' or 'Shader Error' in msg.text else None)
- p.route('http://127.0.0.1/roubaix',lambda r:r.fulfill(body=html,content_type='text/html'))
- p.goto('http://127.0.0.1/roubaix')
- p.wait_for_function('!!window.shoot||!document.querySelector("#error").hidden',timeout=80000)
+ from local_game import load_game
+ load_game(p,html)
+ p.wait_for_function('!!window.shoot||!document.querySelector("#error").hidden',timeout=300000)
  print(p.evaluate('window.reportInfo'),flush=True)
  for cfg in plan:
   name=cfg['id']

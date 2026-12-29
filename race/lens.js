@@ -10,7 +10,7 @@ export function lens(renderer){
  });
  const screen=new T.Scene(),eye=new T.OrthographicCamera(-1,1,1,-1,0,2);
  const uniforms={rgb:{value:target.texture},depthMap:{value:target.depthTexture},
-  size:{value:size},planes:{value:new T.Vector2()},focus:{value:4},portrait:{value:false}};
+  size:{value:size},planes:{value:new T.Vector2()},ultra:{value:false},focus:{value:4},portrait:{value:false}};
  const shader=new T.ShaderMaterial({uniforms,depthTest:false,depthWrite:false,
  vertexShader:`varying vec2 coord;
  void main(){coord=uv; gl_Position=vec4(position.xy,0.,1.);}`,
@@ -21,7 +21,7 @@ export function lens(renderer){
  uniform highp sampler2D depthMap;
  uniform vec2 size,planes;
  uniform float focus;
- uniform bool portrait;
+ uniform bool portrait,ultra;
  varying vec2 coord;
  float metres(vec2 p){
   float z=texture2D(depthMap,p).x;
@@ -36,6 +36,7 @@ export function lens(renderer){
   float blur=clamp(abs(1.-focus/d)-.36,0.,.75)*(focus<3. ? 4.1 : 2.45);
   // Thin-lens defocus falls with focus distance. Leave room for the
   // rider's shoulders, bars and front wheel around the focal plane.
+  if(ultra&&!portrait)blur=0.;
   if(portrait){
    float coc=max(0.,abs(d-focus)-.51)/d;
    blur=min(5.4,coc*12./focus);
@@ -75,6 +76,18 @@ export function lens(renderer){
    }
   }
   c/=wt;
+  if(ultra&&!portrait){
+   // A bounded local contrast pass after multisample resolve. Never
+   // introduce a bright halo along a spoke or sky silhouette.
+   vec2 px=1./size;
+   vec3 l=texture2D(rgb,coord-vec2(px.x,0.)).rgb;
+   vec3 r=texture2D(rgb,coord+vec2(px.x,0.)).rgb;
+   vec3 t=texture2D(rgb,coord+vec2(0.,px.y)).rgb;
+   vec3 b=texture2D(rgb,coord-vec2(0.,px.y)).rgb;
+   vec3 mn=min(min(l,r),min(t,b)),mx=max(max(l,r),max(t,b));
+   vec3 detail=c-(l+r+t+b)*.25;
+   c+=clamp(.42*detail,-.17*(c-min(mn,c)),.17*(max(mx,c)-c));
+  }
   c*=1.-.047*occlusion*(1.-smoothstep(8.,22.,d));
   vec2 v=coord-.5;
   c*=1.15-.47*dot(v,v);
@@ -84,7 +97,8 @@ export function lens(renderer){
   #include <colorspace_fragment>
  }`});
  screen.add(new T.Mesh(new T.PlaneGeometry(2,2),shader));
- return (scene,camera,focus,portrait)=>{
+ return (scene,camera,focus,portrait,ultra=false)=>{
+  uniforms.ultra.value=ultra;
   renderer.getDrawingBufferSize(size);target.setSize(size.x,size.y);
   uniforms.planes.value.set(camera.near,camera.far);uniforms.focus.value=focus;uniforms.portrait.value=portrait;
   renderer.setRenderTarget(target);renderer.render(scene,camera);

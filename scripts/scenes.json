@@ -1,4 +1,8 @@
 [
+ {"id":"rivieraHD","stage":11,"bib":111,"m":240500,"group":"break","v":0,"h":0,"sequence":[{},{"id":"movingHD","travel":7,"t":9.61}]},
+ {"id":"villasHD","stage":9,"bib":111,"m":287962,"group":"break","v":0,"h":0},
+ {"id":"forestHD","stage":0,"m":164659,"group":"break","v":0,"h":0,"w":"rain","center":true},
+ {"id":"climbHD","stage":9,"bib":111,"m":281451,"group":"break","v":0,"h":0},
  {"id":"cervo","stage":11,"bib":111,"m":240500,"group":"break","v":0},
  {"id":"cip","stage":10,"bib":111,"m":260700,"group":"break","v":0},
  {"id":"inside","stage":11,"bib":111,"m":248108,"group":"break","v":2},

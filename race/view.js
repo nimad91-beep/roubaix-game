@@ -25,11 +25,11 @@ function bunch(scene,world,course){
   contact.position.set(0,.022,z);model.group.add(contact);footprints.push(contact);
  }
  const meshes=new Map(),plates=new Map(),shorts=new Map();
- function number(r){
+ function number(r,hero,ultra){
   if(plates.has(r.bib))return plates.get(r.bib);
-  const bib=new T.Mesh(model.pelvis.geometry,finish(model.fabric(0xffffff,bibShorts(r),true),world.climate,1.08));
+  const bib=new T.Mesh(model.pelvis.geometry,finish(model.fabric(0xffffff,bibShorts(r,hero&&ultra?2:1),true),world.climate,1.08));
   bib.receiveShadow=bib.castShadow=true;bib.matrixAutoUpdate=false;scene.add(bib);shorts.set(r.bib,bib);
-  const map=jersey(r,course.event.finish!==259700);
+  const map=jersey(r,course.event.finish!==259700,hero&&ultra?2:ultra?1:.5);
   const plate=new T.Mesh(model.torso.geometry,finish(model.fabric(0xffffff,map),world.climate,.91));
   plate.receiveShadow=plate.castShadow=true;
   plate.matrixAutoUpdate=false;scene.add(plate);plates.set(r.bib,plate);return plate;
@@ -94,14 +94,14 @@ function bunch(scene,world,course){
    const contactRoll=-Math.atan(bank)-roll;
    model.group.updateMatrix();
    if(d<(compact?29:44))pack.reflect(r,model.group.matrix,angle);
-   if(r!==race.player && (wide||d>(compact?4:photo?11:8))){
+   if(r!==race.player && (wide||d>(compact?4:photo?11:race.ultra?12:8))){
     pack.add(r,model.group.matrix,angle,d>(compact?15:30),contactRoll);
     continue;
    }
    for(const footprint of footprints)footprint.rotation.set(-Math.PI/2,0,contactRoll,'ZXY');
    model.update(angle,r.v,r.x,r.sprint,r.bib%13,r.stand,r.fatigue);model.group.updateMatrixWorld(true);
    {
-    const plate=number(r);plate.visible=true;
+    const plate=number(r,r===race.player,race.ultra);plate.visible=true;
     const bib=shorts.get(r.bib);bib.visible=true;bib.matrix.copy(model.pelvis.matrixWorld);bib.matrixWorldNeedsUpdate=true;
     plate.matrix.copy(model.torso.matrixWorld);plate.matrixWorldNeedsUpdate=true;
    }
@@ -180,10 +180,12 @@ export function display(canvas,labels){
  function render(race,view=0){
   lastRace=race;lastView=view;
   const compact=race.handheld&&typeof view!=='object';
-  const ratio=compact?Math.min(.83,1080/innerWidth):Math.min(window.devicePixelRatio,1.55);
+  // Render desktop pixels at native resolution, including 4K on high-DPI displays.
+  const ratio=compact?Math.min(.83,1080/innerWidth):race.ultra?
+   Math.min(window.devicePixelRatio,Math.max(1,4096/Math.max(innerWidth,innerHeight))):Math.min(window.devicePixelRatio,1.55);
   if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);
   if(course!==race.course)setup(race.course);
-  shadowQuality(renderer,sun,!compact||!!race.shadows,compact);
+  shadowQuality(renderer,sun,!compact||!!race.shadows,compact,race.ultra);
   world.climate.compact.value=compact?1:0;
   const underpass=course.event.italy&&race.player.m>275996&&race.player.m<276178;
   const wide=(view===3||!!view.peloton)&&!underpass;
@@ -240,8 +242,8 @@ export function display(canvas,labels){
   camera.far=Math.min(312,2.4/scene.fog.density);
   camera.updateProjectionMatrix();
   world.update(s,camera,wide||!!view.high,sun.castShadow,reverse);draw(race,preview,typeof view==='object',wide,camera.position,reverse);
-  reflect(scene,camera,world,s,compact);
-  if(compact)renderer.render(scene,camera);else expose(scene,camera,distance,portrait);
+  reflect(scene,camera,world,s,compact,race.ultra);
+  if(compact)renderer.render(scene,camera);else expose(scene,camera,distance,portrait,race.ultra);
   if(!preview&&!race.player.done&&typeof view!=='object')labels?.(race,camera,world.at);
  }
  return render;

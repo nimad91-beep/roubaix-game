@@ -102,9 +102,9 @@ export function printKit(g,r,ronde,detail){
   g.restore();
  }
 }
-export function jersey(r,ronde){
- const c=document.createElement('canvas');c.width=384;c.height=256;
- const g=c.getContext('2d');g.scale(.5,.5);
+export function jersey(r,ronde,scale=.5){
+ const c=document.createElement('canvas');c.width=768*scale;c.height=512*scale;
+ const g=c.getContext('2d');g.scale(scale,scale);
  function rect(color,...p){g.fillStyle=color;g.fillRect(...p)}
  printKit(g,r,ronde,true);
  for(const x of [0,768]){
@@ -132,9 +132,9 @@ export function jersey(r,ronde){
  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;return map;
 }
 
-export function bibShorts(r){
- const canvas=document.createElement('canvas');canvas.width=768;canvas.height=256;
- const g=canvas.getContext('2d');
+export function bibShorts(r,scale=1){
+ const canvas=document.createElement('canvas');canvas.width=768*scale;canvas.height=256*scale;
+ const g=canvas.getContext('2d');g.scale(scale,scale);
  g.fillStyle='#191d29';g.fillRect(0,0,768,256);
  const mid=g.createLinearGradient(0,0,0,256);
  mid.addColorStop(0,'#1c1e28');mid.addColorStop(.58,'#303342');mid.addColorStop(1,'#111420');

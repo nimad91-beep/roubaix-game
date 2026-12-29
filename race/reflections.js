@@ -13,9 +13,9 @@ export function roadMirror(renderer){
  eye.layers.set(1);
  const clip=new T.Plane(),v=new T.Vector4(),q=new T.Vector4();
  const clearColor=new T.Color();
- function reflect(scene,camera,world,s,compact){
+ function reflect(scene,camera,world,s,compact,ultra=false){
   const u=world.climate,at=world.at;
-  const w=compact?320:576,h=Math.max(96,Math.round(w/camera.aspect));
+  const w=compact?320:ultra?Math.min(1920,Math.max(1024,renderer.domElement.width*.66|0)):576,h=Math.max(96,Math.round(w/camera.aspect));
   target.setSize(w,h);
   u.reflectionMap.value=target.texture;
   // Tangent fit centred on the first wheels in the camera's foreground.

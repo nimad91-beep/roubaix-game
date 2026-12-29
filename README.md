@@ -1,3 +1,7 @@
+# Roubaix · v23 HD desktop playtest
+
+Open `builds/Roubaix-23-HD-Desktop.html` and leave **Desktop Ultra** selected for the high-resolution pack. The smaller `builds/Roubaix-23-HD-Portable.html` uses compact textures. See the [HD guide](HD.md) for current build commands, test scenes and material credits. Earlier entries below describe their respective checkpoints.
+
 # Roubaix · v23 coastal playtest
 
 Open `builds/Roubaix-23-preview.html` in a WebGL 2 browser. Start at the Cipressa, the Poggio or before the three Capi. See [the v23 test guide and sources](COAST.md), [Poggio notes](POGGIO.md) and [the longer route plan](Milan-San-Remo.md). Roubaix and Flanders remain in the ride selector.

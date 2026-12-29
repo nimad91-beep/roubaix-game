@@ -58,3 +58,9 @@ assert.equal(shadow.mapSize.y,1536);
 assert.equal(disposed,1);
 assert.equal(shadow.map,null);
 console.log({projections,minHold,minReach,worstHalfMetreChange:worst});
+for(const [limit,width] of [[8192,6144],[4096,4096],[2048,2048]]){
+ renderer.capabilities.maxTextureSize=limit;
+ shadowQuality(renderer,sun,true,false,true);
+ assert.deepEqual(shadow.mapSize.toArray(),[width,width*.75]);
+ assert.equal(shadow.normalBias,width>4096?.014:.025);
+}

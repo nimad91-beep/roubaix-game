@@ -4,7 +4,8 @@ from pathlib import Path
 import sys
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader'])
- p=b.new_page(viewport=dict(width=1280,height=800),offline=True)
+ desktop='--desktop' in sys.argv
+ p=b.new_page(viewport=dict(width=1920,height=1080) if desktop else dict(width=1280,height=800),offline=True)
  p.set_default_timeout(240000)
  errors=[]
  p.on('pageerror',lambda e:errors.append(str(e)))
@@ -19,8 +20,8 @@ with sync_playwright() as pw:
  let callbacks=[...q.values()];q.clear();now=Math.max(now||0,performance.now())+250;
  callbacks.forEach(f=>f(now))};
  """)
- p.route('http://localhost/game',lambda r:r.fulfill(body=Path(sys.argv[1]).read_bytes(),content_type='text/html'))
- p.goto('http://localhost/game')
+ from local_game import load_game
+ load_game(p,Path(sys.argv[1]).read_bytes())
  p.wait_for_function('document.querySelector("#note").textContent.includes("Steer")',polling=250)
  run=p.evaluate
  if p.input_value('#mode')=='10':
@@ -29,8 +30,15 @@ with sync_playwright() as pw:
    run("i=>{mode.value=i;mode.dispatchEvent(new Event('change'))}",i)
    assert km in p.text_content('#routeName')
   print('All three Sanremo distances available')
- run("""()=>{quality.value='deck';document.querySelector('#start').click();step(0,3,14,10)}""")
- p.screenshot(path='/tmp/HUD.png')
+ if desktop:
+  assert p.input_value('#quality')=='ultra'
+  assert run("Array.from(quality.options,o=>o.value)") == ['ultra','full','plus','deck']
+  print('Desktop Ultra default, both Handheld settings available')
+ else:run("quality.value='deck'")
+ run("""()=>{document.querySelector('#start').click();step(0,3,14,10)}""")
+ p.screenshot(path='/tmp/DesktopHUD.png' if desktop else '/tmp/HUD.png')
+ if desktop:
+  assert run("""()=>{let c=document.querySelector('canvas');return [c.width,c.height,c.getContext('webgl2').getError()]}""")==[1920,1080,0]
  if p.input_value('#mode')=='10':
   assert '5.6 km' in p.inner_text('#zone') and '234 m' in p.inner_text('#sectorLeft')
   assert '27.3 km' in p.text_content('#distance')
@@ -43,6 +51,11 @@ with sync_playwright() as pw:
   assert p.inner_text('#command')=='Lead out' and p.inner_text('#mate')
   assert run("document.querySelector('#metrics').getBoundingClientRect().bottom<600")
   print('L3 plus pedal, steering and sprint passed',flush=True)
+ if desktop:
+  assert not errors,errors
+  print('1920 × 1080 race start passed')
+  b.close()
+  sys.exit()
  run("step(11);step(9)")
  assert p.inner_text('#stock')=='2'
  p.screenshot(path='/tmp/Pause.png')

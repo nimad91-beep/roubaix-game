@@ -63,7 +63,14 @@ import italystone from './maps/italystone.js';
 import italystoneN from './maps/italystoneN.js';
 import italycrag from './maps/italycrag.js';
 import italycragN from './maps/italycragN.js';
-const source={italyfacade,italyleaves,italystone,italystoneN,italycrag,italycragN,...surfaces,canopy,hedgerow,day,farm_furrows,farm_furrowsN,farm_soil,farm_soilN,leafy_grass,leafy_grassN,sparse_grass,sparse_grassN,withered_grass,withered_grassN,grove,supporters,pave,relief,grass,wall,roof,bark,depth,tarmac,sky,earth};
+import cafe from './maps/cafe.js';
+import bay from './maps/bay.js';
+import cliff from './maps/cliff.js';
+import cliffN from './maps/cliffN.js';
+import grassRock from './maps/grassRock.js';
+import grassRockN from './maps/grassRockN.js';
+const source={cafe,bay,cliff,cliffN,grassRock,grassRockN,italyfacade,italyleaves,italystone,italystoneN,italycrag,italycragN,...surfaces,canopy,hedgerow,day,farm_furrows,farm_furrowsN,farm_soil,farm_soilN,leafy_grass,leafy_grassN,sparse_grass,sparse_grassN,withered_grass,withered_grassN,grove,supporters,pave,relief,grass,wall,roof,bark,depth,tarmac,sky,earth};
+export const desktopMaps=typeof __HD_MAPS__ !== 'undefined' && __HD_MAPS__;
 const photos={};
 await Promise.all(Object.entries(source).map(async ([name,url])=>{
  const im=new Image();im.src=url;await im.decode();photos[name]=im;
@@ -79,11 +86,12 @@ function scan(name){
  }
  const t=new T.Texture(image);
  if(!name.endsWith('N')&&!name.endsWith('Data')&&!['relief','depth'].includes(name))t.colorSpace=T.SRGBColorSpace;
- t.wrapT=T.RepeatWrapping;t.wrapS=name.startsWith("farm_furrows")?T.MirroredRepeatWrapping:T.RepeatWrapping;t.anisotropy=6;
+ t.wrapT=T.RepeatWrapping;t.wrapS=name.startsWith("farm_furrows")?T.MirroredRepeatWrapping:T.RepeatWrapping;t.anisotropy=desktopMaps?16:6;
  // Keep anisotropic albedo in grazing road views. Filtering every
  // channel of a displaced stone six times costs more than its silhouette.
- if(name.endsWith('N')||name.endsWith('Data')||name==='relief'||name==='depth')t.anisotropy=2;
+ if(name.endsWith('N')||name.endsWith('Data')||name==='relief'||name==='depth')t.anisotropy=desktopMaps?8:2;
  if(name==='day'||name==='sky')t.anisotropy=1;
+ if(name==='cafe'||name==='bay'||name==='italyleaves'||name==='italyfacade')t.wrapS=t.wrapT=T.ClampToEdgeWrapping;
  if(name==='canopy'||name==='hedgerow'||name==='grove'){
   t.wrapS=t.wrapT=T.ClampToEdgeWrapping;t.anisotropy=2;
  }

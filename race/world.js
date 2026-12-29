@@ -1,3 +1,4 @@
+import {raceCloth} from './coast-detail.js';
 import {riviera} from './riviera.js';
 import {town} from './poggio.js';
 import {lightMask,sunlight} from './sunlight.js';
@@ -145,7 +146,7 @@ export function landscape(scene,c,renderer){
  images.brickN.repeat.copy(images.wall.repeat);images.tileN.repeat.copy(images.roof.repeat);
  const sky=new T.Mesh(new T.SphereGeometry(390,40,24),new T.MeshBasicMaterial({map:images.sky,side:T.BackSide,fog:false,depthWrite:false}));
  sky.material.onBeforeCompile=shader=>{
-  Object.assign(shader.uniforms,air,{day:{value:images.day}});
+  Object.assign(shader.uniforms,air,{day:{value:images.day},bay:{value:images.bay},veil:{value:images.lightMask}});
   shader.vertexShader='varying vec3 skyView;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
    #include <begin_vertex>
    skyView=mat3(modelMatrix)*position;
@@ -157,7 +158,7 @@ export function landscape(scene,c,renderer){
    varying vec3 skyView;
    uniform vec2 landAxis;
    uniform vec3 sunRay,hazeColor;
-   uniform sampler2D day;
+   uniform sampler2D day,bay,veil;
    uniform float skyMix,elapsed,amber;
    ${daylight}
   `+shader.fragmentShader.replace('#include <map_fragment>',`
@@ -222,6 +223,10 @@ export function landscape(scene,c,renderer){
  const rubble=chips(),margin=vergeMaterial(images,air);
  const shoulder=mat('earth',0xe8dfce,images.earth);
  for(const material of [shoulder,margin,rows,brick,slab,roof,wood])sunlight(material,air,images);
+ const vergeRock=mat('scree',0xc3ca8d,images.grassRock,{normalMap:images.grassRockN,normalScale:new T.Vector2(.7,.7)});
+ const curb=mat('edging',0xddd5c5,images.earth,{normalMap:images.farm_soilN,normalScale:new T.Vector2(.22,.22)});
+ const walk=mat('promenade',0xa7a6a1,images.italystone,{normalMap:images.italystoneN,normalScale:new T.Vector2(.4,.4)});
+ const board=italy&&[0,1,2,3].map(i=>mat('trim'+i,0xffffff,raceCloth(i)));
  const shore=italy&&riviera({at,space,images,mat,box,white,slate,cream,rail,boughs,air});
  function* build(key){
   const stadium=key==='oval',n=stadium?7811:key;
@@ -398,7 +403,14 @@ export function landscape(scene,c,renderer){
    // 7 metres within the span of the gantry. Clear its whole footprint.
    w=Math.max(w,...[-.6,0,.6].map(d=>width(c.metres(s+d))+.86));
    for(let k of [-1,1])obj(box,black,s,k*w/2,2,.22,4,.32);
-   obj(plane,banner(title),s,0,4,w+.3,1,1,Math.PI);
+   if(italy&&s===c.goal){
+    obj(box,black,s,0,4.38,w+.58,1.53,.61);
+    obj(plane,board[0],s,0,4.38,w+.61,1.51,1,Math.PI,0,0,-.315);
+    for(const k of [-1,1]){
+     obj(box,cream,s,k*w*.5,1.91,.54,3.82,.57);
+     for(const i of [1,2,3])obj(box,board[i],s,k*w*.5,i-.17,.555,.79,.59);
+    }
+   }else obj(plane,banner(title),s,0,4,w+.3,1,1,Math.PI);
    if(title.includes('ROUBAIX')){
     for(const k of [-1,1]){
      obj(box,white,s,k*w/2,1.89,.5,3.78,.53);
@@ -438,8 +450,9 @@ export function landscape(scene,c,renderer){
      continue;
     }
     if(italy){
-     strip(slab,s,t,k*a,k*(a+.58),k*b,k*(b+.58),4,0,-.055);
-     strip(town(m)||m>=276000&&m<276144?slab:field(0x697745),s,t,k*(a+.58),k*(a+5),k*(b+.58),k*(b+5),4,-.055,-.17);
+     const paved=town(m)||m>=276000&&m<276144;
+     strip(curb,s,t,k*a,k*(a+.58),k*b,k*(b+.58),2,0,-.055,0,.29);
+     strip(paved?walk:vergeRock,s,t,k*(a+.58),k*(a+5),k*(b+.58),k*(b+5),4,-.055,-.17,0,1.1);
      strip(brick,s,t,k*(a+5),k*(a+5.25),k*(b+5),k*(b+5.25),5,-.17,-6);
      continue;
     }
@@ -511,6 +524,10 @@ export function landscape(scene,c,renderer){
        const pitch=-Math.atan2(delta.y,Math.hypot(delta.x,delta.z));
        const lean=.016*Math.sin(d+k);
        obj(panel,zinc,d,offset(d),foot,1,1,delta.length()/2,yaw,lean,pitch);
+       if(italy&&m>287250&&s%32!==0){
+        const print=board[1+(Math.floor((d+2)/12)+(k===1?0:1))%3];
+        obj(plane,print,d,offset(d)-k*.085,foot+.60,delta.length()-.009,.818,1,yaw+k*Math.PI/2,k*pitch);
+       }
        if(d>s&&sec&&(forest||Math.sin(s*.023)>.38)&&Math.sin(s*.191+1.15*k)>.77){
         obj(flags.draped[italy?2:Math.cos(s+k)>0?0:1],flags.railCloth,d,offset(d),foot,1,1,1,yaw+(k<0?Math.PI:0),lean*k,pitch*k);
        }

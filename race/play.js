@@ -116,6 +116,7 @@ $('quality').onchange=()=>{preview();$('quality').focus()};
 $('weather').onchange=()=>{preview();$('weather').focus()};
 function graphics(r){
  const value=$('quality').value;
+ r.ultra=value==='ultra';
  r.handheld=value==='deck'||value==='plus';
  r.shadows=value==='plus';
 }

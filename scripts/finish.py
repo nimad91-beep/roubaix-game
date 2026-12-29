@@ -32,8 +32,8 @@ with sync_playwright() as pw:
  if capi:
   fixture=fixture.replace('poggio-2024','capi-2024').replace("mode:'9'","mode:'11'").replace('time:738','time:4285')
  p.add_init_script(fixture)
- p.route('http://localhost/game',lambda r:r.fulfill(body=Path(sys.argv[1]).read_bytes(),content_type='text/html'))
- p.goto('http://localhost/game')
+ from local_game import load_game
+ load_game(p,Path(sys.argv[1]).read_bytes())
  p.wait_for_function("document.querySelector('#mode').options.length>=10",polling=250)
  if italy:
   if capi: assert p.locator('#continue').is_hidden()

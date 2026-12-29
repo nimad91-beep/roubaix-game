@@ -29,7 +29,7 @@ export function hills(scene,at,images,course){
    cells.get(k).points.push(p);
   }
  }
- const material=new T.MeshLambertMaterial({map:images.turf,vertexColors:true,side:T.DoubleSide});
+ const material=new T.MeshLambertMaterial({map:images.grassRock,vertexColors:true,side:T.DoubleSide});
  // The sky shader draws water beyond the natural shoreline.
  material.onBeforeCompile=shader=>{
   shader.vertexShader='attribute float shoreline; varying float landHeight;\n'+shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nlandHeight=min(position.y,shoreline);');
@@ -76,7 +76,7 @@ export function hills(scene,at,images,course){
    const [altitude,margin]=height(u,v);
    a.setXYZ(i,u,altitude,v);shore.push(margin);
    const plot=Math.sin(Math.floor(u/31)*9+Math.floor(v/18)*12);
-   tint.set(0x91a36b).multiplyScalar(1.22+.25*plot);
+   tint.set(0xc1cb91).multiplyScalar(1.45+.32*plot);
    colors.push(tint.r,tint.g,tint.b);
    g.attributes.uv.setXY(i,u/9,v/9);
   }
@@ -89,16 +89,34 @@ export function hills(scene,at,images,course){
 // South-facing breaks in the hillside overlook the Ligurian Sea.
 export const horizon=`
  vec3 ray=normalize(skyView);
- float below=-ray.y-.0022*sqrt(max(0.,cameraPosition.y));
- float water=smoothstep(-.55,-.02,-dot(ray.xz,landAxis))*smoothstep(0.,.009,below);
- float az=atan(ray.x,-ray.z);
- float ridge=.001+.002*sin(221.*az)+.001*cos(435.*az)+.012*sin(az*12.)+.006*cos(az*32.)+.002*sin(az*89.)+.09*smoothstep(-.75,.65,ray.z);
- float coastMask=smoothstep(-.012,.001,ray.y)*smoothstep(-.002,.002,ridge-ray.y);
- diffuseColor.rgb=mix(diffuseColor.rgb,hazeColor*vec3(.39,.55,.63),coastMask*(.45+.13*sin(az*13.+ray.y*25.)));
- vec3 sea=mix(hazeColor,vec3(.017,.168,.285),smoothstep(.0,.068,below)*(.97-.48*skyMix));
- vec2 waves=cameraPosition.xz+ray.xz*max(2.,cameraPosition.y)/max(.001,-ray.y);
- float sparkle=sin(waves.y*1.94+waves.x*.63+elapsed*.56)+sin(waves.y*.7-waves.x*.22-elapsed*.69);
- sea+=vec3(.01,.13,.14)*smoothstep(.04,.36,below);
- sea+=(.024*sparkle+.25*smoothstep(1.8,2.,sparkle))*smoothstep(.01,.15,below)*(1.-smoothstep(.15,2.,length(fwidth(waves))));
+ float inland=dot(normalize(ray.xz+vec2(.0001)),landAxis);
+ float below=-ray.y-.00068*sqrt(max(0.,cameraPosition.y));
+ float water=smoothstep(-.46,.01,-inland)*smoothstep(-.002,.007,below);
+ vec2 waves=(cameraPosition.xz+ray.xz*max(2.,cameraPosition.y)/max(.001,-ray.y));
+ vec2 waveUV=mat2(.007,.012,-.013,.018)*waves;
+ vec2 drift=vec2(elapsed*.009,elapsed*.013);
+ float glare=texture2D(veil,waveUV+drift).r;
+ float chop=texture2D(veil,waveUV*2.7-drift).r;
+ float sheen=smoothstep(.02,.16,below);
+ vec3 sea=mix(hazeColor,vec3(.014,.138,.248),smoothstep(.0,.109,below)*(.98-.55*skyMix));
+ sea+=vec3(.04,.21,.23)*sheen*(.15+.7*glare);
+ float sunStreak=pow(max(0.,dot(normalize(ray.xz+vec2(.0001)),normalize(sunRay.xz))),15.);
+ sea+=vec3(1.,.92,.74)*(.3+1.9*sunStreak)*smoothstep(.63,.80,.6*chop+.4*glare)*sheen*(1.-skyMix);
  diffuseColor.rgb=mix(diffuseColor.rgb,sea,water);
+ // Fixed horizon angle and level, independent of chase-camera pitch.
+ // Sample the distant bay at angular resolution and fade back to the
+ // lit sky and moving water above and below its distant shoreline.
+ float u=clamp((asin(clamp(inland,-1.,1.))+.97)/1.44,.001,.999);
+ float v=.303-2.27*below;
+ vec3 coast=texture2D(bay,vec2(u,clamp(v,.001,.999))).rgb;
+ float photo=1.-smoothstep(.75,.926,v);
+ // Feather the open end of the bay into haze. Let the moving water
+ // reach the distant beach without importing a second sea horizon.
+ photo*=smoothstep(.055,.218,u)*(1.-smoothstep(.87,.999,u));
+ photo*=smoothstep(.214,.304,v);
+ float clearBlue=smoothstep(.73,.92,coast.b)*smoothstep(.26,.48,coast.b-coast.r);
+ photo*=1.-clearBlue*smoothstep(.30,.39,v);
+ coast*=mix(vec3(1.),vec3(1.2,.88,.68),amber);
+ coast=mix(coast,hazeColor,.16+.75*skyMix);
+ diffuseColor.rgb=mix(diffuseColor.rgb,coast,photo);
 `;

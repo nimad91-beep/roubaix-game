@@ -32,7 +32,7 @@ const da={
  'Choose your race':'Vælg løb','Team':'Hold','Rider':'Rytter','Weather':'Vejr','Graphics':'Grafik',
  'Morning sun':'Morgensol','Sun after rain':'Sol efter regn',
  'Changing skies':'Skiftende vejr','Sunny and dry':'Solrigt og tørt','Overcast':'Overskyet','Heavy rain':'Kraftig regn',
- 'Full detail':'Alle detaljer','Handheld':'Håndholdt','Handheld + shadows':'Håndholdt + skygger','Help me pedal and follow wheels':'Hjælp mig med at træde i pedalerne og ligge på hjul',
+ 'Desktop Ultra':'Desktop Ultra','Full detail':'Alle detaljer','Handheld':'Håndholdt','Handheld + shadows':'Håndholdt + skygger','Help me pedal and follow wheels':'Hjælp mig med at træde i pedalerne og ligge på hjul',
  'Start race':'Start løb','Loading the course…':'Indlæser ruten…',
  'D-pad ↑ ↓ to move · ← → to change · A to select · Menu to start':'Styrekryds ↑ ↓ flyt · ← → skift · A vælg · Menu start',
  'Energy':'Energi','Chase':'Bagfra','High':'Oppefra','Peloton':'Feltet','Brake':'Brems','Ride':'Træd',
@@ -84,7 +84,7 @@ export function languages(select,refresh){
  const camera=document.getElementById('camera'),title=camera.title;
  function apply(){
   document.documentElement.lang=language;
-  document.title=t('Roubaix / The Hell of the North')+' · v23 preview';
+  document.title=t('Roubaix / The Hell of the North')+' · v23 HD';
   camera.title=t(title);
   for(const [node,key,original] of nodes)node.data=language==='da'?original.replace(original.trim(),t(key)):original;
  }
