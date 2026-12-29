@@ -132,7 +132,7 @@ function pause(){
 }
 $('start').onclick=$('restart').onclick=start;$('resume').onclick=resume;$('quit').onclick=preview;
 $('pause').onclick=pause;
-const viewNames=['Chase','Rider','High','Peloton'];
+const viewNames=['Chase','Rider','High','Peloton','TV front','TV chase'];
 let lastView=0;
 function setView(i){
  view=i;
@@ -255,6 +255,13 @@ function hud(input){
  const {sector,next,track,altitude}=event;
  const p=race.player,c=race.course,m=Math.max(c.start,Math.min(p.m,c.end)),s=sector(m),a=next(m);
  $('place').textContent=race.place;$('speed').textContent=Math.round(p.v*3.6);
+ const gap=Math.max(0,race.pack[0].x-p.x);
+ $('gap').textContent=race.place===1?t('Leading'):Math.round(gap)+t(' m to leader');
+ const gradient=Math.round(100*event.slope(m));
+ $('slope').textContent=(gradient>0?'+':'')+gradient+'%';
+ $('sectorLeft').textContent=s?dist(Math.max(0,s.end-m))+t(' in sector'):t(race.course.title);
+ $('energyValue').textContent=Math.round(p.energy)+'%';
+ $('road').classList.toggle('pave',!!s);
  $('stock').textContent=p.gels;
  $('reserve').textContent=Math.round(p.kickLeft)+'%';
  const wait=Math.ceil(p.ready-race.time);

@@ -3,11 +3,11 @@ import * as T from 'three';
 // Fade both rows over the same metres. Three's opaque pass overwrites
 // diffuseColor.a, so pass coverage to MSAA after that write. The fog
 // blend also softens the transition on displays without multisampling.
-export const crowdReach=224;
+export const crowdReach=248;
 export function crowdFade(shader){
  shader.vertexShader='varying float crowdWeight;\n'+shader.vertexShader.replace('#include <project_vertex>',`
   #include <project_vertex>
-  crowdWeight=1.-smoothstep(178.,${crowdReach}.,length(cameraPosition-instanceMatrix[3].xyz));
+  crowdWeight=1.-smoothstep(189.,${crowdReach}.,length(cameraPosition-instanceMatrix[3].xyz));
  `);
  shader.fragmentShader='varying float crowdWeight;\n'+shader.fragmentShader
   .replace('#include <opaque_fragment>',`

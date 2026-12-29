@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Roubaix / The Hell of the North · v17 preview</title>
+<title>Roubaix / The Hell of the North · v18 preview</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#111719;color:#fff;font:15px Arial,sans-serif;overflow:hidden;user-select:none;overscroll-behavior:none}
 canvas,#menu,#hud,#overlay{position:fixed;inset:0}canvas{width:100%;height:100%}
@@ -93,6 +93,14 @@ button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3
 #metrics #effect{letter-spacing:0;color:#78dcff}
 #metrics .bar{height:8px}
 #manual p{font-size:17px;line-height:1.35;margin:12px 0}
+#road{border-top:3px solid #70d6cb}
+#road.pave{border-color:#ffdb45}
+#splits{display:flex;align-items:center;justify-content:space-between;margin-top:8px;gap:6px;color:#99e7df;font:bold 13px Arial}
+#sectorLeft{color:#eef2f5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#slope,#gap{white-space:nowrap}
+#energyValue,#reserve{float:right;letter-spacing:0;font-size:12px}
+#metrics .big{font-variant-numeric:tabular-nums}
+@media(max-width:980px){#sectorLeft{display:none}#splits{font-size:11px}}
 </style>
 </head>
 <body>
@@ -117,11 +125,11 @@ button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3
 <div class="top">
 <div id="metrics" class="panel">
 <div class="row between"><div><small>km/h</small><b class="big" id="speed"></b></div><div><small id="count">Place / 172</small><b class="big gold" id="place"></b></div></div>
-<small>Energy</small><div class="bar"><i id="energy"></i></div>
+<small>Energy <span id="energyValue"></span></small><div class="bar"><i id="energy"></i></div>
 <small>Sprint <span id="reserve"></span></small><div class="bar"><i id="kick"></i></div>
 <button id="gel">Gel <span id="stock"></span> · R3 / G</button><small id="effect" role="status"></small><small class="gold" id="draft"></small>
 </div>
-<div class="panel" id="road"><small id="distance"></small><div id="zone"></div><div class="bar"><i id="progress"></i></div></div>
+<div class="panel" id="road"><small id="distance"></small><div id="zone"></div><div class="bar"><i id="progress"></i></div><div id="splits"><span id="gap"></span><span id="sectorLeft"></span><span id="slope"></span></div></div>
 <div class="row"><button id="camera" title="Change camera (C) · Toggle peloton (V)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18" aria-hidden="true"><rect x="2" y="6" width="13" height="12" rx="2"/><path d="M15 10l7-4v12l-7-4z"/></svg> <span id="viewName">Chase</span></button><button id="pause">Pause</button></div></div>
 <div id="hint"></div>
 <div id="pads"><div class="pad"><button class="arrow" data-key="ArrowLeft">←</button><button class="arrow" data-key="ArrowRight">→</button></div>

@@ -1,4 +1,5 @@
 const da={
+ 'TV front':'TV forfra','TV chase':'TV bagfra',' m to leader':' m til front',' in sector':' på sektoren',
 
  "How to ride": "Sådan kører du",
  "Use gel": "Brug gel",
@@ -69,7 +70,7 @@ export function languages(select,refresh){
  const camera=document.getElementById('camera'),title=camera.title;
  function apply(){
   document.documentElement.lang=language;
-  document.title=t('Roubaix / The Hell of the North')+' · v17 preview';
+  document.title=t('Roubaix / The Hell of the North')+' · v18 preview';
   camera.title=t(title);
   for(const [node,key,original] of nodes)node.data=language==='da'?original.replace(original.trim(),t(key)):original;
  }

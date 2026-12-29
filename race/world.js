@@ -814,14 +814,14 @@ export function landscape(scene,c,renderer){
   }
  }
  const frustum=new T.Frustum(),vp=new T.Matrix4();
- function update(s,cam,aerial=false,shadows=true){
+ function update(s,cam,aerial=false,shadows=true,reverse=false){
   cam.updateMatrixWorld();
   frustum.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
   sky.position.copy(cam.position);
   const n=Math.floor(s/40);
   // Keep the low sun's up-light casters even after the rider has passed.
   // Three culls against the light camera, independently of the view camera.
-  const first=n-(aerial?3:shadows?2:1);
+  const first=n-(reverse?8:aerial?3:shadows?3:1);
   if(venue&&s>=ring-550&&!chunks.has('oval'))make('oval');
   // One lap later the riders pass the open gate. Keep its asphalt,
   // barriers and spectators, even when resuming from a saved final lap.

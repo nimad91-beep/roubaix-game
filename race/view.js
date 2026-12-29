@@ -1,3 +1,4 @@
+import {director} from './director.js';
 import {roadMirror} from './reflections.js';
 import {pelotonAngle,pelotonRadius} from './road-space.js';
 import {peloton} from './peloton.js';
@@ -53,7 +54,7 @@ function bunch(scene,world,course){
  const skinTones=[0xd89972,0xca8861,0xe6b28b,0xb87755,0xd99872];
  const frames=[0x172333,0xe2e4df,0x263646,0x141518];
  const col=new T.Color(),rotation=new T.Quaternion();
- return function draw(race,preview,photo,wide,eye){
+ return function draw(race,preview,photo,wide,eye,reverse){
   for(const inst of meshes.values())inst.count=0;
   for(const p of plates.values())p.visible=false;
   for(const b of shorts.values())b.visible=false;
@@ -62,7 +63,7 @@ function bunch(scene,world,course){
   let wakes=0;
   for(const r of race.pack){
    const gap=r.x-race.player.x,d=Math.abs(gap);
-   if(gap<(wide?-116:photo?-24:preview?-1.2:-9)||gap>145||r.done&&r!==race.player)continue;
+   if(gap<(reverse?-155:wide?-116:photo?-24:preview?-1.2:-9)||gap>(reverse?15:160)||r.done&&r!==race.player)continue;
    const reach=9+13*world.climate.wetness.value;
    if(d<reach&&wakes<35){
     dust.wheel(r,race.time,1-T.MathUtils.smoothstep(d,reach*.65,reach));wakes++;
@@ -143,6 +144,7 @@ export function display(canvas,labels){
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
  const expose=lens(renderer),reflect=roadMirror(renderer);
  let lastRace,lastView;
+ const follow=director();
  const camera=new T.PerspectiveCamera(54,1,.09,500);
  function resize(){
   camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);
@@ -185,11 +187,26 @@ export function display(canvas,labels){
   world.climate.compact.value=compact?1:0;
   const wide=view===3||!!view.peloton;
   const p=race.player,s=p.x,l=p.lane,preview=view===-1;
-  const shake=course.event.sector(p.m)?.stars&&p.v>3?.018*Math.sin(race.time*72):0;
+  const reverse=view===4,live=!preview&&!wide&&typeof view==='number';
+  const {shake,roll,lane,zoom,turn}=follow(race,view,world.at);
   const [back,height,look,aim]=preview?[4.3,1.43,1,1.02]:view===1?[-.52,1.39,12,1.06]:view===2?[7,world.highEye(s-7),6,.45]:[5.2,2.58,3.2,.77];
-  camera.position.copy(world.at(s-back,preview?-1.33:l*.92,height+shake).pos);
-  camera.lookAt(world.at(s+look,preview?-.76:l*.66,aim).pos);
+  camera.position.copy(world.at(s-back,preview?-1.33:lane*.92,height+(live?shake:0)).pos);
+  camera.lookAt(world.at(s+look,preview?-.76:lane*.66+turn*5,aim).pos);
   camera.fov=preview?31:view===1?73:view===2?54:47;
+  if(live){
+   if(reverse||view===5){
+    // Tracking motorbike and long-lens quarter view. Stay below the arches
+    // and inside the actual width of the road, including the gate.
+    const d=reverse?6.7:-9.2;
+    const edge=course.event.width(course.metres(s+d))*.5-.46;
+    const offset=(reverse?-1:1)*Math.min(edge,1.68+.46*Math.sin(.31*race.time));
+    camera.position.copy(world.at(s+d,offset,reverse?2.16:Math.min(3.27,world.highEye(s+d)-.16)).pos);
+    camera.lookAt(world.at(s,lane,1.05).pos);
+    camera.fov=reverse?34:29;
+   }
+   camera.fov+=zoom;
+   camera.rotateZ(roll);
+  }
   if(wide){
    const angle=(view.angle||0)+pelotonAngle,radius=pelotonRadius*(view.radius||1);
    camera.position.copy(world.at(s-radius*Math.cos(angle),radius*Math.sin(angle),17*(view.eye||1)).pos);
@@ -206,16 +223,16 @@ export function display(canvas,labels){
   }
   // Measure to the rider after limiting the camera to the available road width.
   const portrait=typeof view==='object'&&!view.high&&!wide;
-  const distance=portrait?camera.position.distanceTo(world.at(s,l,1.08).pos):wide?30:typeof view==='object'?Math.hypot(view.radius,view.eye-.89):view===2?8:preview?4.2:5.4;
+  const distance=portrait?camera.position.distanceTo(world.at(s,l,1.08).pos):wide?30:typeof view==='object'?Math.hypot(view.radius,view.eye-.89):reverse?6.9:view===5?9.6:view===2?8:preview?4.2:5.4;
   const focus=world.at(s+7).pos;
   const speed=preview||typeof view==='object'?0:p.v;
   world.climate.velocity.value.subVectors(world.at(s+1).pos,world.at(s-1).pos).multiplyScalar(speed*.5);
-  light(race,focus,world.at(s+shadowLead).pos);
+  light(race,focus,world.at(s+(reverse?-shadowLead:shadowLead)).pos);
   // At 2.4 fog lengths, direct light has fallen to ~0.3%. Keep
   // streaming behind the rain so clearing weather reveals prepared assets.
   camera.far=Math.min(312,2.4/scene.fog.density);
   camera.updateProjectionMatrix();
-  world.update(s,camera,wide||!!view.high,sun.castShadow);draw(race,preview,typeof view==='object',wide,camera.position);
+  world.update(s,camera,wide||!!view.high,sun.castShadow,reverse);draw(race,preview,typeof view==='object',wide,camera.position,reverse);
   reflect(scene,camera,world,s,compact);
   if(compact)renderer.render(scene,camera);else expose(scene,camera,distance,portrait);
   if(!preview&&typeof view!=='object')labels?.(race,camera,world.at);

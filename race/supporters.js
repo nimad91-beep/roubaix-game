@@ -358,7 +358,7 @@ export function supporters(scene,images,air){
     relative.subVectors(f.pos,cam.position);relative.y+=1.07;
     // Keep silhouettes just outside the image for low-angle cast shadows.
     const outside=relative.length()*cone-relative.dot(forward);
-    if(outside>9)continue;
+    if(outside>11)continue;
     if(outside<3&&dist<84**2&&mirror.count+3<=mirror.instanceMatrix.count)silhouette(f,mirror);
     // Stagger both transitions. Animated figures share the same arm
     // targets, leaning torso and head pose at both mesh resolutions.
