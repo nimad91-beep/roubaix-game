@@ -33,13 +33,13 @@ export function plan(race){
  const clearOfGate=front.m<c.event.track-150||front.m>c.event.track+15;
  if(clearOfGate&&left>535&&!n&&!d.move&&t>=d.launch){
   const pool=rivals.filter(r=>front.x-r.x<9&&ready(r));
-  const score=r=>r.stamina+(.6+(hard?1:0))*(r.climb??r.stones)-.62*r.kick
+  const score=r=>(c.event.italy&&hard?2*(r.climb-8):0)+r.stamina+(.6+(hard?1:0))*(r.climb??r.stones)-.62*r.kick
    +3*Math.sin(r.bib*41+d.attacks*3.7+d.seed)-.45*(front.x-r.x);
   pool.sort((a,b)=>score(b)-score(a));
   const first=pool[0];
   if(first){
    const mark=pool.find(r=>r.team!==first.team&&Math.abs(r.x-first.x)<6);
-   d.move={bib:first.bib,mark:mark?.bib,start:t,until:t+7.5};
+   d.move={bib:first.bib,mark:mark?.bib,start:t,until:t+(c.event.italy&&hard&&first.climb>=9?10:7.5)};
    d.attacks++;d.launch=t+(hard?32:47)+first.bib%11;
   }else d.launch=t+3;
  }
@@ -49,18 +49,32 @@ export function plan(race){
    if(r.bib===d.move.mark&&t>d.move.start+1.4)r.job='cover';
   }
  }
+ // Form a sheltered pair on the exposed SS1. A team still missing the
+ // break sends its helper to chase instead of sitting on the wheel.
+ const long=c.event.italy&&c.start<278700;
+ if(long&&left>800&&!terrain&&c.event.exposure(front.m)>1){
+  for(const sprinter of active.slice(n,n+70)){
+   if(sprinter.job||sprinter.kick<9||sprinter.team===p.team&&d.order)continue;
+   const helper=active.slice(n).find(r=>r!==p&&!r.job&&r!==sprinter&&r.team===sprinter.team&&available(r)&&r.kick<sprinter.kick&&Math.abs(r.x-sprinter.x)<12);
+   if(!helper)continue;
+   helper.job='shelter';helper.drive=helper.x<sprinter.x+2?.105:helper.x>sprinter.x+6?-.07:.012;
+   if(sprinter!==p)sprinter.job='wheel';
+   if(helper.x>sprinter.x+1)sprinter.target=helper;
+  }
+ }
  if(n&&left>245){
   // Riders share turns. Teams in the break leave the chase to rivals.
   const escape=active.slice(0,n).filter(r=>r!==p&&r.repair<=t&&available(r)&&!r.job);
   if(escape.length){
    const pull=escape[Math.floor(t/8)%escape.length];
-   pull.job='pull';pull.drive=.084;
+   pull.job='pull';pull.drive=long?(n===1?.018:.043):.084;
    for(const r of escape)if(r!==pull&&r.x>pull.x)r.drive=-.034;
   }
   const chasers=active.slice(n,n+22).filter(r=>r.team!==p.team&&!represented.has(r.team)&&available(r)&&!r.job);
-  chasers.sort((a,b)=>(b.x-a.x)+2*(b.stamina-a.stamina)+(a.kick-b.kick));
+  chasers.sort((a,b)=>(c.event.italy?2*(a.kick-b.kick):0)+(b.x-a.x)+2*(b.stamina-a.stamina)+(a.kick-b.kick));
   for(const r of chasers.slice(0,gap>16?4:2)){
    r.job='chase';r.drive=Math.min(.158,.048+gap*.003+(left<900?.04:0));
+   if(long&&gap>18&&!terrain)r.drive+=.035;
   }
  }
  // Pair well-positioned sprinters with a teammate before the final kick.

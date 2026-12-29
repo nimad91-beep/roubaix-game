@@ -1,3 +1,5 @@
+import {riviera} from './riviera.js';
+import {town} from './poggio.js';
 import {lightMask,sunlight} from './sunlight.js';
 import {planting} from './planting.js';
 import {roadSpace} from './road-space.js';
@@ -15,7 +17,7 @@ import {plot,farms,stations,profile} from './farms.js';
 import {spring} from './spring.js';
 import {verge,branchwork,meadow,grassPatch,grassMaterial,camper,frontage,silo} from './roadside.js';
 import * as T from 'three';
-import {hills,horizon as seaView} from './liguria.js';
+import {inlandAxis,hills,horizon as seaView} from './liguria.js';
 import {paris} from './events.js';
 import {clamp} from './sim.js';
 import {art,label,rng} from './art.js';
@@ -116,13 +118,13 @@ export function landscape(scene,c,renderer){
   return mats[id]??=new T.MeshStandardMaterial({color,map:map||null,side:T.DoubleSide,...extra});
  }
  const italy=c.event.italy;
- if(italy)hills(scene,at,images);
+ const tiles=italy&&hills(scene,at,images,c);
  const ring=c.at(track),venue=Number.isFinite(ring)&&ring<c.goal+260;
  // The high chase eye travels seven metres behind the bike. Lower it
  // smoothly *before the camera* meets each banner or bridge and hold
  // until the whole gantry is behind it, including the bell lap.
  const clearance=SECTORS.map(sec=>[c.at(sec.start)-3,2.99,2]);
- clearance.push([0,2.99,2]);if(italy)clearance.push([282400,2.99,2]);
+ clearance.push([0,2.99,2]);if(italy)for(const f of SECTORS)clearance.push([f.end,2.99,2]);
  if(c.end!==259700)clearance.push([c.goal,2.99,2]);
  if(c.event===paris)clearance.push([c.at(164690),3.83,4]);
  if(venue)clearance.push([ring-34,2.98,2],[ring+bell,3.8,2],[ring+bell+lap,3.8,2]);
@@ -135,6 +137,7 @@ export function landscape(scene,c,renderer){
   return h;
  }
  const air=climate();
+ if(italy)air.landAxis={value:new T.Vector2(0,1)};
  images.lightMask=lightMask();
 
  images.wall.repeat.set(4.5,4.7);images.roof.repeat.set(2.6,2.1);
@@ -152,6 +155,7 @@ export function landscape(scene,c,renderer){
   `);
   shader.fragmentShader=`
    varying vec3 skyView;
+   uniform vec2 landAxis;
    uniform vec3 sunRay,hazeColor;
    uniform sampler2D day;
    uniform float skyMix,elapsed,amber;
@@ -218,6 +222,7 @@ export function landscape(scene,c,renderer){
  const rubble=chips(),margin=vergeMaterial(images,air);
  const shoulder=mat('earth',0xe8dfce,images.earth);
  for(const material of [shoulder,margin,rows,brick,slab,roof,wood])sunlight(material,air,images);
+ const shore=italy&&riviera({at,space,images,mat,box,white,slate,cream,rail,boughs,air});
  function* build(key){
   const stadium=key==='oval',n=stadium?7811:key;
   const begin=stadium?ring:n*40,end=stadium?ring:Math.min(begin+40,ring);
@@ -434,7 +439,7 @@ export function landscape(scene,c,renderer){
     }
     if(italy){
      strip(slab,s,t,k*a,k*(a+.58),k*b,k*(b+.58),4,0,-.055);
-     strip(field(0x697745),s,t,k*(a+.58),k*(a+5),k*(b+.58),k*(b+5),4,-.055,-.17);
+     strip(town(m)||m>=276000&&m<276144?slab:field(0x697745),s,t,k*(a+.58),k*(a+5),k*(b+.58),k*(b+5),4,-.055,-.17);
      strip(brick,s,t,k*(a+5),k*(a+5.25),k*(b+5),k*(b+5.25),5,-.17,-6);
      continue;
     }
@@ -482,7 +487,7 @@ export function landscape(scene,c,renderer){
    yield;
    const m=c.metres(s),sec=sector(m),approach=s>=ring-runIn,edge=width(m)/2;
    if(s>=ring-24)continue;
-   const forest=c.event===paris&&m>164190&&m<166850,city=italy?m>285700:(c.event!==paris&&m>225450&&m<225760)||m<1600||m>c.event.finish-4700||(!sec&&m%8700<510);
+   const forest=c.event===paris&&m>164190&&m<166850,city=italy?town(m):(c.event!==paris&&m>225450&&m<225760)||m<1600||m>c.event.finish-4700||(!sec&&m%8700<510);
    if(c.event!==paris&&m>=225600&&m<226200){
     for(const side of [-1,1]){
      obj(box,field(0x415427),s,side*3.4,.51,1.22,1.1+r()*.65,4.2);
@@ -492,7 +497,7 @@ export function landscape(scene,c,renderer){
    if(sec?.stars&&c.event===paris&&m>184000&&m<252900&&Math.sin(s*1.72)>.04){
     obj(tufts[0],blade,s,.024*Math.sin(s),-.008,.21,.048,2.4);
    }
-   const fans=italy?city||Math.abs(m-282400)<145||Math.sin(s*.042)>.64:forest||sec&&(m-sec.start<140||sec.end-m<120||Math.sin(m*.031)>.58)||city;
+   const fans=italy?(!(m>=276000&&m<276144)&&!(m>=265820&&m<265844)&&(city||Math.sin(s*.042)>.83||SECTORS.some(f=>Math.abs(f.end-m)<100))):forest||sec&&(m-sec.start<140||sec.end-m<120||Math.sin(m*.031)>.58)||city;
    for(let k of [-1,1]){
     if(fans){
      const l=k*(edge+.51);
@@ -507,7 +512,7 @@ export function landscape(scene,c,renderer){
        const lean=.016*Math.sin(d+k);
        obj(panel,zinc,d,offset(d),foot,1,1,delta.length()/2,yaw,lean,pitch);
        if(d>s&&sec&&(forest||Math.sin(s*.023)>.38)&&Math.sin(s*.191+1.15*k)>.77){
-        obj(flags.draped[Math.cos(s+k)>0?0:1],flags.railCloth,d,offset(d),foot,1,1,1,yaw+(k<0?Math.PI:0),lean*k,pitch*k);
+        obj(flags.draped[italy?2:Math.cos(s+k)>0?0:1],flags.railCloth,d,offset(d),foot,1,1,1,yaw+(k<0?Math.PI:0),lean*k,pitch*k);
        }
      }
      const ground=city&&!approach?.09:-.045;
@@ -516,38 +521,12 @@ export function landscape(scene,c,renderer){
      if(forest||r()<.32)fansAt(s+.21,l+k*1.19,k,.075,true);
      if(r()<.105){
       obj(box,black,s,l+k*.93,1.75,.035,3.8,.035);
-      const nation=c.event===paris&&r()<.5?1:0;
+      const nation=italy?2:c.event===paris&&r()<.5?1:0;
       obj(flags.flying[nation],flags.poleCloth,s,l+k*.93,3.37,1,1,1,(k===1?Math.PI:0)+.23);
      }
     }
     if(italy){
-     const inward=k*Math.sin(at(s).a)>.02;
-     const built=city||Math.abs(m-282400)<160||Math.sin(.021*s+k)>.57;
-     if(!fans){
-      const offset=k*(edge+.51),u=at(s-2,offset).pos,v=at(s+2,offset).pos;
-      const delta=v.sub(u),yaw=Math.atan2(delta.x,delta.z)-at(s).a,pitch=-Math.atan2(delta.y,Math.hypot(delta.x,delta.z));
-      if(inward){
-       const h=1.77+.68*Math.sin(s*.056);
-       obj(box,brick,s,offset,h*.5-.19,.43,h+.45,delta.length()+.14,yaw,0,pitch);
-       obj(box,cream,s,offset,h+.06,.49,.12,delta.length()+.08,yaw,0,pitch);
-      }else{
-       obj(box,rail,s,offset,.62,.107,.18,delta.length()+.07,yaw,0,pitch);
-       obj(box,slate,s,offset,.29,.12,.76,.13);
-      }
-     }
-     if(built&&s%12===0&&space.place(s,k*10.4,0,3.8,4.2,Math.PI/2)===k*10.4){
-      building(s,k,10.4,5+Math.floor(r()*4)*2,Math.floor(r()*3));
-      obj(box,plinth,s,k*10.4,-2,6.73,3.95,7.92);
-     }else if(!built&&s%8===0&&(inward||r()<.32)){
-      const h=4+6*r(),l=k*(edge+3.46);
-      obj(trunk,wood,s,l,h*.19-.35,.145,h*.46,.145);
-      obj(cone,mat('cypress',0x21462d),s,l,h*.59,1.02,h*.88,1.02);
-      if(inward&&s%16===0)sapling(s,k*(edge+4.4),6+r()*3,r()*3,1);
-     }
-     if(s%80===0&&k===1){
-      for(const [j,color] of [0x14895c,0xf6f5eb,0xe3443c].entries())
-       obj(box,mat('tricolor'+j,color),s+j-1,k*(edge+.35),.52,.04,.62,1.01);
-     }
+     shore(obj,fansAt,s,k,edge,fans);
      continue;
     }
     if(approach){
@@ -706,7 +685,7 @@ export function landscape(scene,c,renderer){
   }
   for(const sec of SECTORS){
    const s=c.at(sec.start)-3;
-   if(s>=begin&&s<end)arch(s,italy?'POGGIO   /   3.7 km': 'N° '+sec.num+'    '+sec.name.toUpperCase()+'    '+'★'.repeat(sec.stars),6.4);
+   if(s>=begin&&s<end)arch(s,italy?sec.name.toUpperCase()+' / '+((sec.end-sec.start)/1000).toFixed(1)+' km': 'N° '+sec.num+'    '+sec.name.toUpperCase()+'    '+'★'.repeat(sec.stars),6.4);
   }
   if(c.event!==paris){
    const sign=c.at(225700);
@@ -766,7 +745,7 @@ export function landscape(scene,c,renderer){
    }
   }
   if(begin<=0&&end>0)arch(0,c.event===paris?'PARIS–ROUBAIX    DÉPART    COMPIÈGNE':'ANTWERPEN   /   START',8);
-  if(italy&&begin<=282400&&end>282400)arch(282400,'POGGIO    /    160 m',7);
+  if(italy)for(const f of SECTORS)if(begin<=f.end&&end>f.end)arch(f.end,f.name.toUpperCase()+' / '+f.height+' m',7);
   const line=c.goal;
   if(c.end!==259700&&line>=begin&&line<end){
    arch(line,italy?'SANREMO    /    VIA ROMA':c.end===259700?'ROUBAIX     /     ARRIVÉE':c.end===270800?'OUDENAARDE    /    FINISH':'FINISH',8);
@@ -805,12 +784,12 @@ export function landscape(scene,c,renderer){
     mesh.customDepthMaterial=standDepth;
     mesh.userData.ownGeometry=true;
    }
-   mesh.castShadow=(stadium&&(m===mats.navy||m===mats.canopy))||m===hay||m===zinc||boughs.includes(m)||m===stand||m===brick||m===people||m===wood||m===roof||m===slate||
+   mesh.castShadow=!!m.userData.liguria||(stadium&&(m===mats.navy||m===mats.canopy))||m===hay||m===zinc||boughs.includes(m)||m===stand||m===brick||m===people||m===wood||m===roof||m===slate||
      m===black||m===cream||m===mats.red||m===plinth;
    mesh.receiveShadow=m!==blade;
    // Leave the ground, grass blades, fine barrier bars and road itself
    // out of the planar pass. They contribute little at its resolution.
-   if((stadium&&m===mats.navy)||boughs.includes(m)||m===stand||geo===plane||m===brick||m===wood||m===slate||
+   if(m.userData.liguria||(stadium&&m===mats.navy)||boughs.includes(m)||m===stand||geo===plane||m===brick||m===wood||m===slate||
       canopies.includes(geo)||m===glass||m===cream||m===roof||m===black||geo===van||geo===motorbike||geo===supportCar||m===flags.poleCloth||
       m===flags.railCloth)mesh.layers.enable(1);
    mesh.userData.reflect=mesh.layers.isEnabled(1);mesh.userData.source=geo;group.add(mesh);
@@ -860,7 +839,7 @@ export function landscape(scene,c,renderer){
  function update(s,cam,aerial=false,shadows=true,reverse=false){
   cam.updateMatrixWorld();
   frustum.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
-  sky.position.copy(cam.position);
+  sky.position.copy(cam.position);if(tiles){tiles(cam.position);air.landAxis.value.copy(inlandAxis(at,s))}
   const n=Math.floor(s/40);
   // Keep the low sun's up-light casters even after the rider has passed.
   // Three culls against the light camera, independently of the view camera.

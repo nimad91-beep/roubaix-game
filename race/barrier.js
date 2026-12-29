@@ -104,7 +104,7 @@ export function bunting(palette){
 // A shared wind field for roadside pennants and the much less mobile
 // bunting. The stitch line on the pole (or rail) stays fixed.
 export function raceFlags(air){
- const nations=[[0x101214,0xffcf19,0xc82c30],[0x173b87,0xfffaf3,0xdf2836]];
+ const nations=[[0x101214,0xffcf19,0xc82c30],[0x173b87,0xfffaf3,0xdf2836],[0x148555,0xfffcf4,0xd73136]];
  const draped=nations.map(bunting);
  const flying=nations.map(palette=>{
   const positions=[],indices=[],colors=[];

@@ -1,4 +1,4 @@
-import {sanremo,foot,summit,aurelia,warning} from './poggio.js';
+import {chart,cipressa,church,sanremo,foot,summit,aurelia,warning} from './poggio.js';
 import {replay,results} from './results.js';
 import {radio} from './broadcast.js';
 import {soundtrack} from './sound.js';
@@ -20,7 +20,7 @@ const keys=new Set();
 const sprintKey=code=>['ShiftLeft','ShiftRight','Enter','NumpadEnter','Space'].includes(code);
 let sprintTap=false;
 let race,render,playing=false,last=0,view=0,frame=0,savedAt=0;
-const storageKey=()=>event===sanremo?'poggio-2024-v1':'pave-full-2024-v1';
+const storageKey=()=>event===sanremo?({9:'poggio',10:'cipressa',11:'capi'})[$('mode').value]+'-2024-v1':'pave-full-2024-v1';
 function saved(){
  try{return JSON.parse(localStorage.getItem(storageKey()))}catch{return null}
 }
@@ -58,9 +58,9 @@ function continueRide(){
 $('continue').onclick=continueRide;
 addEventListener('pagehide',()=>{if(playing)checkpoint()});
 function fill(id,items){$(id).replaceChildren(...items.map(([name,value])=>new Option(name,value)))}
-const durations=['4–5 min','1–2 min','6 min','5 min','12–15 min',t('6–8 hours'),'7 min','2 min','10–13 min','11–14 min'];
+const durations=['4–5 min','1–2 min','6 min','5 min','12–15 min',t('6–8 hours'),'7 min','2 min','10–13 min','11–14 min','34–40 min','69–80 min'];
 function modeList(){
- const mode=$('mode').value||'9';
+ const mode=$('mode').value||'10';
  fill('mode',modes.map(([n],i)=>[t(n)+'  ·  '+t(durations[i]),i]));
  $('mode').value=mode;
 }
@@ -91,7 +91,9 @@ function choose(){
  if(event===sanremo){
   $('edition').textContent='Milano–Sanremo  /  16.03.2024';
   $('title').textContent='SANREMO';
-  $('routeName').textContent=t('Poggio to Via Roma · 9.3 km · 136 m climb');
+  const from=modes[$('mode').value][1];
+  trace=chart(from);
+  $('routeName').textContent=t(from===foot?'Poggio to Via Roma · 9.3 km · 136 m climb':from===cipressa?'Cipressa to Via Roma · 27.3 km · 2 climbs':'Laigueglia to Via Roma · 54.5 km · 5 climbs');
   $('caption').innerHTML='<small class="gold">Liguria   /   160 m</small>Poggio di Sanremo';
   const points=trace.map(([x,y])=>[x,2+y*.24].join(',')).join(' ');
   $('ridge').setAttribute('points',points);
@@ -104,7 +106,7 @@ function choose(){
  $('trace').setAttribute('points',trace.map(p=>p.join(',')).join(' '));
 }
 choose();
-$('mode').onchange=()=>{const old=event;choose();if(old!==event)preview()};
+$('mode').onchange=()=>{const old=event;choose();if(old!==event)preview();else continuation()};
 $('trace').setAttribute('points',trace.map(p=>p.join(',')).join(' '));
 function instructions(){
  $('note').textContent=$('assist').checked?t('Steer into a gap, then hold Sprint to pass. Follow another rider to save energy.'):t('Hold Y, R2 or W to pedal while steering. Release to coast.');
@@ -159,7 +161,7 @@ function pause(){
  $('heading').textContent=done?(race.place===1?t('Victory!'):t('Finished in place ')+race.place):t('Race paused');
  $('detail').textContent=done?p.name+' · '+Math.floor(done/60)+' min '+Math.floor(done%60)+' s · '+(race.place===1?t('First over the line'):decimal(done-race.results[0].done)+t(' s behind ')+race.results[0].name):
  (race.assist?t('Assist on · Your rider pedals and follows wheels automatically. Hold Y or R2 for extra effort.'):t('Assist off · Hold Y or R2 to ride. Release to coast and recover.'))+t(' Sprint uses the blue bar.');
- const [x,y]=trace[Math.max(0,Math.min(trace.length-1,event===sanremo?Math.round((p.m-foot)/100):Math.round(p.m/500)))];
+ const [x,y]=trace[Math.max(0,Math.min(trace.length-1,event===sanremo?Math.round((p.m-race.course.start)/100):Math.round(p.m/500)))];
  $('dot').setAttribute('cx',x);$('dot').setAttribute('cy',y);
  $('overlay').hidden=false;$('resume').hidden=!!done;
  $(done?($('replay').hidden?'openPhoto':'replay'):'resume').focus();
@@ -340,10 +342,15 @@ function hud(input){
  $('load').textContent=t('Strain')+'  '+Math.round(100*p.strain)+'%';
  let bend='';
  if(event===sanremo){
-  $('beacon').setAttribute('cx',(m-foot)/20);
-  $('beacon').setAttribute('cy',2+(170-altitude(m))*.24);
+  $('beacon').setAttribute('cx',465*(m-c.start)/(c.end-c.start));
+  $('beacon').setAttribute('cy',2+170*(1-altitude(m)/(c.start>=foot?170:250))*.24);
   $('zone').textContent=m<summit?'Poggio di Sanremo · '+dist(summit-m)+t(' to summit'):m<aurelia?t('Descent')+' · '+dist(aurelia-m)+' / SS1':m<287250?'Corso Cavallotti · Sanremo':'Via Roma · Sanremo';
   $('sectorLeft').textContent=m<summit?'↑ '+Math.round(160-altitude(m))+' m':m<aurelia?'↓ '+Math.round(altitude(m)-11)+' m':t('Finish ahead');
+  if(m<foot){
+   const down=m>=church&&m<269600;
+   $('zone').textContent=s?s.name+' · '+dist(s.end-m)+t(' to summit'):down?t('Descent')+' · '+dist(269600-m)+' / SS1':m>=276000&&m<=276142?t('Tunnel')+' · '+dist(276142-m):'Via Aurelia · '+a.name+' / '+dist(a.start-m);
+   $('sectorLeft').textContent=s?'↑ '+Math.round(s.height-altitude(m))+' m':down?'↓ '+Math.round(altitude(m)-11)+' m':a.height+' m';
+  }
   const w=warning(m,p.v,conditions(race.weather,race.time).wet);
   if(w)bend=t(w.side)+'  '+w.d+' m   ·   '+w.speed+' km/h';
   if(p.wideUntil>race.time)bend=t('Wide exit · speed lost');

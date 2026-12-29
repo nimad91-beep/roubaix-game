@@ -1,4 +1,4 @@
-import {sanremo,foot,bendSpeed} from './poggio.js';
+import {sanremo,coast,cipressa,foot,bendSpeed} from './poggio.js';
 import {stats,record} from './broadcast.js';
 import {standard,wind,wakeOffset,terrain,fatigue,incident} from './handling.js';
 import {conditions} from './weather.js';
@@ -17,7 +17,9 @@ export const modes=[
  ['Flanders · final climbs',251800,258000,2,ronde],
  ['Flanders · Koppenberg',225450,226400,1,ronde],
  ['Flanders · full express',0,270800,38,ronde],
- ['Milano–Sanremo · Poggio',foot,sanremo.finish,1,sanremo]
+ ['Milano–Sanremo · Poggio',foot,sanremo.finish,1,sanremo],
+ ['Milano–Sanremo · Cipressa',cipressa,sanremo.finish,1,sanremo],
+ ['Milano–Sanremo · Tre Capi',coast,sanremo.finish,1,sanremo]
 ];
 export const clamp=(v,l,h)=>Math.max(l,Math.min(v,h));
 export class Course {
@@ -180,9 +182,11 @@ export class Race{
    const standing=pedal?(r.sprint?1:clamp((hill-.035)*14,0,.82)):0;
    r.stand=(r.stand||0)+(standing-(r.stand||0))*(1-Math.exp(-dt*5));
    r.fatigue=Math.max(r.strain,clamp((42-r.energy)/38,0,1));
-   const effort=pedal?(r.sprint?1.7:me?(input.pedal?1.06:1):1+r.drive):0;
+   const effort=pedal?(r.sprint?1.7:me?(input.pedal?(c.event.italy&&c.start<foot?1.028:1.06):1):1+r.drive):0;
    r.strain=fatigue(r.strain,dt,r.sprint,effort,draft,road.rough,r.stamina);
-   const base=11.15+r.stamina*.22+(me&&auto?.28:0);
+   const coastRide=c.event.italy&&c.start<foot;
+   // Endurance matters more on a climb than on a sheltered flat road.
+   const base=13.35-(10-r.stamina)*(coastRide?.11:.22)+(me&&auto?(coastRide?.055:.28):0);
    let speed=base*effort**.52+draft*.56-stars*(.94-.045*r.stones)-hill*48;
    speed+=road.gain-.009*cross*cross*(1-draft);
    if(r.sprint)speed+=.32*(r.kick-7)-2.15*r.strain;
@@ -197,7 +201,7 @@ export class Race{
     // Gravity keeps a freewheel rolling. Use the same entry-speed
     // envelope for every rider and allow manual riders to brake earlier.
     const wet=weather.wet;
-    if(hill>0&&pedal)speed-=hill*(15+(10-r.climb)*7);
+    if(hill>0&&pedal)speed-=hill*(15+(10-r.climb)*(coastRide?5:7));
     if(hill<0){
      const roll=Math.sqrt(-hill*4250);
      speed=pedal?speed-hill*26:roll;
@@ -231,7 +235,7 @@ export class Race{
    r.crank=((r.crank??(r.x*.69+r.bib))+(pedal?Math.min(r.v*1.12,(r.sprint?12.4:9.55)+.35*Math.sin(r.bib)-r.stand*(r.sprint?0:1.55)-r.fatigue*.74)*dt:0))%(2*Math.PI);
    const cost=(.14+(10-r.stamina)*.018+(stars*.014+road.rough*.10+cross*cross*.0014)+Math.max(0,hill)*4)*(1-draft*.85);
    const load=r.v/Math.max(1,base-stars*.5+(c.event.italy?Math.max(-3.2,-hill*63):0));
-   r.energy=clamp(r.energy+dt*(!pedal?1.8:r.sprint?-1.25:.12+draft*.19-Math.max(0,r.drive)*2.1-cost*load**3),0,100);
+   r.energy=clamp(r.energy+dt*(!pedal?1.8:r.sprint?-1.25:(coastRide?.14:.12)+draft*.19-Math.max(0,r.drive)*(coastRide?.8:2.1)-cost*load**3*(coastRide?.76:1)),0,100);
    r.kickLeft=clamp(r.kickLeft+dt*(r.sprint?-9.2+(.18*r.kick):sprint?0:(1.6+draft*3)*(1-.64*r.strain)),0,100);
    if(this.setup.failures&&left>160&&r.m<c.event.track-150)
     incident(r,x-r.x,road.risk/Math.max(1,(c.goal-c.at(c.start))/26000),this.strategy.seed,this.time);

@@ -185,7 +185,8 @@ export function display(canvas,labels){
   if(course!==race.course)setup(race.course);
   shadowQuality(renderer,sun,!compact||!!race.shadows,compact);
   world.climate.compact.value=compact?1:0;
-  const wide=view===3||!!view.peloton;
+  const underpass=course.event.italy&&race.player.m>275996&&race.player.m<276178;
+  const wide=(view===3||!!view.peloton)&&!underpass;
   const p=race.player,s=p.x,l=p.lane,preview=view===-1;
   const reverse=view===4,live=!preview&&!wide&&typeof view==='number';
   const {shake,roll,lane,zoom,turn}=follow(race,view,world.at);
@@ -212,7 +213,7 @@ export function display(canvas,labels){
    camera.position.copy(world.at(s-radius*Math.cos(angle),radius*Math.sin(angle),17*(view.eye||1)).pos);
    camera.lookAt(world.at(s+4,0,.8).pos);
    camera.fov=52;
-  }else if(typeof view==='object'){
+  }else if(typeof view==='object'&&!underpass){
    const {angle,radius,eye}=view;
    const laneLimit=view.high?radius+2:course.event.width(p.m)/2+.21;
    const side=Math.max(-laneLimit,Math.min(laneLimit,l+radius*Math.sin(angle)));

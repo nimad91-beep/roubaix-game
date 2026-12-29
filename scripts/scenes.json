@@ -1,4 +1,13 @@
 [
+ {"id":"cervo","stage":11,"bib":111,"m":240500,"group":"break","v":0},
+ {"id":"cip","stage":10,"bib":111,"m":260700,"group":"break","v":0},
+ {"id":"inside","stage":11,"bib":111,"m":248108,"group":"break","v":2},
+ {"id":"cape","stage":11,"bib":111,"m":247904,"group":"break","v":2},
+ {"id":"welcome","stage":10,"bib":111,"m":265816,"group":"break","v":0},
+ {"id":"palm","stage":11,"bib":111,"m":244544,"group":"break","v":0},
+ {"id":"tunnel","stage":10,"bib":111,"m":276026,"group":"break","v":0},
+ {"id":"terrace","stage":10,"bib":111,"m":263884,"group":"break","v":0},
+
  {"id":"ramp","stage":9,"bib":111,"m":281451,"group":"break","v":0},
  {"id":"summit","stage":9,"bib":111,"m":282365,"group":"break","v":2},
  {"id":"descent","stage":9,"bib":111,"m":283095,"group":"break","v":0},

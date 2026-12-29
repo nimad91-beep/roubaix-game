@@ -23,8 +23,17 @@ with sync_playwright() as pw:
  p.goto('http://localhost/game')
  p.wait_for_function('document.querySelector("#note").textContent.includes("Steer")',polling=250)
  run=p.evaluate
+ if p.input_value('#mode')=='10':
+  assert p.locator('#mode option').count()==12
+  for i,km in [('11','54.5'),('9','9.3'),('10','27.3')]:
+   run("i=>{mode.value=i;mode.dispatchEvent(new Event('change'))}",i)
+   assert km in p.text_content('#routeName')
+  print('All three Sanremo distances available')
  run("""()=>{quality.value='deck';document.querySelector('#start').click();step(0,3,14,10)}""")
  p.screenshot(path='/tmp/HUD.png')
+ if p.input_value('#mode')=='10':
+  assert '5.6 km' in p.inner_text('#zone') and '234 m' in p.inner_text('#sectorLeft')
+  assert '27.3 km' in p.text_content('#distance')
  if p.input_value('#mode')=='9':
   assert '3.7 km' in p.inner_text('#zone') and '136 m' in p.inner_text('#sectorLeft')
   assert p.inner_text('#hint').startswith(('Left','Right'))

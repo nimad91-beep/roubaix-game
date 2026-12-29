@@ -217,9 +217,10 @@ export function atmosphere(scene,world,hemi,sun){
   const t=race.time,w=conditions(race.weather||'dynamic',t);
   const u=world.climate;
   const m=race.player.m;
+  const tunnel=race.course.event.italy?smooth(m,275996,276007)*(1-smooth(m,276134,276146)):0;
   const woods=race.course.event.finish===259700?smooth(m,164125,164240)*(1-smooth(m,166770,166905)):0;
   u.woods.value=woods;
-  lensWater.visible=w.rain>.01&&t>0;
+  lensWater.visible=w.rain*(1-tunnel)>.01&&t>0;
   u.kitDirt.value=race.weather==='rain'?.19+.81*smooth(t,0,62):
     (!race.weather||race.weather==='dynamic')?smooth(t,27,64):0;
   u.skyMix.value=w.cloud;u.elapsed.value=t;u.wetness.value=w.wet;
@@ -251,6 +252,9 @@ export function atmosphere(scene,world,hemi,sun){
   }
   sun.position.copy(target).addScaledVector(dir,(camera.near+camera.far)/2);
   for(const [m,c] of cards)m.color.copy(c).multiplyScalar(1.07-.15*w.cloud-.26*w.rain);
-  streaks(t,w.rain,focus.y);
+  sun.intensity*=1-.96*tunnel;
+  hemi.intensity*=1-.41*tunnel;
+  hemi.color.lerp(sunset,.69*tunnel);
+  streaks(t,w.rain*(1-tunnel),focus.y);
  };
 }

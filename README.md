@@ -1,6 +1,6 @@
-# Roubaix · v22 playtest
+# Roubaix · v23 coastal playtest
 
-Open `builds/Roubaix-22-preview.html` in a WebGL 2 browser. Milano–Sanremo starts with 9.3 km to go. See [the Poggio profile and tests](POGGIO.md) and [the longer route plan](Milan-San-Remo.md). Roubaix and Flanders remain in the ride selector.
+Open `builds/Roubaix-23-preview.html` in a WebGL 2 browser. Start at the Cipressa, the Poggio or before the three Capi. See [the v23 test guide and sources](COAST.md), [Poggio notes](POGGIO.md) and [the longer route plan](Milan-San-Remo.md). Roubaix and Flanders remain in the ride selector.
 
 ## Three rides to try
 

@@ -2,7 +2,7 @@ const unit=x=>Math.max(0,Math.min(1,x));
 export const standard=()=>({width:32,pressure:4,failures:false});
 export function wind(event,m,time,rain){
  if(m>=event.track)return 0;
- const exposed=m>164190&&m<166850&&isFinite(event.track)?.24:1;
+ const exposed=event.exposure?event.exposure(m):m>164190&&m<166850&&isFinite(event.track)?.24:1;
  return exposed*(4.8+rain*2+1.1*Math.sin(time*.13))*Math.sin(1.7-event.heading(m)+.38*Math.sin(time*.047));
 }
 export function wakeOffset(gap,wind,speed){

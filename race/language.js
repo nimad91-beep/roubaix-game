@@ -1,6 +1,8 @@
 const da={
+ 'Cipressa to Via Roma · 27.3 km · 2 climbs':'Cipressa til Via Roma · 27,3 km · 2 stigninger',
+ 'Laigueglia to Via Roma · 54.5 km · 5 climbs':'Laigueglia til Via Roma · 54,5 km · 5 stigninger',
  'Left':'Venstre','Right':'Højre', 'Climbing ':'Bakker ','Poggio to Via Roma · 9.3 km · 136 m climb':'Poggio til Via Roma · 9,3 km · 136 højdemeter',' to summit':' til toppen','Descent':'Nedkørsel','Wide exit · speed lost':'For bredt ud af svinget · farttab',
- 'Poggio · The arrow shows the next tight turn, distance and target speed. Assist brakes for bends. In manual mode use B, L2 or S early to avoid a slow exit. Release pedal to coast downhill.':'Poggio · Pilen viser næste skarpe sving, afstand og målfart. Hjælp bremser i sving. Brems tidligt med B, L2 eller S ved manuel kørsel. Slip pedalen for at trille nedad.',
+ 'Sanremo · The warning shows the next tight turn, distance and target speed. Assist brakes for bends. In manual mode use B, L2 or S early to avoid a slow exit. Release pedal to coast downhill.':'Sanremo · Advarslen viser næste skarpe sving, afstand og målfart. Hjælp bremser i sving. Brems tidligt med B, L2 eller S ved manuel kørsel. Slip pedalen for at trille nedad.',
  'Race sound':'Løbslyd','Race radio':'Løbsradio','Final sprint':'Slutspurt','Break caught':'Udbrud hentet',
  'Sector ahead':'Sektor forude','Top speed':'Topfart','In the draft':'I læ','Sprinting':'Sprinttid','In front':'I front','On cobbles':'På brosten',
  'Repairs':'Reparationer','Gels used':'Geler brugt','Attacks':'Angreb','Finish replay':'Se opløbet igen','Replay':'Gengivelse',
@@ -82,7 +84,7 @@ export function languages(select,refresh){
  const camera=document.getElementById('camera'),title=camera.title;
  function apply(){
   document.documentElement.lang=language;
-  document.title=t('Roubaix / The Hell of the North')+' · v22 preview';
+  document.title=t('Roubaix / The Hell of the North')+' · v23 preview';
   camera.title=t(title);
   for(const [node,key,original] of nodes)node.data=language==='da'?original.replace(original.trim(),t(key)):original;
  }

@@ -24,18 +24,25 @@ with sync_playwright() as pw:
  };
  localStorage.setItem('pave-full-2024-v1',JSON.stringify({runIn:true,mode:'5',weather:'sun',time:18300,bib:21,assist:true,
  setup:{width:36,pressure:3,failures:true},pack:[21,1,31,81].map((bib,i)=>({bib,x:259694-i*2.7,lane:i*.65,v:14,energy:78,kickLeft:88,gels:2,ready:0}))}));"""
- italy='--poggio' in sys.argv
+ capi='--capi' in sys.argv
+ italy='--poggio' in sys.argv or capi
  if italy:
   for a,bib in [('pave-full','poggio'),("mode:'5'","mode:'9'"),('18300','738'),('bib:21','bib:111'),('[21,1,31,81]','[111,1,161,91]'),('259694','287994')]:
    fixture=fixture.replace(a,bib)
+ if capi:
+  fixture=fixture.replace('poggio-2024','capi-2024').replace("mode:'9'","mode:'11'").replace('time:738','time:4285')
  p.add_init_script(fixture)
  p.route('http://localhost/game',lambda r:r.fulfill(body=Path(sys.argv[1]).read_bytes(),content_type='text/html'))
  p.goto('http://localhost/game')
+ p.wait_for_function("document.querySelector('#mode').options.length>=10",polling=250)
+ if italy:
+  if capi: assert p.locator('#continue').is_hidden()
+  p.evaluate("value=>{mode.value=value;mode.dispatchEvent(new Event('change'))}",'11' if capi else '9')
  if not italy:
   p.wait_for_function("document.querySelector('#mode').options.length>5",polling=250)
   p.evaluate("mode.value='5';mode.dispatchEvent(new Event('change'))")
  p.wait_for_function('!document.querySelector("#continue").hidden',polling=250)
- p.screenshot(path='/tmp/menu22.png')
+ if '--quick' not in sys.argv:p.screenshot(path='/tmp/menu22.png')
  assert not p.is_checked('#failures')
  p.evaluate("quality.value='deck'")
  p.locator('#continue').click(force=True)
@@ -46,12 +53,12 @@ with sync_playwright() as pw:
  p.evaluate('step()')
  assert p.is_visible('#summary') and p.locator('#podium strong').count()==3
  print('Podium',p.inner_text('#podium'),flush=True)
- p.screenshot(path='/tmp/podium22.png',animations='disabled')
+ if '--quick' not in sys.argv:p.screenshot(path='/tmp/podium22.png',animations='disabled')
  p.evaluate("document.getElementById('replay').click();step()")
  assert p.is_visible('#playback')
- p.screenshot(path='/tmp/replay22.png')
+ if '--quick' not in sys.argv:p.screenshot(path='/tmp/replay22.png')
  p.evaluate('step();step();step();step()')
- p.screenshot(path='/tmp/replay-line22.png')
+ if '--quick' not in sys.argv:p.screenshot(path='/tmp/replay-line22.png')
  p.keyboard.press('Escape')
  assert p.is_visible('#summary') and not p.is_visible('#playback')
  assert not errors,errors
