@@ -12,7 +12,7 @@ export function director(){
   const lane=follow('lane',p.lane,view===1?17:8);
   const speed=follow('speed',p.v,3.8);
   const turn=follow('turn',clamp((at(s+9).a-at(s-3).a)/12,-.055,.055),6);
-  const rough=follow('rough',(race.course.event.sector(p.m)?.stars||0)/5,9);
+  const rough=follow('rough',p.rough??(race.course.event.sector(p.m)?.stars||0)/5,9);
   prev={race,view,time:race.time,x:s,lane,speed,turn,rough};
   const kick=rough*smoothstep(speed,1,14)*(view===1?1:view===0?.52:.16);
   const shake=kick*(.018*Math.sin(4.91*s)+.009*Math.sin(7.23*s+.6)+.006*Math.sin(2.17*s));

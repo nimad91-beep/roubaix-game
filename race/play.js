@@ -25,8 +25,8 @@ function checkpoint(){
    if(saved()?.mode===$('mode').value)localStorage.removeItem(storageKey);
    return;
   }
-  const state={strategy:race.strategy,runIn:true,weather:race.weather,mode:$('mode').value,time:race.time,bib:race.player.bib,assist:race.assist,
-   pack:race.pack.map(({bib,x,lane,v,energy,kickLeft,gels,ready,crank,stand,fatigue,done})=>({bib,x,lane,v,energy,kickLeft,gels,ready,crank,stand,fatigue,done}))};
+  const state={setup:race.setup,strategy:race.strategy,runIn:true,weather:race.weather,mode:$('mode').value,time:race.time,bib:race.player.bib,assist:race.assist,
+   pack:race.pack.map(({bib,x,lane,v,energy,kickLeft,gels,ready,crank,stand,fatigue,strain,repair,exposure,limit,faults,fault,done})=>({bib,x,lane,v,energy,kickLeft,gels,ready,crank,stand,fatigue,strain,repair,exposure,limit,faults,fault,done}))};
   localStorage.setItem(storageKey,JSON.stringify(state));savedAt=race.time;
  }catch{/* Local storage may be disabled in private browsing. */}
 }
@@ -35,6 +35,8 @@ function continueRide(){
  $('mode').value=state.mode;choose();
  const rider=field.find(r=>r.bib===state.bib);
  $('team').value=teams.indexOf(rider.team);riders();$('rider').value=state.bib;ratings();
+ $('tyres').value=(state.setup?.width??32)+' mm';$('psi').value=(state.setup?.pressure??4)+' bar';
+ $('failures').checked=!!state.setup?.failures;
  $('weather').value=state.weather||'dynamic';$('assist').checked=state.assist;start();
  race.time=savedAt=state.time;
  Object.assign(race.strategy,state.strategy,{next:0});
@@ -112,6 +114,7 @@ function continuation(){
 function start(){
  $('start').blur();keys.clear();setView(0);savedAt=0;
  race=new Race(modes[$('mode').value],+$('rider').value,$('assist').checked);
+ race.setup={width:parseInt($('tyres').value),pressure:parseInt($('psi').value),failures:$('failures').checked};
  race.strategy.seed=Math.random()*Math.PI*2;
  graphics(race);race.weather=$('weather').value;
  $('menu').hidden=true;$('hud').hidden=false;
@@ -288,7 +291,10 @@ function hud(input){
  $('draft').textContent=p.sprint?'Sprint!':p.draft>.15?t('Draft  ')+Math.round(p.draft*100)+'%':race.place===1?t('Leading'):t('In the wind');
  $('distance').textContent=dist(c.end-m)+t(' left  ·  ')+Math.round(altitude(m))+' m  ·  '+t(conditions(race.weather,race.time).label)+'  ·  '+Math.floor(race.time/60)+':'+String(Math.floor(race.time%60)).padStart(2,'0');
  $('zone').textContent=m>=track?(m>=track+bell?t('Velodrome · final lap'):t('Velodrome · bell ahead')):m>=track-42?t('Right onto the track'):m>=track-107?t('Right turn · velodrome gate'):m>=track-runIn?t('Avenue Fleming · run-in'):s?'#'+s.num+'  '+s.name+'  '+'★'.repeat(s.stars):a&&a.start<c.end?a.name+t(' in ')+dist(a.start-m):c.end===259700?t('Roubaix · velodrome ahead'):c.end===270800?'Oudenaarde':t('Finish ahead');
- const hint=p.energy<12?t('Ease off and recover'):p.kickLeft<4?t('Release Sprint to recharge'):race.time<7?(race.assist?t('Pedalling for you • Steer to pass'):t('Hold Y, R2 or W to pedal')):event===paris&&p.m>164290&&p.m<164400?t('Arenberg chicane'):c.goal-p.x<185?t('Sprint for the line!'):'';
+ $('surface').textContent=t(p.line||'Tarmac');
+ $('wind').textContent=(Math.abs(p.wind)<.5?'·':p.wind>0?'→':'←')+' '+Math.round(Math.abs(p.wind||0))+' m/s';
+ $('load').textContent=t('Strain')+'  '+Math.round(100*p.strain)+'%';
+ const hint=p.repair>race.time?t(p.fault)+' · '+t('Repair')+' '+Math.ceil(p.repair-race.time)+' s':p.energy<12?t('Ease off and recover'):p.kickLeft<4?t('Release Sprint to recharge'):race.time<7?(race.assist?t('Pedalling for you • Steer to pass'):t('Hold Y, R2 or W to pedal')):event===paris&&p.m>164290&&p.m<164400?t('Arenberg chicane'):c.goal-p.x<185?t('Sprint for the line!'):'';
  $('hint').textContent=hint;$('hint').hidden=!hint;
  const deck=padState(),held={ArrowLeft:deck.steer<0,ArrowRight:deck.steer>0,ArrowUp:input.pedal,ArrowDown:deck.brake,ShiftLeft:input.sprint};
  document.querySelectorAll('[data-key]').forEach(b=>b.classList.toggle('on',keys.has(b.dataset.key)||held[b.dataset.key]));

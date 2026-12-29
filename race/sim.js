@@ -1,3 +1,5 @@
+import {standard,wind,wakeOffset,terrain,fatigue,incident} from './handling.js';
+import {conditions} from './weather.js';
 import {strategy,plan,accelerate} from './tactics.js';
 import {runIn,gateSpeed} from './velodrome.js';
 import {paris,ronde} from './events.js';
@@ -76,7 +78,7 @@ function passingLine(pack,i,r,block,margin){
 export class Race{
  constructor(mode,bib,assist=true){
   const c=this.course=new Course(mode);
-  this.strategy=strategy();this.assist=assist;this.time=0;this.results=[];
+  this.setup=standard();this.strategy=strategy();this.assist=assist;this.time=0;this.results=[];
   const {field}=c.event;
   const starters=field.filter(r=>r.bib!==bib).sort((a,b)=>b.stones+b.stamina-a.stones-a.stamina);
   // Road stages roll off inside the peloton. Reserve the front rows for
@@ -95,7 +97,7 @@ export class Race{
    // gradually when the start is already on a narrow sector.
    const spacing=Math.min(sprint?1.24:1.32,(c.event.width(c.metres(x))-.88)/(lanes-1));
    const lane=file*spacing+.06*Math.sin(i*81)+.07*Math.sin(.82*row);
-   return {...r,x,before:x,m:c.metres(x),lane,v:11.5,energy:100,kickLeft:100,draft:0};
+   return {...r,kit:{width:30+2*(r.bib%3),pressure:3.5+.5*(r.bib%3)},strain:0,repair:0,exposure:0,faults:0,x,before:x,m:c.metres(x),lane,v:11.5,energy:100,kickLeft:100,draft:0};
   });
   this.player=this.pack[place];this.player.gels=3;this.player.ready=0;this.place=place+1;
  }
@@ -111,6 +113,7 @@ export class Race{
   if(player.done)return;
   const {sector,width,slope}=c.event;
   this.time+=dt;plan(this);
+  const weather=conditions(this.weather,this.time);
   for(let i=0;i<pack.length;i++){
    const r=pack[i],me=r===player;
    // The front of the pack has already advanced. Only the positions at
@@ -118,33 +121,40 @@ export class Race{
    r.before=r.x;
    if(r.done)continue;
    const s=sector(r.m),stars=s?.stars||0,margin=width(r.m)/2-.30;
-   let wheel,block,gap=Infinity,draft=0;
+   const cross=r.wind=wind(c.event,r.m,this.time,weather.rain);
+   const road=terrain(r.lane,margin,stars,weather.wet,me?this.setup:r.kit);
+   r.line=r.m>=c.event.track?'Track':road.line;r.rough=road.rough;
+   const service=r.repair>this.time;
+   let wheel,block,gap=Infinity,draft=0,offset=0;
    for(let j=i-1;j>=0;j--){
     const a=pack[j],g=a.x-r.x;
     if(a.before-r.x>12)break;
     if(a.done)continue;
     const dx=Math.abs(a.lane-r.lane);
     if(dx<shoulder&&a.before-r.x<gap){block=a;gap=a.before-r.x}
-    const benefit=shelter(g,dx);
-    if(benefit>draft){draft=benefit;wheel=a}
+    const lateral=wakeOffset(g,cross,a.v);
+    const benefit=shelter(g,r.lane-a.lane-lateral);
+    if(benefit>draft){draft=benefit;wheel=a;offset=lateral}
    }
    r.draft=draft;
    const left=c.goal-r.x;
    const auto=me?this.assist:true;
    const steer=me?input.steer:0;
    const sprint=me?input.sprint:accelerate(r,left);
-   const pedal=me?(input.pedal||sprint||auto)&&!input.brake:true;
+   const pedal=!service&&(!me||(input.pedal||sprint||auto)&&!input.brake);
    r.sprint=!!(sprint&&pedal&&r.kickLeft>1&&r.energy>4);
    if(me&&steer)r.holdLine=this.time+1.15;
    const chase=auto&&!steer&&!(r.holdLine>this.time);
    let target=r.lane;
    const passing=r.sprint||(me&&input.pedal)||r.drive>.06;
-   if(chase&&wheel&&draft>.2&&!passing)target=wheel.lane;
+   if(chase&&wheel&&draft>.2&&!passing)target=wheel.lane+offset*(me?1:clamp((this.time-3-r.bib%3)/3,0,1));
    if(!me&&r.target&&!r.sprint)target=r.target.lane;
    if(chase&&block&&gap<4.2&&(passing||r.v>block.v+.4)){
     target=me||passing?passingLine(pack,i,r,block,margin):block.lane+(block.lane>0?-.78:.78);
    }
-   const side=steer?steer*2.15:clamp((target-r.lane)*4,-1.55,1.55);
+   if(!me&&!wheel&&!passing&&stars&&Math.abs(r.lane)>.3)
+    target=weather.wet<.32?Math.sign(r.lane)*margin*.88:0;
+   const side=road.grip*(steer?steer*2.15:clamp((target-r.lane)*4,-1.55,1.55));
    let lane=clamp(r.lane+side*dt,-margin,margin);
    // Clip only movement towards another rider. Always allow separating,
    // even after a road narrows or while following at minimum wheel gap.
@@ -165,19 +175,22 @@ export class Race{
    // Blend the pose in simulation time so cameras and paused photos agree.
    const standing=pedal?(r.sprint?1:clamp((hill-.035)*14,0,.82)):0;
    r.stand=(r.stand||0)+(standing-(r.stand||0))*(1-Math.exp(-dt*5));
-   r.fatigue=clamp((42-r.energy)/38,0,1);
+   r.fatigue=Math.max(r.strain,clamp((42-r.energy)/38,0,1));
    const effort=pedal?(r.sprint?1.7:me?(input.pedal?1.06:1):1+r.drive):0;
+   r.strain=fatigue(r.strain,dt,r.sprint,effort,draft,road.rough,r.stamina);
    const base=11.15+r.stamina*.22+(me&&auto?.28:0);
    let speed=base*effort**.52+draft*.56-stars*(.94-.045*r.stones)-hill*48;
-   if(r.sprint)speed+=.32*(r.kick-7);
+   speed+=road.gain-.009*cross*cross*(1-draft);
+   if(r.sprint)speed+=.32*(r.kick-7)-2.15*r.strain;
    if(!pedal)speed=0;
    if(r.energy<20)speed*=.74+.013*r.energy;
    if(pedal)speed=Math.max(2.4,speed);
    if(c.event===paris&&r.m>164290&&r.m<164400)speed=Math.min(speed,7.6);
    if(c.event===paris&&r.m>c.event.track-150&&r.m<c.event.track)
     speed=Math.min(speed,gateSpeed(r.m-c.event.track));
+   if(service)speed=Math.min(r.v,2);
    if(me&&input.brake)speed=0;
-   r.v+=clamp(speed-r.v,-(me&&input.brake?5:pedal?2.3:.85)*dt,(r.sprint?2.3:1.05)*dt);
+   r.v+=clamp(speed-r.v,-(service?3.5:me&&input.brake?5:pedal?2.3:.85)*dt,(r.sprint?2.3:1.05)*dt);
    r.v=Math.max(0,r.v);
    // Front wheels cannot pass through a rider occupying the same lane.
    let x=r.x+r.v*dt;
@@ -192,10 +205,12 @@ export class Race{
    r.v=(x-r.x)/dt;
    // Forward wheel travel and pedalling are independent when freewheeling.
    r.crank=((r.crank??(r.x*.69+r.bib))+(pedal?Math.min(r.v*1.12,(r.sprint?12.4:9.55)+.35*Math.sin(r.bib)-r.stand*(r.sprint?0:1.55)-r.fatigue*.74)*dt:0))%(2*Math.PI);
-   const cost=(.14+(10-r.stamina)*.018+stars*.034+Math.max(0,hill)*4)*(1-draft*.85);
+   const cost=(.14+(10-r.stamina)*.018+(stars*.014+road.rough*.10+cross*cross*.0014)+Math.max(0,hill)*4)*(1-draft*.85);
    const load=r.v/Math.max(1,base-stars*.5);
    r.energy=clamp(r.energy+dt*(!pedal?1.8:r.sprint?-1.25:.12+draft*.19-Math.max(0,r.drive)*2.1-cost*load**3),0,100);
-   r.kickLeft=clamp(r.kickLeft+dt*(r.sprint?-9.2+(.18*r.kick):sprint?0:1.6+draft*3),0,100);
+   r.kickLeft=clamp(r.kickLeft+dt*(r.sprint?-9.2+(.18*r.kick):sprint?0:(1.6+draft*3)*(1-.64*r.strain)),0,100);
+   if(this.setup.failures&&left>160&&r.m<c.event.track-150)
+    incident(r,x-r.x,road.risk,this.strategy.seed,this.time);
    r.x=x;r.m=c.metres(x);
    if(x>=c.goal){r.done=this.time-(x-c.goal)/Math.max(.1,r.v);this.results.push(r)}
   }

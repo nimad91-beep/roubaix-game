@@ -18,7 +18,7 @@ export function plan(race){
  const active=pack.filter(r=>!r.done);
  if(!active.length)return;
  const front=active[0],left=c.goal-front.x;
- const rivals=active.filter(r=>r.team!==p.team);
+ const rivals=active.filter(r=>r.team!==p.team&&r.repair<=t);
  const split=active.findIndex((r,i)=>i>0&&active[i-1].x-r.x>6);
  const n=split>0&&split<=12?split:0;
  const gap=n?active[n-1].x-active[n].x:0;
@@ -51,7 +51,7 @@ export function plan(race){
  }
  if(n&&left>245){
   // Riders share turns. Teams in the break leave the chase to rivals.
-  const escape=active.slice(0,n).filter(r=>r!==p&&available(r)&&!r.job);
+  const escape=active.slice(0,n).filter(r=>r!==p&&r.repair<=t&&available(r)&&!r.job);
   if(escape.length){
    const pull=escape[Math.floor(t/8)%escape.length];
    pull.job='pull';pull.drive=.084;
@@ -76,8 +76,18 @@ export function plan(race){
    }
   }
  }
+ // Move strong classics riders up the field before the road narrows.
+ for(const r of rivals.slice(0,48)){
+  if(r.job||!available(r)||r.stones<8)continue;
+  const next=c.event.next(r.m);
+  if(!next?.stars||next.start>=c.end)continue;
+  const metres=c.at(next.start)-r.x;
+  if(metres<165&&metres>8&&left>320){
+   r.job='position';r.drive=.075+.013*(r.stones-8);
+  }
+ }
  if(!d.order)return;
- const mates=active.filter(r=>r!==p&&r.team===p.team&&available(r));
+ const mates=active.filter(r=>r!==p&&r.team===p.team&&r.repair<=t&&available(r));
  const metric=r=>d.order===1?Math.abs(r.x-p.x-3):front.x-r.x;
  const mate=mates.find(r=>r.bib===d.helper)||mates.sort((a,b)=>metric(a)-metric(b))[0];
  d.helper=mate?.bib??null;
