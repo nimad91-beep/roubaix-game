@@ -1,4 +1,8 @@
 [
+ {"id":"ramp","stage":9,"bib":111,"m":281451,"group":"break","v":0},
+ {"id":"summit","stage":9,"bib":111,"m":282365,"group":"break","v":2},
+ {"id":"descent","stage":9,"bib":111,"m":283095,"group":"break","v":0},
+ {"id":"roma","stage":9,"bib":111,"m":287962,"group":"break","v":0},
  {"id":"roadcheck","stage":0,"m":164117,"group":"solo","center":true,"h":0,"sequence":[{"id":"164117-0-sun"},{"id":"164117-1-sun","v":1},{"id":"164117-2-sun","v":2}]},
  {"id":"tv","stage":0,"m":164659,"group":"break","center":true,"sequence":[{"v":4},{"id":"quarter","v":5}]},
  {"id":"service","stage":5,"m":114580,"group":"solo","center":true,"v":2},

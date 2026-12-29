@@ -1,3 +1,4 @@
+import {sanremo,foot,summit,aurelia,warning} from './poggio.js';
 import {replay,results} from './results.js';
 import {radio} from './broadcast.js';
 import {soundtrack} from './sound.js';
@@ -19,20 +20,20 @@ const keys=new Set();
 const sprintKey=code=>['ShiftLeft','ShiftRight','Enter','NumpadEnter','Space'].includes(code);
 let sprintTap=false;
 let race,render,playing=false,last=0,view=0,frame=0,savedAt=0;
-const storageKey='pave-full-2024-v1';
+const storageKey=()=>event===sanremo?'poggio-2024-v1':'pave-full-2024-v1';
 function saved(){
- try{return JSON.parse(localStorage.getItem(storageKey))}catch{return null}
+ try{return JSON.parse(localStorage.getItem(storageKey()))}catch{return null}
 }
 function checkpoint(){
- if(!race||race.course.start!==0)return;
+ if(!race||race.course.start!==0&&event!==sanremo)return;
  try{
   if(race.player.done){
-   if(saved()?.mode===$('mode').value)localStorage.removeItem(storageKey);
+   if(saved()?.mode===$('mode').value)localStorage.removeItem(storageKey());
    return;
   }
   const state={stats:race.stats,setup:race.setup,strategy:race.strategy,runIn:true,weather:race.weather,mode:$('mode').value,time:race.time,bib:race.player.bib,assist:race.assist,
    pack:race.pack.map(({bib,x,lane,v,energy,kickLeft,gels,ready,crank,stand,fatigue,strain,repair,exposure,limit,faults,fault,done})=>({bib,x,lane,v,energy,kickLeft,gels,ready,crank,stand,fatigue,strain,repair,exposure,limit,faults,fault,done}))};
-  localStorage.setItem(storageKey,JSON.stringify(state));savedAt=race.time;
+  localStorage.setItem(storageKey(),JSON.stringify(state));savedAt=race.time;
  }catch{/* Local storage may be disabled in private browsing. */}
 }
 function continueRide(){
@@ -57,9 +58,9 @@ function continueRide(){
 $('continue').onclick=continueRide;
 addEventListener('pagehide',()=>{if(playing)checkpoint()});
 function fill(id,items){$(id).replaceChildren(...items.map(([name,value])=>new Option(name,value)))}
-const durations=['4–5 min','1–2 min','6 min','5 min','12–15 min',t('6–8 hours'),'7 min','2 min','10–13 min'];
+const durations=['4–5 min','1–2 min','6 min','5 min','12–15 min',t('6–8 hours'),'7 min','2 min','10–13 min','11–14 min'];
 function modeList(){
- const mode=$('mode').value||'0';
+ const mode=$('mode').value||'9';
  fill('mode',modes.map(([n],i)=>[t(n)+'  ·  '+t(durations[i]),i]));
  $('mode').value=mode;
 }
@@ -68,7 +69,7 @@ modeList();
 
 function ratings(){
  const r=field.find(r=>r.bib===+$('rider').value);
- $('ratings').innerHTML=[t('Cobbles ')+r.stones,t('Endurance ')+r.stamina,'Sprint '+r.kick].map(t=>'<span>'+t+'</span>').join('');
+ $('ratings').innerHTML=[event===sanremo?t('Climbing ')+r.climb:t('Cobbles ')+r.stones,t('Endurance ')+r.stamina,'Sprint '+r.kick].map(t=>'<span>'+t+'</span>').join('');
  $('team').style.borderLeft='6px solid '+r.team.color;
 }
 function riders(){
@@ -78,17 +79,28 @@ $('team').onchange=riders;$('rider').onchange=ratings;
 function choose(){
  const f=modes[$('mode').value][4]===ronde;
  const previous=field.find(r=>r.bib===+$('rider').value)?.name||'Mads Pedersen';
- event=f?ronde:paris;
+ event=modes[$('mode').value][4]||paris;
  ({teams,field,trace}=event);
  $('edition').textContent=f?t('Ronde van Vlaanderen  /  31 March 2024'):t('Paris–Roubaix  /  07 April 2024');
  $('title').textContent=f?'RONDE':'ROUBAIX';
  $('routeName').textContent=f?t('Antwerp to Oudenaarde  ·  270.8 km  ·  17 climbs'):t('Compiègne to Roubaix  ·  259.7 km  ·  29 sectors');
  $('count').textContent=t('Place / ')+field.length;
  $('caption').innerHTML=f?'<small class="gold">'+t('Climb 16')+'</small>Oude Kwaremont':'<small class="gold">'+t('Sector 19')+' / ★★★★★</small>Trouée d’Arenberg';
+ $('menu').classList.toggle('italia',event===sanremo);
+ $('relief').hidden=event!==sanremo;
+ if(event===sanremo){
+  $('edition').textContent='Milano–Sanremo  /  16.03.2024';
+  $('title').textContent='SANREMO';
+  $('routeName').textContent=t('Poggio to Via Roma · 9.3 km · 136 m climb');
+  $('caption').innerHTML='<small class="gold">Liguria   /   160 m</small>Poggio di Sanremo';
+  const points=trace.map(([x,y])=>[x,2+y*.24].join(',')).join(' ');
+  $('ridge').setAttribute('points',points);
+  $('area').setAttribute('points','0,44 '+points+' 465,44');
+ }
  fill('team',teams.map((t,i)=>[t.name+(t.world?'':'  ·  ProTeam'),i]));
  const rider=field.find(r=>r.name===previous)||field[0];
  $('team').value=teams.indexOf(rider.team);riders();$('rider').value=rider.bib;ratings();
- $('map').setAttribute('viewBox',f?'-40 -40 610 400':'-25 -20 550 1420');
+ $('map').setAttribute('viewBox',event===sanremo?'-20 -10 505 200':f?'-40 -40 610 400':'-25 -20 550 1420');
  $('trace').setAttribute('points',trace.map(p=>p.join(',')).join(' '));
 }
 choose();
@@ -109,7 +121,7 @@ function preview(){
  audio.stop();
  playing=false;cancelAnimationFrame(frame);
  $('menu').hidden=false;$('hud').hidden=$('overlay').hidden=true;
- const demo=event===paris?new Race(['Arenberg',164660,165100,1],21):new Race(['Oude Kwaremont',251970,252300,1,ronde],131);
+ const demo=event===sanremo?new Race(['Poggio',281520,288000,1,sanremo],111):event===paris?new Race(['Arenberg',164660,165100,1],21):new Race(['Oude Kwaremont',251970,252300,1,ronde],131);
  graphics(demo);demo.weather=$('weather').value;render(demo,-1);instructions();
  $('mode').focus({preventScroll:true});
  continuation();
@@ -147,7 +159,7 @@ function pause(){
  $('heading').textContent=done?(race.place===1?t('Victory!'):t('Finished in place ')+race.place):t('Race paused');
  $('detail').textContent=done?p.name+' · '+Math.floor(done/60)+' min '+Math.floor(done%60)+' s · '+(race.place===1?t('First over the line'):decimal(done-race.results[0].done)+t(' s behind ')+race.results[0].name):
  (race.assist?t('Assist on · Your rider pedals and follows wheels automatically. Hold Y or R2 for extra effort.'):t('Assist off · Hold Y or R2 to ride. Release to coast and recover.'))+t(' Sprint uses the blue bar.');
- const [x,y]=trace[Math.max(0,Math.min(trace.length-1,Math.round(p.m/500)))];
+ const [x,y]=trace[Math.max(0,Math.min(trace.length-1,event===sanremo?Math.round((p.m-foot)/100):Math.round(p.m/500)))];
  $('dot').setAttribute('cx',x);$('dot').setAttribute('cy',y);
  $('overlay').hidden=false;$('resume').hidden=!!done;
  $(done?($('replay').hidden?'openPhoto':'replay'):'resume').focus();
@@ -242,7 +254,7 @@ $('savePhoto').onclick=()=>{
  canvas.toBlob(blob=>{
   if(!blob)return;
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);
-  a.download=(race.course.event===paris?'Roubaix':'Flanders')+'-'+Math.round(race.player.m)+'.jpg';
+  a.download=(event===sanremo?'Sanremo':race.course.event===paris?'Roubaix':'Flanders')+'-'+Math.round(race.player.m)+'.jpg';
   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
  },'image/jpeg',.95);
 };
@@ -309,7 +321,7 @@ function hud(input){
  if(live.group)$('move').textContent+=' · '+live.group;
  audio.ride(race,conditions(race.weather,race.time));
  $('gap').textContent=race.place===1?t('Leading'):Math.round(gap)+t(' m to leader');
- const gradient=Math.round(100*event.slope(m));
+ const gradient=event===sanremo?Math.round(1000*event.slope(m))/10:Math.round(100*event.slope(m));
  $('slope').textContent=(gradient>0?'+':'')+gradient+'%';
  $('sectorLeft').textContent=s?dist(Math.max(0,s.end-m))+t(' in sector'):t(race.course.title);
  $('energyValue').textContent=Math.round(p.energy)+'%';
@@ -326,7 +338,17 @@ function hud(input){
  $('surface').textContent=t(p.line||'Tarmac');
  $('wind').textContent=(Math.abs(p.wind)<.5?'·':p.wind>0?'→':'←')+' '+Math.round(Math.abs(p.wind||0))+' m/s';
  $('load').textContent=t('Strain')+'  '+Math.round(100*p.strain)+'%';
- const hint=p.repair>race.time?t(p.fault)+' · '+t('Repair')+' '+Math.ceil(p.repair-race.time)+' s':p.energy<12?t('Ease off and recover'):p.kickLeft<4?t('Release Sprint to recharge'):race.time<7?(race.assist?t('Pedalling for you • Steer to pass'):t('Hold Y, R2 or W to pedal')):event===paris&&p.m>164290&&p.m<164400?t('Arenberg chicane'):c.goal-p.x<185?t('Sprint for the line!'):'';
+ let bend='';
+ if(event===sanremo){
+  $('beacon').setAttribute('cx',(m-foot)/20);
+  $('beacon').setAttribute('cy',2+(170-altitude(m))*.24);
+  $('zone').textContent=m<summit?'Poggio di Sanremo · '+dist(summit-m)+t(' to summit'):m<aurelia?t('Descent')+' · '+dist(aurelia-m)+' / SS1':m<287250?'Corso Cavallotti · Sanremo':'Via Roma · Sanremo';
+  $('sectorLeft').textContent=m<summit?'↑ '+Math.round(160-altitude(m))+' m':m<aurelia?'↓ '+Math.round(altitude(m)-11)+' m':t('Finish ahead');
+  const w=warning(m,p.v,conditions(race.weather,race.time).wet);
+  if(w)bend=t(w.side)+'  '+w.d+' m   ·   '+w.speed+' km/h';
+  if(p.wideUntil>race.time)bend=t('Wide exit · speed lost');
+ }
+ const hint=bend|| (p.repair>race.time?t(p.fault)+' · '+t('Repair')+' '+Math.ceil(p.repair-race.time)+' s':p.energy<12?t('Ease off and recover'):p.kickLeft<4?t('Release Sprint to recharge'):race.time<7?(race.assist?t('Pedalling for you • Steer to pass'):t('Hold Y, R2 or W to pedal')):event===paris&&p.m>164290&&p.m<164400?t('Arenberg chicane'):c.goal-p.x<185?t('Sprint for the line!'):'');
  $('hint').textContent=hint;$('hint').hidden=!hint;
  const deck=padState(),held={ArrowLeft:deck.steer<0,ArrowRight:deck.steer>0,ArrowUp:input.pedal,ArrowDown:deck.brake,ShiftLeft:input.sprint};
  document.querySelectorAll('[data-key]').forEach(b=>b.classList.toggle('on',keys.has(b.dataset.key)||held[b.dataset.key]));
@@ -342,7 +364,7 @@ function loop(t){
  let dt=Math.min(.25,(t-last)/1000);last=t;
  if(dt>1e-6)sprintTap=false;
  while(dt>1e-6){const step=Math.min(dt,.04);race.tick(step,input);dt-=step}
- if(race.course.start===0&&race.time-savedAt>=15)checkpoint();
+ if((race.course.start===0||event===sanremo)&&race.time-savedAt>=15)checkpoint();
  hud(input);render(race,view);
  if(race.player.done)pause();else frame=requestAnimationFrame(loop);
 }

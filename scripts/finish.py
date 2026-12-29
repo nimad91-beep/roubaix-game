@@ -11,7 +11,7 @@ with sync_playwright() as pw:
   errors.append(str(e));print(str(e)[:350],flush=True)
  p.on('pageerror',error)
  p.on('console',lambda m:error(m.text) if m.type=='error' else None)
- p.add_init_script("""let q=new Map(),seq=0,now;
+ fixture="""let q=new Map(),seq=0,now;
  window.requestAnimationFrame=f=>{q.set(++seq,f);return seq};
  window.cancelAnimationFrame=id=>q.delete(id);
  window.step=()=>{
@@ -23,11 +23,19 @@ with sync_playwright() as pw:
  createDynamicsCompressor(){let c=super.createDynamicsCompressor();c.connect(level);return c}
  };
  localStorage.setItem('pave-full-2024-v1',JSON.stringify({runIn:true,mode:'5',weather:'sun',time:18300,bib:21,assist:true,
- setup:{width:36,pressure:3,failures:true},pack:[21,1,31,81].map((bib,i)=>({bib,x:259694-i*2.7,lane:i*.65,v:14,energy:78,kickLeft:88,gels:2,ready:0}))}));""")
+ setup:{width:36,pressure:3,failures:true},pack:[21,1,31,81].map((bib,i)=>({bib,x:259694-i*2.7,lane:i*.65,v:14,energy:78,kickLeft:88,gels:2,ready:0}))}));"""
+ italy='--poggio' in sys.argv
+ if italy:
+  for a,bib in [('pave-full','poggio'),("mode:'5'","mode:'9'"),('18300','738'),('bib:21','bib:111'),('[21,1,31,81]','[111,1,161,91]'),('259694','287994')]:
+   fixture=fixture.replace(a,bib)
+ p.add_init_script(fixture)
  p.route('http://localhost/game',lambda r:r.fulfill(body=Path(sys.argv[1]).read_bytes(),content_type='text/html'))
  p.goto('http://localhost/game')
+ if not italy:
+  p.wait_for_function("document.querySelector('#mode').options.length>5",polling=250)
+  p.evaluate("mode.value='5';mode.dispatchEvent(new Event('change'))")
  p.wait_for_function('!document.querySelector("#continue").hidden',polling=250)
- p.screenshot(path='/tmp/menu21.png')
+ p.screenshot(path='/tmp/menu22.png')
  assert not p.is_checked('#failures')
  p.evaluate("quality.value='deck'")
  p.locator('#continue').click(force=True)
@@ -38,12 +46,12 @@ with sync_playwright() as pw:
  p.evaluate('step()')
  assert p.is_visible('#summary') and p.locator('#podium strong').count()==3
  print('Podium',p.inner_text('#podium'),flush=True)
- p.screenshot(path='/tmp/podium21.png',animations='disabled')
+ p.screenshot(path='/tmp/podium22.png',animations='disabled')
  p.evaluate("document.getElementById('replay').click();step()")
  assert p.is_visible('#playback')
- p.screenshot(path='/tmp/replay21.png')
+ p.screenshot(path='/tmp/replay22.png')
  p.evaluate('step();step();step();step()')
- p.screenshot(path='/tmp/replay-line21.png')
+ p.screenshot(path='/tmp/replay-line22.png')
  p.keyboard.press('Escape')
  assert p.is_visible('#summary') and not p.is_visible('#playback')
  assert not errors,errors

@@ -1,6 +1,6 @@
-# Roubaix · v21 playtest
+# Roubaix · v22 playtest
 
-Open `builds/Roubaix-21-preview.html` in a WebGL 2 browser. It contains the v20 simulation and v21 presentation in one offline file. The next proposed course is covered in [the Milan–San Remo development plan](Milan-San-Remo.md).
+Open `builds/Roubaix-22-preview.html` in a WebGL 2 browser. Milano–Sanremo starts with 9.3 km to go. See [the Poggio profile and tests](POGGIO.md) and [the longer route plan](Milan-San-Remo.md). Roubaix and Flanders remain in the ride selector.
 
 ## Three rides to try
 

@@ -33,7 +33,7 @@ export function plan(race){
  const clearOfGate=front.m<c.event.track-150||front.m>c.event.track+15;
  if(clearOfGate&&left>535&&!n&&!d.move&&t>=d.launch){
   const pool=rivals.filter(r=>front.x-r.x<9&&ready(r));
-  const score=r=>r.stamina+.6*r.stones+(hard?r.stones:0)-.62*r.kick
+  const score=r=>r.stamina+(.6+(hard?1:0))*(r.climb??r.stones)-.62*r.kick
    +3*Math.sin(r.bib*41+d.attacks*3.7+d.seed)-.45*(front.x-r.x);
   pool.sort((a,b)=>score(b)-score(a));
   const first=pool[0];

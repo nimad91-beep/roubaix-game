@@ -25,6 +25,9 @@ with sync_playwright() as pw:
  run=p.evaluate
  run("""()=>{quality.value='deck';document.querySelector('#start').click();step(0,3,14,10)}""")
  p.screenshot(path='/tmp/HUD.png')
+ if p.input_value('#mode')=='9':
+  assert '3.7 km' in p.inner_text('#zone') and '136 m' in p.inner_text('#sectorLeft')
+  assert p.inner_text('#hint').startswith(('Left','Right'))
  print('HUD',p.inner_text('#reserve'),errors,flush=True)
  assert p.inner_text('#reserve')!='100%'
  if p.locator('#command').count():

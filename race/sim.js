@@ -1,3 +1,4 @@
+import {sanremo,foot,bendSpeed} from './poggio.js';
 import {stats,record} from './broadcast.js';
 import {standard,wind,wakeOffset,terrain,fatigue,incident} from './handling.js';
 import {conditions} from './weather.js';
@@ -15,7 +16,8 @@ export const modes=[
  ['Full route · real distance',0,finish,1],
  ['Flanders · final climbs',251800,258000,2,ronde],
  ['Flanders · Koppenberg',225450,226400,1,ronde],
- ['Flanders · full express',0,270800,38,ronde]
+ ['Flanders · full express',0,270800,38,ronde],
+ ['Milano–Sanremo · Poggio',foot,sanremo.finish,1,sanremo]
 ];
 export const clamp=(v,l,h)=>Math.max(l,Math.min(v,h));
 export class Course {
@@ -81,13 +83,14 @@ export class Race{
   const c=this.course=new Course(mode);
   this.stats=stats();this.film=[];this.setup=standard();this.strategy=strategy();this.assist=assist;this.time=0;this.results=[];
   const {field}=c.event;
-  const starters=field.filter(r=>r.bib!==bib).sort((a,b)=>b.stones+b.stamina-a.stones-a.stamina);
+  const ability=r=>(c.event.italy?r.climb:r.stones)+r.stamina;
+  const starters=field.filter(r=>r.bib!==bib).sort((a,b)=>ability(b)-ability(a));
   // Road stages roll off inside the peloton. Reserve the front rows for
   // a sprint in the stadium. Distances are physical, even in express mode.
   const start=c.at(c.start),sprint=c.start>=c.event.track-runIn;
   const narrow=!sprint&&c.start!==0;
   const lanes=sprint?5:narrow?3:4;
-  const place=sprint?8:narrow?51:60;
+  const place=c.event.italy?12:sprint?8:narrow?51:60;
   starters.splice(place,0,field.find(r=>r.bib===bib));
   this.pack=starters.map((r,i)=>{
    const rank=i-place,row=Math.floor(rank/lanes),slot=rank-row*lanes;
@@ -189,9 +192,29 @@ export class Race{
    if(c.event===paris&&r.m>164290&&r.m<164400)speed=Math.min(speed,7.6);
    if(c.event===paris&&r.m>c.event.track-150&&r.m<c.event.track)
     speed=Math.min(speed,gateSpeed(r.m-c.event.track));
+   let cornerBrake=0;
+   if(c.event.italy){
+    // Gravity keeps a freewheel rolling. Use the same entry-speed
+    // envelope for every rider and allow manual riders to brake earlier.
+    const wet=weather.wet;
+    if(hill>0&&pedal)speed-=hill*(15+(10-r.climb)*7);
+    if(hill<0){
+     const roll=Math.sqrt(-hill*4250);
+     speed=pedal?speed-hill*26:roll;
+    }
+    const safe=bendSpeed(r.m,wet);
+    // In manual mode late braking costs exit speed. Retain the
+    // safety limit so a missed input never ejects a rider off the road.
+    if(!auto&&!input.brake&&r.v>safe+.58)r.wideUntil=this.time+1.8;
+    if(r.wideUntil>this.time)speed*=.81;
+    if(speed>safe||r.v>safe){
+     speed=Math.min(speed,safe);
+     cornerBrake=auto?3.65-wet:r.v>safe+.58?4.8:1.55;
+    }
+   }
    if(service)speed=Math.min(r.v,2);
    if(me&&input.brake)speed=0;
-   r.v+=clamp(speed-r.v,-(service?3.5:me&&input.brake?5:pedal?2.3:.85)*dt,(r.sprint?2.3:1.05)*dt);
+   r.v+=clamp(speed-r.v,-(service?3.5:me&&input.brake?5:cornerBrake||(pedal?2.3:.85))*dt,(r.sprint?2.3:1.05)*dt);
    r.v=Math.max(0,r.v);
    // Front wheels cannot pass through a rider occupying the same lane.
    let x=r.x+r.v*dt;
@@ -207,7 +230,7 @@ export class Race{
    // Forward wheel travel and pedalling are independent when freewheeling.
    r.crank=((r.crank??(r.x*.69+r.bib))+(pedal?Math.min(r.v*1.12,(r.sprint?12.4:9.55)+.35*Math.sin(r.bib)-r.stand*(r.sprint?0:1.55)-r.fatigue*.74)*dt:0))%(2*Math.PI);
    const cost=(.14+(10-r.stamina)*.018+(stars*.014+road.rough*.10+cross*cross*.0014)+Math.max(0,hill)*4)*(1-draft*.85);
-   const load=r.v/Math.max(1,base-stars*.5);
+   const load=r.v/Math.max(1,base-stars*.5+(c.event.italy?Math.max(-3.2,-hill*63):0));
    r.energy=clamp(r.energy+dt*(!pedal?1.8:r.sprint?-1.25:.12+draft*.19-Math.max(0,r.drive)*2.1-cost*load**3),0,100);
    r.kickLeft=clamp(r.kickLeft+dt*(r.sprint?-9.2+(.18*r.kick):sprint?0:(1.6+draft*3)*(1-.64*r.strain)),0,100);
    if(this.setup.failures&&left>160&&r.m<c.event.track-150)

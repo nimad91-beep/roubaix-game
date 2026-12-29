@@ -89,7 +89,7 @@ export function printKit(g,r,ronde,detail){
   rect('#10141b80',-70,-62,144,133);
   rect('#faf9ee',-70,-65,140,130);
   rect(ronde?'#e7bb25':'#134575',-70,-65,140,27);
-  if(detail)print(ronde?'RONDE':'ROUBAIX',19,0,-44,110,ronde?'#221a0c':'#fff');
+  if(detail)print(r.italy?'SANREMO':ronde?'RONDE':'ROUBAIX',19,0,-44,110,ronde?'#221a0c':'#fff');
   g.font='900 96px Arial';g.textAlign='center';g.fillStyle='#10141d';g.fillText(r.bib,0,48,125);
   if(detail){
    const paper=g.createLinearGradient(-70,0,70,40);
