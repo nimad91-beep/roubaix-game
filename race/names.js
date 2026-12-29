@@ -16,7 +16,7 @@ export function nameplates(layer){
    const pos=at(r.x,r.lane,1.66).pos.project(camera);
    if(Math.abs(pos.z)>1||Math.abs(pos.x)>1||Math.abs(pos.y)>1)continue;
    candidates.push({r,x:(1+pos.x)*innerWidth/2,y:(1-pos.y)*innerHeight/2,
-    score:distance+(gap< -1?3:0)-(previous.has(r.bib)?1:0)});
+    score:distance-(race.strategy?.helper===r.bib?20:0)+(gap< -1?3:0)-(previous.has(r.bib)?1:0)});
   }
   candidates.sort((a,b)=>a.score-b.score);
   const boxes=Array.from(document.querySelectorAll('#metrics,#road,.top>.row,#pads,#hint:not([hidden])'),el=>el.getBoundingClientRect());
@@ -42,6 +42,7 @@ export function nameplates(layer){
     el.style.borderColor=r.team.color;
    }
    el.style.transform='translate3d('+Math.round(x)+'px,'+Math.round(y-7)+'px,0) translate(-50%,-100%)';
+   el.classList.toggle('helper',race.strategy?.helper===r.bib);
    el.hidden=false;
    if(n===slots.length)break;
   }

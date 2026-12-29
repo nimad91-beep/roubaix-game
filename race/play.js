@@ -1,3 +1,4 @@
+import {orders,order} from './tactics.js';
 import {nameplates} from './names.js';
 import {t,languages,decimal} from './language.js';
 import {conditions} from './weather.js';
@@ -24,8 +25,8 @@ function checkpoint(){
    if(saved()?.mode===$('mode').value)localStorage.removeItem(storageKey);
    return;
   }
-  const state={runIn:true,weather:race.weather,mode:$('mode').value,time:race.time,bib:race.player.bib,assist:race.assist,
-   pack:race.pack.map(({bib,x,lane,v,energy,kickLeft,gels,ready,crank,done})=>({bib,x,lane,v,energy,kickLeft,gels,ready,crank,done}))};
+  const state={strategy:race.strategy,runIn:true,weather:race.weather,mode:$('mode').value,time:race.time,bib:race.player.bib,assist:race.assist,
+   pack:race.pack.map(({bib,x,lane,v,energy,kickLeft,gels,ready,crank,stand,fatigue,done})=>({bib,x,lane,v,energy,kickLeft,gels,ready,crank,stand,fatigue,done}))};
   localStorage.setItem(storageKey,JSON.stringify(state));savedAt=race.time;
  }catch{/* Local storage may be disabled in private browsing. */}
 }
@@ -36,6 +37,7 @@ function continueRide(){
  $('team').value=teams.indexOf(rider.team);riders();$('rider').value=state.bib;ratings();
  $('weather').value=state.weather||'dynamic';$('assist').checked=state.assist;start();
  race.time=savedAt=state.time;
+ Object.assign(race.strategy,state.strategy,{next:0});
  const roster=new Map(race.pack.map(r=>[r.bib,r]));
  const c=race.course;
  race.pack=state.pack.map(r=>{
@@ -110,6 +112,7 @@ function continuation(){
 function start(){
  $('start').blur();keys.clear();setView(0);savedAt=0;
  race=new Race(modes[$('mode').value],+$('rider').value,$('assist').checked);
+ race.strategy.seed=Math.random()*Math.PI*2;
  graphics(race);race.weather=$('weather').value;
  $('menu').hidden=true;$('hud').hidden=false;
  resume();
@@ -224,6 +227,7 @@ addEventListener('keydown',e=>{
   if(e.code==='Escape'||e.code==='KeyP'){e.preventDefault();if(!e.repeat)$('backHelp').click()}
   return;
  }
+ if(playing&&e.code==='KeyT'&&!e.repeat)$('order').click();
  if(playing&&e.code==='KeyG'&&!e.repeat)$('gel').click();
  if(!photo.hidden){
   if(e.repeat)return;
@@ -251,7 +255,20 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>keys.delete(e.code));
 addEventListener('blur',pause);document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 const dist=m=>m>=1000?decimal(m/1000)+' km':Math.max(0,Math.round(m))+' m';
+$('order').onclick=()=>{
+ if(!playing)return;
+ order(race);$('order').blur();
+};
+function tactics(){
+ const d=race.strategy;
+ const helper=d.order&&race.pack.find(r=>r.bib===d.helper);
+ const attacker=d.move&&race.pack.find(r=>r.bib===d.move.bib);
+ $('command').textContent=t(orders[d.order]);
+ $('mate').textContent=!d.order?'':!helper?t('No fresh teammate'):helper.name+'  '+(helper.x>=race.player.x?'+':'−')+Math.round(Math.abs(helper.x-race.player.x))+' m';
+ $('move').textContent=d.count?t('Breakaway')+' · '+d.count+'  /  '+Math.round(d.gap)+' m':attacker?t('Attack')+' · '+attacker.name:t('Peloton');
+}
 function hud(input){
+ tactics();
  const {sector,next,track,altitude}=event;
  const p=race.player,c=race.course,m=Math.max(c.start,Math.min(p.m,c.end)),s=sector(m),a=next(m);
  $('place').textContent=race.place;$('speed').textContent=Math.round(p.v*3.6);

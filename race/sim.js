@@ -1,3 +1,4 @@
+import {strategy,plan,accelerate} from './tactics.js';
 import {runIn,gateSpeed} from './velodrome.js';
 import {paris,ronde} from './events.js';
 const {finish}=paris;
@@ -75,7 +76,7 @@ function passingLine(pack,i,r,block,margin){
 export class Race{
  constructor(mode,bib,assist=true){
   const c=this.course=new Course(mode);
-  this.assist=assist;this.time=0;this.results=[];
+  this.strategy=strategy();this.assist=assist;this.time=0;this.results=[];
   const {field}=c.event;
   const starters=field.filter(r=>r.bib!==bib).sort((a,b)=>b.stones+b.stamina-a.stones-a.stamina);
   // Road stages roll off inside the peloton. Reserve the front rows for
@@ -109,7 +110,7 @@ export class Race{
   const {player,pack,course:c}=this;
   if(player.done)return;
   const {sector,width,slope}=c.event;
-  this.time+=dt;
+  this.time+=dt;plan(this);
   for(let i=0;i<pack.length;i++){
    const r=pack[i],me=r===player;
    // The front of the pack has already advanced. Only the positions at
@@ -131,16 +132,17 @@ export class Race{
    const left=c.goal-r.x;
    const auto=me?this.assist:true;
    const steer=me?input.steer:0;
-   const sprint=me?input.sprint:left<135+r.kick*9||((this.time+r.bib*3)%66<4&&i<14);
+   const sprint=me?input.sprint:accelerate(r,left);
    const pedal=me?(input.pedal||sprint||auto)&&!input.brake:true;
    r.sprint=!!(sprint&&pedal&&r.kickLeft>1&&r.energy>4);
    if(me&&steer)r.holdLine=this.time+1.15;
    const chase=auto&&!steer&&!(r.holdLine>this.time);
    let target=r.lane;
-   const passing=r.sprint||(me&&input.pedal);
+   const passing=r.sprint||(me&&input.pedal)||r.drive>.06;
    if(chase&&wheel&&draft>.2&&!passing)target=wheel.lane;
+   if(!me&&r.target&&!r.sprint)target=r.target.lane;
    if(chase&&block&&gap<4.2&&(passing||r.v>block.v+.4)){
-    target=me?passingLine(pack,i,r,block,margin):block.lane+(block.lane>0?-.78:.78);
+    target=me||passing?passingLine(pack,i,r,block,margin):block.lane+(block.lane>0?-.78:.78);
    }
    const side=steer?steer*2.15:clamp((target-r.lane)*4,-1.55,1.55);
    let lane=clamp(r.lane+side*dt,-margin,margin);
@@ -164,7 +166,7 @@ export class Race{
    const standing=pedal?(r.sprint?1:clamp((hill-.035)*14,0,.82)):0;
    r.stand=(r.stand||0)+(standing-(r.stand||0))*(1-Math.exp(-dt*5));
    r.fatigue=clamp((42-r.energy)/38,0,1);
-   const effort=pedal?(r.sprint?1.7:me&&input.pedal?1.06:1):0;
+   const effort=pedal?(r.sprint?1.7:me?(input.pedal?1.06:1):1+r.drive):0;
    const base=11.15+r.stamina*.22+(me&&auto?.28:0);
    let speed=base*effort**.52+draft*.56-stars*(.94-.045*r.stones)-hill*48;
    if(r.sprint)speed+=.32*(r.kick-7);
@@ -192,7 +194,7 @@ export class Race{
    r.crank=((r.crank??(r.x*.69+r.bib))+(pedal?Math.min(r.v*1.12,(r.sprint?12.4:9.55)+.35*Math.sin(r.bib)-r.stand*(r.sprint?0:1.55)-r.fatigue*.74)*dt:0))%(2*Math.PI);
    const cost=(.14+(10-r.stamina)*.018+stars*.034+Math.max(0,hill)*4)*(1-draft*.85);
    const load=r.v/Math.max(1,base-stars*.5);
-   r.energy=clamp(r.energy+dt*(!pedal?1.8:r.sprint?-1.25:.12+draft*.19-cost*load**3),0,100);
+   r.energy=clamp(r.energy+dt*(!pedal?1.8:r.sprint?-1.25:.12+draft*.19-Math.max(0,r.drive)*2.1-cost*load**3),0,100);
    r.kickLeft=clamp(r.kickLeft+dt*(r.sprint?-9.2+(.18*r.kick):sprint?0:1.6+draft*3),0,100);
    r.x=x;r.m=c.metres(x);
    if(x>=c.goal){r.done=this.time-(x-c.goal)/Math.max(.1,r.v);this.results.push(r)}

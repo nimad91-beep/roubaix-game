@@ -1,8 +1,46 @@
+# Roubaix · v19 playtest
+
+Open `builds/Roubaix-19-preview.html` in a WebGL 2 browser. This preview includes the two previous checkpoints. Release 12 remains the public game.
+
+| Build | Try this |
+| --- | --- |
+| v17 · a88bd4e | Sprint, ride a climb, then pause for a side photo. Look for riders rising and rocking, turning cassette teeth, silver rim markings, cameras and hand flags at the barriers. Service cars with roof bikes and race motorcycles are parked in the countryside. |
+| v18 · e88e3fa | Press C or X / R1 to cycle through six views. The two TV cameras follow the riders from ahead and behind. Speed changes the field of view. Cobblestone vibration follows wheel travel. The HUD adds gradient, energy percentage, distance to the leader and distance left in a sector. |
+| v19 | Start Arenberg as Mads Pedersen. Look for an attack and watch for a gap. Try a lead-out in the velodrome. In a crowded pack it can take a while for a helper to reach you. |
+
+### Team controls
+
+Tap T, click the left stick (L3), or select the yellow order on the HUD. A custom Sprint binding takes priority over L3. Each tap advances one order.
+
+* **Free ride** releases your helper.
+* **Lead out** asks a nearby teammate to get in front, ease off if you lose contact and give you a wheel to follow. Steer into their slipstream.
+* **Chase break** asks a fresh teammate near the front to raise the pace. The helper eases off if your team is already in the break.
+* **Send ahead** sends a teammate up the road in bursts. They spend sprint reserve and energy like other riders.
+
+The signed distance beside the helper is positive when they are ahead. Their name tag turns yellow when visible. The breakaway display counts the first group of up to twelve riders once the gap exceeds six physical metres. Its distance is from the last rider in the break to the first chaser. The centre panel instead measures your distance to the leader. On express routes these physical gaps use a different scale from route kilometres.
+
+Opponents respond to the terrain, their ratings and the situation. They can cover a move, share the work in a break, chase rivals or set up their sprinter. Attack selection varies each race. Team orders and the attack seed are saved with full-route progress.
+
+### Rebuild and test the playtest
+
+Use Node 22 or newer and install `npm install --no-save esbuild@0.28.2 three@0.160.0`. Run `node scripts/offline.mjs` to rebuild v19. Each earlier preview can be rebuilt at its own checkpoint.
+
+Run `node race/test.mjs` and the scripts `life.mjs`, `rig.mjs`, `director.mjs`, `shadows.mjs`, `depth.mjs`, `crowd.mjs`, `passing.mjs`, `gel.mjs`, `controls.mjs` and `tactics.mjs` under scripts with Node. The long real-distance ride is opt-in. The browser checks require Python Playwright and Chromium.
+
+```sh
+python scripts/candidate.py builds/Roubaix-19-preview.html
+python scripts/scenes.py builds/Roubaix-19-preview.html /tmp/frames roadcheck tv forest service
+```
+
+These previews were tested with Chromium software graphics at a 1280 × 800 viewport. Handheld uses a scaled drawing buffer. The checks cannot establish performance or visual consistency on physical Steam Deck hardware.
+
+---
+
 # Roubaix · Release 12
 
 [Download Release 12 for offline play](https://github.com/nimad91-beep/roubaix-game/raw/refs/tags/release-12/builds/Roubaix-Release-12.html) · [Release notes](https://github.com/nimad91-beep/roubaix-game/releases/tag/release-12)
 
-Open the downloaded HTML in a WebGL 2 browser. Release 12 promotes [development build v16](https://github.com/nimad91-beep/roubaix-game/commit/2323d15) with the public version label. The earlier `v12` tag preserves the lighting checkpoint. Run `node scripts/offline.mjs` to rebuild `builds/Roubaix-Release-12.html`.
+Open the downloaded HTML in a WebGL 2 browser. Release 12 promotes [development build v16](https://github.com/nimad91-beep/roubaix-game/commit/2323d15) with the public version label. The earlier `v12` tag preserves the lighting checkpoint. To rebuild Release 12, run `node scripts/offline.mjs` at commit `6125408`.
 
 A playable 3D cycling prototype. Start with **Lidl–Trek / Mads Pedersen**, turn on riding assistance, and try the one-minute Roubaix velodrome sprint. Move sideways to find clear road before sprinting. Sit close behind a wheel to conserve energy. The blue bar is a short burst reserve. Release Sprint to refill it.
 

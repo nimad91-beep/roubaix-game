@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Roubaix / The Hell of the North · v18 preview</title>
+<title>Roubaix / The Hell of the North · v19 preview</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#111719;color:#fff;font:15px Arial,sans-serif;overflow:hidden;user-select:none;overscroll-behavior:none}
 canvas,#menu,#hud,#overlay{position:fixed;inset:0}canvas{width:100%;height:100%}
@@ -101,6 +101,14 @@ button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3
 #energyValue,#reserve{float:right;letter-spacing:0;font-size:12px}
 #metrics .big{font-variant-numeric:tabular-nums}
 @media(max-width:980px){#sectorLeft{display:none}#splits{font-size:11px}}
+#order{display:flex;width:100%;margin-top:10px;justify-content:space-between;font-size:13px;padding:8px;background:#ffe056;color:#091929}
+#order span+span{font-size:11px;opacity:.76}
+#move,#mate{font-size:13px;line-height:1.28;margin-top:6px;color:#ffe056}
+#mate{color:#92e7dd}#mate:empty{display:none}
+#names span.helper{background:#ffdf4a;color:#101820;border-color:#fff!important}
+#names span.helper:after{border-top-color:#ffdf4a}
+@media(max-width:850px){#order,#move,#mate{font-size:11px}#order{padding:5px}}
+@media(max-height:820px){#manual p{font-size:16px;margin:9px 0}}
 </style>
 </head>
 <body>
@@ -128,6 +136,7 @@ button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3
 <small>Energy <span id="energyValue"></span></small><div class="bar"><i id="energy"></i></div>
 <small>Sprint <span id="reserve"></span></small><div class="bar"><i id="kick"></i></div>
 <button id="gel">Gel <span id="stock"></span> · R3 / G</button><small id="effect" role="status"></small><small class="gold" id="draft"></small>
+<button id="order"><span id="command"></span><span>L3 / T</span></button><div id="mate"></div><div id="move"></div>
 </div>
 <div class="panel" id="road"><small id="distance"></small><div id="zone"></div><div class="bar"><i id="progress"></i></div><div id="splits"><span id="gap"></span><span id="sectorLeft"></span><span id="slope"></span></div></div>
 <div class="row"><button id="camera" title="Change camera (C) · Toggle peloton (V)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18" aria-hidden="true"><rect x="2" y="6" width="13" height="12" rx="2"/><path d="M15 10l7-4v12l-7-4z"/></svg> <span id="viewName">Chase</span></button><button id="pause">Pause</button></div></div>
@@ -135,7 +144,7 @@ button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3
 <div id="pads"><div class="pad"><button class="arrow" data-key="ArrowLeft">←</button><button class="arrow" data-key="ArrowRight">→</button></div>
 <div class="pad"><button data-key="ArrowDown">Brake</button><button data-key="ArrowUp">Ride</button><button class="gold" data-key="ShiftLeft">Sprint</button></div></div>
 </section>
-<section id="overlay" hidden><div id="manual" hidden><h2>How to ride</h2><p>Ride · Hold Y / R2 or W. Steer with the stick, D-pad or A / D. Brake with B / L2 or S. Assist pedals and follows wheels. Steer to take control.</p><p>Yellow · Hard riding, climbs and cobbles cost energy. Below 20% you slow down. Coast with assist off or brake to recover.</p><p>Blue · Hold A / L1 or Shift to sprint. You need over 4% energy and over 1% sprint. Sprint drains both. Release to recharge blue faster in the slipstream.</p><p>Gels · Click the right stick (R3) or press G. Three gels per race, 20 s apart. Use at 60% blue or less for all 40 points. A custom Sprint binding overrides R3.</p><p>Draft · Follow directly behind a wheel. Draft % appears above 15% unless sprinting. Shelter raises target speed and saves energy in normal riding. It fades beyond 3 m and vanishes at 12 m or 0.82 m sideways.</p><p>Pass · Move into a clear lane before sprinting. Hold your line until both wheels are clear.</p><button id="backHelp" class="primary">Back to pause · A / B / Esc</button></div><div id="pausePage">
+<section id="overlay" hidden><div id="manual" hidden><h2>How to ride</h2><p>Ride · Hold Y / R2 or W. Steer with the stick, D-pad or A / D. Brake with B / L2 or S. Assist pedals and follows wheels. Steer to take control.</p><p>Yellow · Hard riding, climbs and cobbles cost energy. Below 20% you slow down. Coast with assist off or brake to recover.</p><p>Blue · Hold A / L1 or Shift to sprint. You need over 4% energy and over 1% sprint. Sprint drains both. Release to recharge blue faster in the slipstream.</p><p>Gels · Click the right stick (R3) or press G. Three gels per race, 20 s apart. Use at 60% blue or less for all 40 points. A custom Sprint binding overrides R3.</p><p>Draft · Follow directly behind a wheel. Draft % appears above 15% unless sprinting. Shelter raises target speed and saves energy in normal riding. It fades beyond 3 m and vanishes at 12 m or 0.82 m sideways.</p><p>Pass · Move into a clear lane before sprinting. Hold your line until both wheels are clear.</p><p>Team · L3 or T cycles Free ride, Lead out, Chase and Send ahead. Follow your pilot for shelter, close a gap or send a teammate up the road. Tired riders drop out of the rotation. A sprint binding on L3 takes priority.</p><button id="backHelp" class="primary">Back to pause · A / B / Esc</button></div><div id="pausePage">
 <small class="gold" id="tag"></small><h2 id="heading"></h2><p id="detail"></p>
 <div id="pauseGrid"><div><table id="guide">
 <thead><tr><th>Action</th><th>Deck / Gamepad</th><th>Keyboard</th></tr></thead>
@@ -144,7 +153,7 @@ button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3
 <tr><td>Pedal</td><td>Y / R2 / ↑</td><td>W / ↑</td></tr>
 <tr><td>Brake</td><td>L2 / B / ↓</td><td>S / ↓</td></tr>
 <tr><td>Hold to sprint</td><td id="sprintPad">A / L1</td><td>Shift / Enter / Space</td></tr>
-<tr><td>Use gel</td><td>R3</td><td>G</td></tr><tr><td>Change view</td><td>X / R1</td><td>C</td></tr>
+<tr><td>Team order</td><td>L3</td><td>T</td></tr><tr><td>Use gel</td><td>R3</td><td>G</td></tr><tr><td>Change view</td><td>X / R1</td><td>C</td></tr>
 <tr><td>Peloton view</td><td>View</td><td>V</td></tr>
 <tr><td>Pause / resume</td><td>Menu ☰</td><td>P / Esc</td></tr>
 <tr><td>Photo mode</td><td>Y while paused</td><td>F while paused</td></tr>

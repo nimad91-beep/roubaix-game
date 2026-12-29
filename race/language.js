@@ -1,4 +1,7 @@
 const da={
+ 'Team order':'Holdordre','Free ride':'Frit løb','Lead out':'Træk op','Chase break':'Hent udbrud','Send ahead':'Send frem',
+ 'No fresh teammate':'Ingen friske hjælpere','Breakaway':'Udbrud','Attack':'Angreb',
+ 'Team · L3 or T cycles Free ride, Lead out, Chase and Send ahead. Follow your pilot for shelter, close a gap or send a teammate up the road. Tired riders drop out of the rotation. A sprint binding on L3 takes priority.':'Hold · L3 eller T skifter mellem Frit løb, Træk op, Hent udbrud og Send frem. Læg dig på hjul af din hjælper, luk et hul eller send en holdkammerat frem. Trætte ryttere falder fra. Sprint på L3 har forrang.',
  'TV front':'TV forfra','TV chase':'TV bagfra',' m to leader':' m til front',' in sector':' på sektoren',
 
  "How to ride": "Sådan kører du",
@@ -70,7 +73,7 @@ export function languages(select,refresh){
  const camera=document.getElementById('camera'),title=camera.title;
  function apply(){
   document.documentElement.lang=language;
-  document.title=t('Roubaix / The Hell of the North')+' · v18 preview';
+  document.title=t('Roubaix / The Hell of the North')+' · v19 preview';
   camera.title=t(title);
   for(const [node,key,original] of nodes)node.data=language==='da'?original.replace(original.trim(),t(key)):original;
  }

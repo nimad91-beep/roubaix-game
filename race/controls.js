@@ -64,6 +64,7 @@ export function controller($,screen,disconnect){
   previousDir=dir;
   if(mode==='race'){
    const action=b=>tap(b)&&b!==name(extra);
+   if(action('L3'))$('order').click();
    if(action('R3'))$('gel').click();
    if(tap('Menu'))$('pause').click();
    else if(action('View'))$('camera').dispatchEvent(new Event('peloton'));

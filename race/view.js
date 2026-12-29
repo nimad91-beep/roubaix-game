@@ -197,12 +197,12 @@ export function display(canvas,labels){
    if(reverse||view===5){
     // Tracking motorbike and long-lens quarter view. Stay below the arches
     // and inside the actual width of the road, including the gate.
-    const d=reverse?6.7:-9.2;
+    const d=reverse?5.3:-9.2;
     const edge=course.event.width(course.metres(s+d))*.5-.46;
     const offset=(reverse?-1:1)*Math.min(edge,1.68+.46*Math.sin(.31*race.time));
-    camera.position.copy(world.at(s+d,offset,reverse?2.16:Math.min(3.27,world.highEye(s+d)-.16)).pos);
+    camera.position.copy(world.at(s+d,offset,reverse?2.73:Math.min(3.27,world.highEye(s+d)-.16)).pos);
     camera.lookAt(world.at(s,lane,1.05).pos);
-    camera.fov=reverse?34:29;
+    camera.fov=reverse?39:29;
    }
    camera.fov+=zoom;
    camera.rotateZ(roll);
@@ -223,7 +223,7 @@ export function display(canvas,labels){
   }
   // Measure to the rider after limiting the camera to the available road width.
   const portrait=typeof view==='object'&&!view.high&&!wide;
-  const distance=portrait?camera.position.distanceTo(world.at(s,l,1.08).pos):wide?30:typeof view==='object'?Math.hypot(view.radius,view.eye-.89):reverse?6.9:view===5?9.6:view===2?8:preview?4.2:5.4;
+  const distance=portrait?camera.position.distanceTo(world.at(s,l,1.08).pos):wide?30:typeof view==='object'?Math.hypot(view.radius,view.eye-.89):reverse?5.7:view===5?9.6:view===2?8:preview?4.2:5.4;
   const focus=world.at(s+7).pos;
   const speed=preview||typeof view==='object'?0:p.v;
   world.climate.velocity.value.subVectors(world.at(s+1).pos,world.at(s-1).pos).multiplyScalar(speed*.5);

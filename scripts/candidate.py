@@ -23,10 +23,14 @@ with sync_playwright() as pw:
  p.goto('http://localhost/game')
  p.wait_for_function('document.querySelector("#note").textContent.includes("Steer")',polling=250)
  run=p.evaluate
- run("""()=>{quality.value='deck';document.querySelector('#start').click();step(0,3,14)}""")
+ run("""()=>{quality.value='deck';document.querySelector('#start').click();step(0,3,14,10)}""")
  p.screenshot(path='/tmp/HUD.png')
  print('HUD',p.inner_text('#reserve'),errors,flush=True)
  assert p.inner_text('#reserve')!='100%'
+ if p.locator('#command').count():
+  assert p.inner_text('#command')=='Lead out' and p.inner_text('#mate')
+  assert run("document.querySelector('#metrics').getBoundingClientRect().bottom<600")
+  print('L3 plus pedal, steering and sprint passed',flush=True)
  run("step(11);step(9)")
  assert p.inner_text('#stock')=='2'
  p.screenshot(path='/tmp/Pause.png')
@@ -35,9 +39,13 @@ with sync_playwright() as pw:
  p.screenshot(path='/tmp/Help.png')
  run("step();step(1)")
  assert run("manual.hidden&&!overlay.hidden")
- run("""()=>{language.value='da';language.dispatchEvent(new Event('change'));document.querySelector('#start').click();step(4,7,15);dispatchEvent(new KeyboardEvent('keydown',{code:'KeyG'}));step();step(9);help.click()}""")
+ run("""()=>{language.value='da';language.dispatchEvent(new Event('change'));document.querySelector('#start').click();dispatchEvent(new KeyboardEvent('keydown',{code:'KeyT'}));step(4,7,15);dispatchEvent(new KeyboardEvent('keydown',{code:'KeyG'}));step();step(9);help.click()}""")
  assert p.inner_text('#stock')=='2'
  assert 'Sådan' in p.inner_text('#manual')
+ if p.locator('#command').count():
+  assert p.text_content('#command')=='Træk op'
+  assert run("manual.scrollHeight<=manual.clientHeight+1")
+  print('Danish team order and help layout passed',flush=True)
  p.screenshot(path='/tmp/Dansk.png')
  p.keyboard.press('Escape')
  assert run("manual.hidden&&!overlay.hidden")
