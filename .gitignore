@@ -3,3 +3,5 @@ captures/
 Controls-*.jpg
 
 __pycache__/
+
+/builds/Roubaix-3[0-9]-*.html

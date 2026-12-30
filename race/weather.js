@@ -242,6 +242,14 @@ export function atmosphere(scene,world,hemi,sun){
  const dir=world.climate.sunRay?.value||new T.Vector3(),right=new T.Vector3(),up=new T.Vector3();
  world.climate.sunRay={value:dir};
  world.climate.hazeColor={value:scene.fog.color};
+ // Linear RGB offsets for the film pass. Keep the sky and wet reflections
+ // tied to the same regional horizon as the distant landscape.
+ const palette=(horizon,shade,light)=>({
+  mist:new T.Color(horizon),shade:new T.Vector3(...shade),light:new T.Vector3(...light)
+ });
+ const north=palette(0xacc7d7,[-.14,.005,.14],[.085,.025,-.075]);
+ const spring=palette(0xcfdccb,[-.075,.045,.085],[.085,.046,-.105]);
+ const coast=palette(0x98d6e4,[-.14,.045,.15],[.14,.025,-.105]);
  const cards=world.cards.map(m=>[m,m.color.clone()]);
  return (race,focus,shadowFocus=focus)=>{
   const t=race.time,w=conditions(race.weather||'dynamic',t);
@@ -269,12 +277,14 @@ export function atmosphere(scene,world,hemi,sun){
   scene.fog.color.copy(bright).lerp(mist,low*.82).lerp(grey,w.cloud);
   scene.fog.density=.0050+.0033*w.cloud+.0078*w.rain+.0015*woods;
   if(race.extreme){
+   u.palette=race.course.event.italy?coast:race.course.event.finish===270800?spring:north;
+   scene.fog.color.lerp(u.palette.mist,(.42+.2*woods)*(1-w.cloud)*(1-low));
    // Cooler skylight in umbra, warm bounce from the sunlit ground.
    const clear=1-w.cloud;
    hemi.color.lerp(new T.Color(0x9ebef6),clear*(.35+.44*low));
    hemi.groundColor.lerp(new T.Color(0xe4ac76),low*.47*clear*(1-w.wet*.65));
-   sun.intensity*=1+.14*clear;
-   hemi.intensity*=1-.09*clear;
+   sun.intensity*=1+(.22+.12*woods)*clear;
+   hemi.intensity*=1-(.15+.09*woods)*clear;
    scene.fog.color.lerp(new T.Color(0xffbf93),low*clear*.45);
    scene.fog.density*=.91+.09*w.cloud;
   }

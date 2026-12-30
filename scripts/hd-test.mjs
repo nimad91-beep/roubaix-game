@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
-const pack=variant=>readFileSync('builds/Roubaix-30-'+variant+'.html','utf8');
+const pack=variant=>readFileSync('builds/Roubaix-31-'+variant+'.html','utf8');
 const desktop=pack('Desktop'),portable=pack('Portable');
 for(const html of [desktop,portable]){
  assert(!html.includes('__WEBP_')&&!html.includes('__HD_MAPS__'));
@@ -20,6 +20,6 @@ for(const name of readdirSync('race/desktop').filter(f=>f.endsWith('.webp'))){
  assert(desktop.includes(data)&&!portable.includes(data),name);
  if(!extra){normal?normals++:colours++}
 }
-assert(Buffer.byteLength(desktop)<100*1024*1024);
+assert(Buffer.byteLength(desktop)<250*1024*1024);
 assert.deepEqual([colours,normals],[11,11]);
 console.log({colours,normals,desktop:Buffer.byteLength(desktop),portable:Buffer.byteLength(portable)});

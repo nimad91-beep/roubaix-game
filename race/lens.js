@@ -12,7 +12,10 @@ export function lens(renderer){
  });
  const screen=new T.Scene(),eye=new T.OrthographicCamera(-1,1,1,-1,0,2);
  const measure=photometry(renderer,eye,target.texture,target.texture.type);
- const uniforms={lightPyramid:{value:null},exposure:{value:null},forest:{value:0},
+ const uniforms={
+  upView:{value:new T.Vector3()},cloudCover:{value:0},
+  mistTint:{value:new T.Color()},shadowTint:{value:new T.Vector3()},highlightTint:{value:new T.Vector3()},
+  lightPyramid:{value:null},exposure:{value:null},forest:{value:0},
   nearLight:{value:new T.Matrix4()},closeDepth:{value:null},solarDepth:{value:null},viewToLight:{value:new T.Matrix4()},tangent:{value:new T.Vector2()},
   lightView:{value:new T.Vector3()},scattering:{value:new T.Color()},extreme:{value:false},warmth:{value:0},rgb:{value:target.texture},depthMap:{value:target.depthTexture},
   size:{value:size},planes:{value:new T.Vector2()},ultra:{value:false},focus:{value:4},portrait:{value:false}};
@@ -97,7 +100,7 @@ export function lens(renderer){
   }
   c*=1.-.047*occlusion*(1.-smoothstep(8.,22.,d));
   if(extreme){
-   c=develop(atmosphereAt(bounceAt(c,d),d));
+   c=regionalFilm(develop(atmosphereAt(bounceAt(c,d),d)));
    // Film shoulder with a cooler toe in shadow. Preserve the colour
    // of a warm solar reflection as the highlights roll off.
    float luma=dot(c,vec3(.2126,.7152,.0722));
@@ -125,6 +128,11 @@ export function lens(renderer){
    const frame=measure(size,air);
    uniforms.lightPyramid.value=frame.light;
    uniforms.exposure.value=frame.exposure;
+   uniforms.upView.value.set(0,1,0).transformDirection(camera.matrixWorldInverse);
+   uniforms.cloudCover.value=air.skyMix.value;
+   uniforms.mistTint.value.copy(air.palette.mist).lerp(scene.fog.color,air.skyMix.value);
+   uniforms.shadowTint.value.copy(air.palette.shade);
+   uniforms.highlightTint.value.copy(air.palette.light).multiplyScalar(1.-air.skyMix.value);
    uniforms.forest.value=air.woods.value;
    uniforms.closeDepth.value=nearSun.shadow.map.texture;
    uniforms.nearLight.value.multiplyMatrices(nearSun.shadow.matrix,camera.matrixWorld);

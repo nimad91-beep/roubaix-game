@@ -1,4 +1,8 @@
 [
+ {"id":"canopy31","stage":0,"m":164654,"v":0,"w":"morning","h":0,"group":"solo","center":true},
+ {"id":"banks31","stage":6,"m":257455,"v":0,"w":"sun","h":0,"group":"solo","center":true},
+ {"id":"coast31","stage":11,"m":238500,"v":0,"w":"gold","h":0,"group":"solo","center":true},
+ {"id":"storm31","stage":0,"m":164654,"v":0,"w":"rain","h":0,"group":"solo","center":true},
  {"id": "forest30", "stage": 0, "m": 164654, "v": 0, "w": "sun", "h": 1, "group": "solo", "center": true},
  {"id": "arbre30", "stage": 2, "m": 244536, "v": 0, "w": "sun", "h": 1, "group": "solo", "center": true},
  {"id": "roubaix30", "stage": 5, "m": 258493, "v": 0, "w": "sun", "h": 1, "group": "solo", "center": true},

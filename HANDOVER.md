@@ -1,3 +1,5 @@
+> **Local v31 Atmosphere playtest** • Start with [ATMOSPHERE.md](ATMOSPHERE.md) and [ROADMAP.md](ROADMAP.md). The v30 notes below describe the previous checkpoint. GitHub main restored v30 at 12a42f0. The v31 Desktop budget is 250 MiB.
+
 # Roubaix · Developer handover after v30 Monuments
 
 ## Prompt for a new chat

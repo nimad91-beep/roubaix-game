@@ -11,7 +11,19 @@ export const scatter=/* glsl */`
  vec3 directionAt(vec2 uv){return vec3((uv*2.-1.)*tangent,-1.);}
  uniform highp sampler2D closeDepth;
  uniform mat4 nearLight;
- uniform float forest;
+ uniform float forest,cloudCover;
+ uniform vec3 upView,mistTint,shadowTint,highlightTint;
+ // Split the lighting by luminance in linear space. A neutral pivot keeps
+ // the colours of jerseys and road markings identifiable in every region.
+ vec3 regionalFilm(vec3 c){
+  float y=dot(c,vec3(.2126,.7152,.0722));
+  float toe=1.-smoothstep(.018,.19,y);
+  float shoulder=smoothstep(.15,.72,y);
+  vec3 tone=shadowTint*toe+highlightTint*shoulder;
+  float contrast=1.+(.16+.06*forest)*(smoothstep(.015,.39,y)-.49);
+  return c*contrast*(1.+tone)+toe*vec3(.001,.002,.003);
+ }
+
  float boundaryFade(vec3 q,float start,float end){
   vec3 e=abs(q-.5);
   return smoothstep(start,end,max(e.x,max(e.y,e.z)));
@@ -52,7 +64,16 @@ export const scatter=/* glsl */`
   // Distant ridges lose red first. Keep the immediate road neutral.
   float haze=smoothstep(29.,215.,depth)*(1.-smoothstep(planes.y*.78,planes.y,depth));
   vec3 airTint=mix(vec3(.33,.51,.73),vec3(.98,.56,.27),warmth*mu);
-  return mix(colour,airTint,.17*haze)+shafts;
+  // The low layer follows the world horizon even on steep descents.
+  // Fade by distance, keeping the wheel directly ahead clear.
+  float altitude=dot(normalize(ray),upView);
+  float veil=exp(-abs(altitude)*8.)*smoothstep(8.,85.,depth);
+  float backlight=pow(mu,8.)*(1.-cloudCover);
+  vec3 horizon=mix(mistTint,vec3(1.,.61,.29),backlight*(.32+.57*warmth));
+  float amount=veil*(.085+.095*forest+.10*backlight+.035*cloudCover);
+  vec3 aerial=mix(mix(colour,airTint,.17*haze),horizon,amount);
+  // Retain the shadow-map occlusion in the original integration.
+  return aerial+shafts*(1.21+.53*forest+.39*backlight);
  }
  // Use perspective-correct normals from the less discontinuous side of
  // each axis. A depth step alone must not darken an inclined road.
