@@ -63,7 +63,7 @@ export function cascades(scene,sun,limit){
   s.normalBias=offset*resolution/width;s.bias=bias;
  };
  setup(sun,139,461,5120,-.000074,.026);
- setup(close,18,161,4096,-.000039,.006);
+ setup(close,22,161,4096,-.000039,.006);
  return close;
 }
 export function lockShadow(light,focus,dir,right,up){
@@ -80,6 +80,8 @@ export function lockShadow(light,focus,dir,right,up){
 // Three sorts shadow-casting lights first in insertion order. The broad
 // sun is index zero. Blend before the close map's own border fade begins.
 // Use depth as well as UVs to avoid projecting the near map down a valley.
+// Share the overlap interval with the atmospheric shadow samples.
+export const blendStart=.17,blendEnd=.36;
 const directLight=T.ShaderChunk.lights_fragment_begin;
 T.ShaderChunk.lights_fragment_begin=directLight.replace(
  'getDirectionalLightInfo( directionalLight, directLight );',`
@@ -92,7 +94,7 @@ T.ShaderChunk.lights_fragment_begin=directLight.replace(
   #if UNROLLED_LOOP_INDEX == 0
    if(receiveShadow){
     vec3 closeEdge=abs(vDirectionalShadowCoord[1].xyz-.5);
-    float distant=smoothstep(.265,.36,max(closeEdge.x,max(closeEdge.y,closeEdge.z)));
+    float distant=smoothstep(${blendStart},${blendEnd},max(closeEdge.x,max(closeEdge.y,closeEdge.z)));
     float a=1.,b=1.;
     if(distant<1.)a=getShadow(directionalShadowMap[1],directionalLightShadows[1].shadowMapSize,
      directionalLightShadows[1].shadowBias,directionalLightShadows[1].shadowRadius,vDirectionalShadowCoord[1]);

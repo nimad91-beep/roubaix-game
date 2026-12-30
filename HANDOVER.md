@@ -1,4 +1,4 @@
-> **Current local checkpoint • v34 Peloton** — Read [PELOTON.md](PELOTON.md) for v32–34, builds and playtest notes, then [ROADMAP.md](ROADMAP.md). The v30 handover below is historical. GitHub main restored v30 at 12a42f0. Desktop now has a 250 MiB budget.
+> **Current local checkpoint • v35 Faces** — Read [FACES.md](FACES.md) for portraits, builds and playtesting. See [PELOTON.md](PELOTON.md) for the v32–34 history. The v30 handover below is historical. Keep changes local pending publication approval. Desktop has a 250 MiB budget.
 
 # Roubaix · Developer handover after v30 Monuments
 

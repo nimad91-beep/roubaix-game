@@ -176,7 +176,8 @@ function pause(){
  const [x,y]=trace[Math.max(0,Math.min(trace.length-1,event===sanremo?Math.round((p.m-race.course.start)/100):Math.round(p.m/500)))];
  $('dot').setAttribute('cx',x);$('dot').setAttribute('cy',y);
  $('overlay').hidden=false;$('resume').hidden=!!done;
- $(done?($('replay').hidden?'openPhoto':'replay'):'resume').focus();
+ $(done?($('replay').hidden?'openPhoto':'replay'):'resume').focus({preventScroll:true});
+ $('pausePage').scrollTop=0;
 }
 $('start').onclick=$('restart').onclick=start;$('resume').onclick=resume;$('quit').onclick=preview;
 $('pause').onclick=pause;
@@ -249,7 +250,7 @@ $('peloton').onclick=()=>toggleWide(true);
 $('zoom').onclick=()=>{
  if(shot.peloton){shot.radius=shot.radius===1?.68:shot.radius<1?1.32:1;shoot();return}
  if(shot.high){shot.radius=shot.radius===15?9:shot.radius===9?21:15;shoot();return}
- shot.radius=shot.radius>3?2.45:shot.radius>2?1.8:4.7;shoot()};
+ shot.radius=shot.radius>3?2.45:shot.radius>2?1.8:shot.radius>1.3?1.05:4.7;shoot()};
 canvas.onpointerdown=e=>{
  if(photo.hidden)return;
  canvas.setPointerCapture(e.pointerId);
@@ -337,7 +338,7 @@ function hud(input){
  $('gap').textContent=race.place===1?t('Leading'):Math.round(gap)+t(' m to leader');
  const gradient=event===sanremo?Math.round(1000*event.slope(m))/10:Math.round(100*event.slope(m));
  $('slope').textContent=(gradient>0?'+':'')+gradient+'%';
- $('sectorLeft').textContent=s?dist(Math.max(0,s.end-m))+t(' in sector'):t(race.course.title);
+ $('sectorLeft').textContent=s?dist(Math.max(0,s.end-m))+t(' in sector'):'';
  $('energyValue').textContent=Math.round(p.energy)+'%';
  $('road').classList.toggle('pave',!!s);
  $('stock').textContent=p.gels;
@@ -347,7 +348,8 @@ function hud(input){
  $('energy').style.width=p.energy+'%';$('kick').style.width=p.kickLeft+'%';
  $('progress').style.width=Math.min(100,Math.max(0,100*(m-c.start)/(c.end-c.start)))+'%';
  $('draft').textContent=p.sprint?'Sprint!':p.draft>.15?t('Draft  ')+Math.round(p.draft*100)+'%':race.place===1?t('Leading'):t('In the wind');
- $('distance').textContent=dist(c.end-m)+t(' left  ·  ')+Math.round(altitude(m))+' m  ·  '+t(conditions(race.weather,race.time).label)+'  ·  '+Math.floor(race.time/60)+':'+String(Math.floor(race.time%60)).padStart(2,'0');
+ $('remaining').textContent=dist(c.end-m)+t(' left');
+ $('conditions').textContent=t(conditions(race.weather,race.time).label);
  $('zone').textContent=m>=track?(m>=track+bell?t('Velodrome · final lap'):t('Velodrome · bell ahead')):m>=track-42?t('Right onto the track'):m>=track-107?t('Right turn · velodrome gate'):m>=track-runIn?t('Avenue Fleming · run-in'):s?'#'+s.num+'  '+s.name+'  '+'★'.repeat(s.stars):a&&a.start<c.end?a.name+t(' in ')+dist(a.start-m):c.end===259700?t('Roubaix · velodrome ahead'):c.end===270800?'Oudenaarde':t('Finish ahead');
  $('surface').textContent=t(p.line||'Tarmac');
  $('wind').textContent=(Math.abs(p.wind)<.5?'·':p.wind>0?'→':'←')+' '+Math.round(Math.abs(p.wind||0))+' m/s';

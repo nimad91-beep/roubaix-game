@@ -7,7 +7,7 @@ from local_game import load_game
 
 html=Path(sys.argv[1]).read_bytes()
 hook=rb'[\w$]+\(document.querySelector\("canvas"\),[\w$]+\([\w$]+\("names"\)\)\)'
-tail,count=re.subn(hook,b'(()=>{})',html[-2000:])
+tail,count=re.subn(hook,b'((r,v)=>{window.testView=v})',html[-2000:])
 assert count==1
 html=html[:-2000]+tail
 with sync_playwright() as pw:
@@ -52,7 +52,11 @@ with sync_playwright() as pw:
    p.evaluate('tap(11)')
   p.evaluate('step()')
   assert '45' in p.inner_text('#effect') and p.inner_text('#stock')=='2'
-  p.evaluate("clickId('pause');clickId('help')")
+  assert 'v35' in p.title()
+  p.evaluate("clickId('pause');clickId('openPhoto')")
+  for radius in (2.45,1.8,1.05,4.7):
+   assert p.evaluate("()=>{clickId('zoom');return window.testView.radius}")==radius
+  p.evaluate("clickId('closePhoto');clickId('help')")
   assert '55' in p.inner_text('#gelGuide') and '45' in p.inner_text('#gelGuide')
   p.evaluate("clickId('backHelp');clickId('quit')")
   p.select_option('#difficulty','medium')

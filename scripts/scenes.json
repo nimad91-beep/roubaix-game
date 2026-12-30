@@ -1,4 +1,6 @@
 [
+ {"id":"front35","stage":11,"m":238500,"v":{"angle":2.87,"radius":1.8,"eye":1.26},"w":"sun","h":0,"group":"solo","center":true,"speed":14,"sequence":[{},{"id":"race35","v":{"angle":2.95,"radius":3.85,"eye":1.55}}]},
+ {"id":"portrait35","stage":11,"m":238500,"v":{"angle":2.87,"radius":1.05,"eye":1.26},"w":"sun","h":0,"group":"solo","center":true,"speed":14,"sequence":[{},{"id":"profile35","v":{"angle":1.88,"radius":1.05,"eye":1.31}}]},
  {"id":"rider34","stage":11,"m":238500,"v":{"angle":1.29,"radius":2.04,"eye":1.03},"w":"sun","h":0,"group":"solo","center":true,"speed":14,"sequence":[{},{"id":"kit34","v":{"angle":0.55,"radius":1.64,"eye":1.61}},{"id":"sprint34","v":{"angle":-1.42,"radius":2.15,"eye":1.05},"stroke":1.4}]},
  {"id":"canopy31","stage":0,"m":164654,"v":0,"w":"morning","h":0,"group":"solo","center":true},
  {"id":"banks31","stage":6,"m":257455,"v":0,"w":"sun","h":0,"group":"solo","center":true},

@@ -1,3 +1,5 @@
+import cyclists from './maps/cyclists.js';
+import {portraitIndex} from './portraits.js';
 import {t,decimal} from './language.js';
 import {podium,replayFrame} from './broadcast.js';
 
@@ -8,10 +10,29 @@ export function results($,race){
  const blocks=medals.map((r,i)=>{
   const card=item('','div');
   card.style.setProperty('--team',r.team.color);
-  card.append(item(i+1,'b'),item(r.name,'strong'),item(i?'+'+decimal(r.done-medals[0].done)+' s':clock(r.done)));
+  const photo=item('','i'),tile=portraitIndex(r.bib);
+  photo.className='portrait';photo.setAttribute('aria-hidden','true');
+  photo.style.backgroundImage='url('+cyclists+')';
+  photo.style.backgroundPosition=(tile%4)*100/3+'% '+Math.floor(tile/4)*100/3+'%';
+  if(i===0)card.innerHTML=`<svg class="cup" aria-hidden="true" viewBox="0 0 48 52">
+   <path d="M12 9H3Q3 27 19 26M36 9H45Q45 27 29 26" fill="none" stroke="#ffd862" stroke-width="4"/>
+   <path d="M10 5H38Q38 27 27 31V39L36 42V46H12V42L21 39V31Q10 27 10 5" fill="#ffc63d"/>
+   <path d="M12 6H21L23 28Q14 24 12 6" fill="#fff1a4"/><path d="M9 4H39M11 46H37" stroke="#ffed96" stroke-width="4"/></svg>`;
+  card.append(photo,item(i+1,'b'),item(r.name,'strong'),item(i?'+'+decimal(r.done-medals[0].done)+' s':clock(r.done)));
   return card;
  });
- $('podium').replaceChildren(...blocks);
+ const stage=$('podium');
+ stage.setAttribute('aria-label',t('Podium ceremony'));
+ stage.setAttribute('role','group');
+ const confetti=Array.from({length:42},(_,i)=>{
+  const bit=item('','i');
+  bit.className='foil';bit.setAttribute('aria-hidden','true');
+  bit.style.left=(i*37%100)+'%';
+  bit.style.setProperty('--start',(1.9+((i*i*13+i*11)%37)*.053)+'s');
+  bit.style.setProperty('--hue',['#ffdc62','#8fe4dc','#fff',medals[0].team.color][i%4]);
+  return bit;
+ });
+ stage.replaceChildren(...blocks,...confetti);
  $('numbers').replaceChildren(...[
   ['Top speed',Math.round(s.top*3.6)+' km/h'],['In the draft',clock(s.draft)],
   ['Sprinting',clock(s.sprint)],['In front',clock(s.front)],['On cobbles',clock(s.stones)],

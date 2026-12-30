@@ -75,7 +75,9 @@ import wildwood from './maps/wildwood.js';
 import wildwoodN from './maps/wildwoodN.js';
 import herbs from './maps/herbs.js';
 import swellData from './maps/swellData.js';
-const source={trail,trailN,wildwood,wildwoodN,herbs,swellData,cafe,bay,cliff,cliffN,grassRock,grassRockN,italyfacade,italyleaves,italystone,italystoneN,italycrag,italycragN,...surfaces,canopy,hedgerow,day,farm_furrows,farm_furrowsN,farm_soil,farm_soilN,leafy_grass,leafy_grassN,sparse_grass,sparse_grassN,withered_grass,withered_grassN,grove,supporters,pave,relief,grass,wall,roof,bark,depth,tarmac,sky,earth};
+import cyclists from './maps/cyclists.js';
+import spectators from './maps/spectators.js';
+const source={cyclists,spectators,trail,trailN,wildwood,wildwoodN,herbs,swellData,cafe,bay,cliff,cliffN,grassRock,grassRockN,italyfacade,italyleaves,italystone,italystoneN,italycrag,italycragN,...surfaces,canopy,hedgerow,day,farm_furrows,farm_furrowsN,farm_soil,farm_soilN,leafy_grass,leafy_grassN,sparse_grass,sparse_grassN,withered_grass,withered_grassN,grove,supporters,pave,relief,grass,wall,roof,bark,depth,tarmac,sky,earth};
 export const desktopMaps=typeof __HD_MAPS__ !== 'undefined' && __HD_MAPS__;
 const photos={};
 await Promise.all(Object.entries(source).map(async ([name,url])=>{
@@ -118,7 +120,7 @@ function scan(name){
  if(name.endsWith('N')||name.endsWith('Data')||name==='relief'||name==='depth')t.anisotropy=desktopMaps?8:2;
  if(name==='swellData'||name==='herbs')t.anisotropy=4;
  if(name==='day'||name==='sky')t.anisotropy=1;
- if(name==='herbs'||name==='cafe'||name==='bay'||name==='italyleaves'||name==='italyfacade')t.wrapS=t.wrapT=T.ClampToEdgeWrapping;
+ if(name==='cyclists'||name==='spectators'||name==='herbs'||name==='cafe'||name==='bay'||name==='italyleaves'||name==='italyfacade')t.wrapS=t.wrapT=T.ClampToEdgeWrapping;
  if(name==='canopy'||name==='hedgerow'||name==='grove'){
   t.wrapS=t.wrapT=T.ClampToEdgeWrapping;t.anisotropy=2;
  }

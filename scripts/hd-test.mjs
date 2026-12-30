@@ -1,10 +1,13 @@
 // Verify scan resolution and exact embedded data in the two deliverables.
+import cyclists from '../race/maps/cyclists.js';
+import spectators from '../race/maps/spectators.js';
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
-const pack=variant=>readFileSync('builds/Roubaix-34-'+variant+'.html','utf8');
+const pack=variant=>readFileSync('builds/Roubaix-35-'+variant+'.html','utf8');
 const desktop=pack('Desktop'),portable=pack('Portable');
 for(const html of [desktop,portable]){
+ assert(html.includes(cyclists)&&html.includes(spectators), "Missing v35 portrait atlas");
  assert(!html.includes('__WEBP_')&&!html.includes('__HD_MAPS__'));
  assert(!/<script[^>]+(?:src=|importmap)/i.test(html));
  assert(html.includes('Desktop Ultra')&&html.includes('Handheld + shadows'));

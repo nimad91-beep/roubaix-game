@@ -8,16 +8,24 @@ const {clamp,smoothstep}=T.MathUtils;
 const jackets=[0x213241,0x353639,0x272932,0x7d2827,0x38545c,0x232e41,0x34363c,0x265792,0x44483c,0x403039,0xb82e23,0xe5b523,0x69716c,0xd1cdc2,0x1d685b,0x85314a,0xe8522b,0x5276aa,0xac7339,0x89995b];
 const pants=[0x263244,0x323640,0x364459,0x1d212b,0x605445,0x48515a];
 const hairTones=[0x594f4b,0x49352c,0x463634,0x221b18,0x765540,0x736b65,0x65554b,0x44332b,0x76706a,0x3e302a,0x362a23,0x78553b,0x615448,0xb7afaa,0x392c27,0x3d2c20,0x553229,0x7d6146,0x7a6556,0x27231f];
-const skin=[0xc78e6a,0xb78060,0xe0aa88,0xe4b591,0xc38963];
-// Portraits in the existing supporter atlas, measured at the temples and
-// jaw. The cap, scalp and back of the head remain solid at oblique angles.
-const portraits=[
- [68,38,64,87],[217,44,66,79],[342,22,61,83],[496,42,66,80],
- [639,55,61,76],[778,40,61,87],[940,43,61,72],[1076,54,71,77],
- [1216,49,71,83],[1362,43,68,93],[39,551,69,85],[216,556,66,88],
- [349,554,68,84],[491,566,71,82],[617,543,69,84],[765,578,62,75],
- [924,550,70,91],[1086,578,68,84],[1219,550,68,84],[1386,562,65,84]
+// Median cheek colours sampled from the 64 tiles for ears and hands.
+const skin=[
+ 0xdda3a3,0xd29191,0xc7877b,0xba6f63,0xcc8b88,0xd9a49c,0xd49896,0xd9a0a1,
+ 0xb4796d,0xd28d84,0xc17a73,0xd2918d,0xc4827d,0xc07d69,0xc97c7e,0xd9a1a2,
+ 0xd19190,0xc88f84,0xd8978d,0xb86f6c,0xd79d98,0xcc897f,0xc68480,0xb77770,
+ 0xd79796,0xcc938d,0xd59088,0xc78381,0xd39691,0xa5635b,0x995b4d,0xc98e8a,
+ 0xdda0a2,0xd49795,0xd68f91,0xd99e9a,0xd89b9a,0xda9894,0xc18675,0xdc9f9b,
+ 0xdda09e,0xcd8784,0xd8989b,0xdca0a0,0xba796f,0xda9693,0xd79994,0xca8e8d,
+ 0xd9a499,0xe1a29f,0xbf7d74,0xe6b8b5,0xe1acaf,0xdb9b96,0xd4948c,0xdda29d,
+ 0xb26c65,0xda9c9a,0xdeaaa8,0xdaa19e,0xd59893,0xd99e9f,0xcc8a8a,0xdf9f9b
 ];
+// The eight rows have different heights. Keep the sampling footprint
+// away from adjacent heads and align each portrait at eyes and mouth.
+const rows=[0,173,345,517,688,853,1005,1132,1254];
+const portraits=Array.from({length:64},(_,i)=>{
+ const row=i>>3;
+ return [(i%8)*156.75,rows[row],156.75,rows[row+1]-rows[row]];
+});
 
 export function fanRow(at,s,l,k,y,row=0,italy=false){
  // The seed belongs to this four-metre bay, independent of how many other
@@ -32,10 +40,13 @@ export function fanRow(at,s,l,k,y,row=0,italy=false){
   const railGap=.29+r()*.167;
   const {pos,a}=at(d,l+k*railGap,y);
   const style=row?pick(['clap','cheer','cheer','phone','wave','pump','flag','watch','photo']):pick(['clap','flag','clap','wave','pump','photo','phone','lean','lean','pockets','watch']);
-  const brim=r()<.66,coat=pick(jackets),portrait=pick(portraits),hair=hairTones[portraits.indexOf(portrait)];
+  const brim=r()<.66,coat=pick(jackets),id=Math.floor(r()*portraits.length);
+  const portrait=portraits[id],hair=hairTones[id%hairTones.length];
+  const yaw=a+k*PI/2+(r()-.5)*(row?.61:.18),jeans=pick(pants);
+  r(); // Preserve the v34 hand colour draw so hats and gestures stay in sync.
   out.push({
-   d,k,pos,row,italy,railGap,yaw:a+k*PI/2+(r()-.5)*(row?.61:.18),
-   style,portrait,hair,brim,coat,jeans:pick(pants),hand:pick(skin),
+   d,k,pos,row,italy,railGap,yaw,
+   style,portrait,hair,brim,coat,jeans,hand:skin[id],
    hat:r()<.46?pick(jackets):0,scarf:r()<.38?pick([0x272932,0x115493,0xe0a225,0xc23320,0xdedbcf]):0,
    size:.886+r()*.199+.021*row,breadth:.846+.283*r(),phase:r()*6.28,rate:.73+.6*r(),
    lean:.073+r()*.13,delay:1.6-r()*4.6,side:r()<.5?1:-1
@@ -196,15 +207,16 @@ function portraitBatch(supporters,capacity){
  material.onBeforeCompile=shader=>{
   shader.vertexShader='attribute vec4 portrait; varying vec3 projectionUV;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
    #include <begin_vertex>
-   vec2 st=vec2(.5+position.x*4.86,(.138-position.y)*3.95);
-   vec2 card=(portrait.xy+portrait.zw*st)/vec2(1536.,1024.);
-   projectionUV=vec3(card.x,1.-card.y,smoothstep(-.018,.054,position.z));
+   vec2 st=clamp(vec2(.5+position.x*5.18,.44-position.y*4.42),.065,.935);
+   vec2 card=(portrait.xy+portrait.zw*st)/1254.;
+   projectionUV=vec3(card.x,1.-card.y,smoothstep(-.011,.052,position.z));
   `);
   shader.fragmentShader='varying vec3 projectionUV;\n'+shader.fragmentShader
    .replace('#include <map_fragment>', '')
    .replace('#include <color_fragment>',`
     #include <color_fragment>
-    vec4 print=texture2D(map,projectionUV.xy);
+    float mip=clamp(log2(max(1.,length(fwidth(projectionUV.xy)*1254.)))-.75,0.,3.);
+    vec4 print=textureLod(map,projectionUV.xy,mip);
     diffuseColor.rgb=mix(diffuseColor.rgb,print.rgb*.97,projectionUV.z*print.a);
    `);
  };
@@ -216,7 +228,7 @@ export function supporters(scene,images,air){
  const capacity=352,parts=[];
  const cloth=new T.MeshLambertMaterial({vertexColors:true});
  const plain=new T.MeshLambertMaterial();
- const {head,faces,material}=portraitBatch(images.supporters,capacity);
+ const {head,faces,material}=portraitBatch(images.spectators,capacity);
  const ears=batch(new T.SphereGeometry(1,7,4),plain,2);
  function batch(g,m=cloth,n=1,shadow=false){
   const b=new T.InstancedMesh(g,m,capacity*n);
@@ -305,7 +317,7 @@ export function supporters(scene,images,air){
   }else{
    const [x,y,w,h]=f.portrait;
    faces.setXYZW(face.count,f.k>0?x+w:x,y,f.k>0?-w:w,h);
-   place(face,f.hair,skull,p.set(0,0,0),angles(0,0,0));
+   place(face,hand,skull,p.set(0,0,0),angles(0,0,0));
    if(detail)for(const k of [-1,1])place(ears,hand,skull,p.set(k*.086,-.013,.002),angles(0,0,k*.105),.015,.031,.019);
    if(!f.hat){
     place(curls,f.hair,skull,p.set(0,0,0),angles(0,0,.065*m.wave));
@@ -394,6 +406,10 @@ export function supporters(scene,images,air){
   const compact=air.compact?.value,now=air.elapsed.value;
   for(const batch of parts)batch.count=0;
   const forward=cam.getWorldDirection(new V()),relative=new V();
+  // Test the footprint of a two-metre caster as well as its head.
+  // A fan outside the frame can still shade the cobbles at low sun.
+  const sun=air.sunRay?.value,shadow=new V(),tip=new V();
+  if(sun)shadow.copy(sun).multiplyScalar(-2/Math.max(.115,sun.y));
   const cone=Math.cos(Math.atan(Math.tan(cam.fov*PI/360)*Math.hypot(cam.aspect,1)));
   for(const group of chunks.values()){
    for(const f of group.userData.fans){
@@ -402,11 +418,17 @@ export function supporters(scene,images,air){
     relative.subVectors(f.pos,cam.position);relative.y+=1.07;
     // Keep silhouettes just outside the image for low-angle cast shadows.
     const outside=relative.length()*cone-relative.dot(forward);
-    if(outside>11)continue;
+    let margin=outside;
+    if(outside>=3&&dist<95**2){
+     tip.copy(relative).add(shadow);
+     tip.y+=.93;
+     margin=Math.min(margin,tip.length()*cone-tip.dot(forward));
+    }
+    if(margin>11)continue;
     if(outside<3&&dist<84**2&&mirror.count+3<=mirror.instanceMatrix.count)silhouette(f,mirror);
     // Stagger both transitions. Animated figures share the same arm
     // targets, leaning torso and head pose at both mesh resolutions.
-    f.animated=outside<3&&dist<((compact?61:81)+f.phase+(f.animated?6:0))**2;
+    f.animated=margin<3&&dist<((compact?61:81)+f.phase+(f.animated?6:0))**2;
     f.near=f.animated&&dist<((compact?23:36)+f.phase+(f.near?4:0))**2&&body.count<capacity;
     if(!f.animated||(!f.near&&middle.count+9>middle.instanceMatrix.count)){
      if(far.count+3<=far.instanceMatrix.count)silhouette(f,far);

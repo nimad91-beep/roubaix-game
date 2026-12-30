@@ -1,4 +1,5 @@
 const da={
+ ' left':' tilbage','Podium ceremony':'Præmieoverrækkelse',
  'Cipressa to Via Roma · 27.3 km · 2 climbs':'Cipressa til Via Roma · 27,3 km · 2 stigninger',
  'Laigueglia to Via Roma · 54.5 km · 5 climbs':'Laigueglia til Via Roma · 54,5 km · 5 stigninger',
  'Left':'Venstre','Right':'Højre', 'Climbing ':'Bakker ','Poggio to Via Roma · 9.3 km · 136 m climb':'Poggio til Via Roma · 9,3 km · 136 højdemeter',' to summit':' til toppen','Descent':'Nedkørsel','Wide exit · speed lost':'For bredt ud af svinget · farttab',
@@ -87,7 +88,7 @@ export function languages(select,refresh){
  const camera=document.getElementById('camera'),title=camera.title;
  function apply(){
   document.documentElement.lang=language;
-  document.title=t('Roubaix / The Hell of the North')+' · v34 · Peloton';
+  document.title=t('Roubaix / The Hell of the North')+' · v35 · Faces';
   camera.title=t(title);
   for(const [node,key,original] of nodes)node.data=language==='da'?original.replace(original.trim(),t(key)):original;
  }

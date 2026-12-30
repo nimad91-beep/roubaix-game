@@ -1,3 +1,4 @@
+import {complexion,faceShader} from './portraits.js';
 import {optics} from './optics.js';
 import * as T from 'three';
 const smooth=T.MathUtils.smoothstep;
@@ -74,6 +75,7 @@ export function finish(material,air,weight,flex=null){
  material.customProgramCacheKey=()=> 'race-kit-'+weight+(flex?'-flex':'')+(surface||'');
  material.onBeforeCompile=shader=>{
   if(flex)flex.deform(shader);
+  if(surface==='face')faceShader(shader);
   shader.uniforms.roadFilm=air.wetness;shader.uniforms.soiling=air.kitDirt;
   shader.vertexShader='varying vec2 garmentUV; varying vec3 localCloth;\n'+shader.vertexShader.replace('#include <project_vertex>',`
    localCloth=position; garmentUV=uv;
@@ -168,29 +170,7 @@ export function finish(material,air,weight,flex=null){
      diffuseColor.rgb*=mix(vec3(1.,.945,.94),vec3(.99,.78,.73),warm);
      diffuseColor.rgb*=(.71+.29*edge)*(.936+.128*grain);
     `:surface==='face'?`
-     vec3 face=localCloth;
-     float grain=fleck(face*721.);
-     float x=abs(face.x);
-     float underEye=1.-smoothstep(-.032,-.017,face.y);
-     float underJaw=1.-smoothstep(-.104,-.055,face.y);
-     float facial=smoothstep(.048,.089,face.z);
-     float lipY=face.y+.058+.005*pow(x/.023,2.);
-     float lips=(1.-smoothstep(.007,.009,abs(lipY)))*(1.-smoothstep(.018,.024,x))*facial;
-     float beardEdge=face.y+.075-.65*x+.003*(grain-.5);
-     float stubble=(1.-smoothstep(-.008,.014,beardEdge))*(1.-lips)*underEye;
-     float moustache=(1.-smoothstep(.002,.006,abs(lipY-.011)))*(1.-smoothstep(.017,.024,x))*facial;
-     float beard=(stubble+moustache)*(.28+.26*grain);
-     float strands=fleck(face*vec3(713.,139.,485.));
-     float hairline=face.y+.042+.006*strands+.006*sin(face.x*84.)-.74*max(0.,face.z+.044);
-     float hair=smoothstep(-.002,.005,hairline)*(1.-smoothstep(-.028,.01,face.z));
-     diffuseColor.rgb*=vec3(1.,.945,.94)*(.93+.14*grain);
-     diffuseColor.rgb*=1.-.33*underJaw;
-     // Parted lips with an upper tooth edge shadowed by the lip.
-     float openLip=1.-smoothstep(.88,1.04,length(vec2(x/.018,lipY/.0057)));
-     float teeth=smoothstep(.0006,.0017,lipY)*(1.-smoothstep(.003,.005,lipY));
-     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.022,.004,.006)+vec3(.34,.296,.24)*teeth,openLip*facial);
-     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.024,.014,.011),beard);
-     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.024,.013,.009)*(.34+strands),hair);
+     ${complexion}
     `:surface==='alloy'||surface==='strap'||surface==='lens'?'':weight===.89?`
      float mottling=fleck(localCloth*114.)-.5;
      diffuseColor.rgb*=1.+.081*mottling;
@@ -249,6 +229,7 @@ export function finish(material,air,weight,flex=null){
   `).replace('#include <roughnessmap_fragment>',`
    #include <roughnessmap_fragment>
    roughnessFactor=max(.18,roughnessFactor*(1.-.29*roadFilm));
+   ${surface==='face'?`roughnessFactor*=1.-.23*riderFace.w-.08*roadFilm;`:''}
    ${surface==='thigh'||weight===1.08?`
     // Lycra catches a narrower highlight along the loaded fabric.
     roughnessFactor*=.82+.09*smoothstep(.02,.09,abs(localCloth.z));
@@ -308,6 +289,8 @@ export function polish(m,images,air,kind){
     outgoingLight+=rim*vec3(.11,.29,.71)+flash*vec3(3.2,2.7,1.9);
     outgoingLight=mix(outgoingLight,sky,.62*filmFresnel);
     outgoingLight*=.45+.55*smoothstep(.04,.2,garmentUV.y);
+    // Keep eyes visible straight on and preserve the mirrored edge.
+    diffuseColor.a=clamp(.34+.4*rim+.23*horizonBand+.46*flash,.34,.98);
    `:`
     float polishMask=smoothstep(.011,.09,max(max(diffuseColor.r,diffuseColor.g),diffuseColor.b));
     outgoingLight=mix(outgoingLight,sky,(.058+.79*filmFresnel)*(.42+.58*polishMask));

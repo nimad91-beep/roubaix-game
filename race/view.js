@@ -1,3 +1,4 @@
+import {expression} from './portraits.js';
 import {celebration,salute} from './festa.js';
 import {sunlight} from './sunlight.js';
 import {convoy} from './convoy.js';
@@ -47,6 +48,12 @@ function bunch(scene,world,course){
   if(!meshes.has(key)){
    const mat=o.material.clone();if(channel)mat.color.set(0xffffff);
    const inst=new T.InstancedMesh(o.geometry,mat,channel?256:48);inst.receiveShadow=inst.castShadow=o.castShadow;inst.frustumCulled=false;
+   if(mat.userData.surface==='face'){
+    mat.map=world.images.cyclists;
+    const attr=new T.InstancedBufferAttribute(new Float32Array(inst.instanceMatrix.count*4),4);
+    inst.geometry.setAttribute('expression',attr);
+    inst.userData.expression=attr;
+   }
    if(o.userData.upper)inst.userData.flex=kneeFlex(inst);
    if(mat.isMeshStandardMaterial&&o.geometry.type==='BufferGeometry'){
     finish(mat,world.climate,channel==='skin'?.89:mat.userData.sleeve?.94:mat.vertexColors?.28:1.04,inst.userData.flex);
@@ -69,7 +76,7 @@ function bunch(scene,world,course){
   let wakes=0;
   for(const r of race.pack){
    const gap=r.x-race.player.x,d=Math.abs(gap);
-   if(gap<(reverse?-155:wide?-116:photo?-24:preview?-1.2:-9)||gap>(reverse?15:160)||r.done&&r!==race.player)continue;
+   if(gap<(reverse?-155:wide?-116:photo?-24:preview?-1.2:-18)||gap>(reverse?22:160)||r.done&&r!==race.player)continue;
    const reach=9+13*world.climate.wetness.value;
    if(d<reach&&wakes<35){
     dust.wheel(r,race.time,1-T.MathUtils.smoothstep(d,reach*.65,reach));wakes++;
@@ -100,7 +107,7 @@ function bunch(scene,world,course){
    const contactRoll=-Math.atan(bank)-roll;
    model.group.updateMatrix();
    if(d<(compact?29:44))pack.reflect(r,model.group.matrix,angle);
-   if(r!==race.player && (wide||d>(compact?4:photo?11:race.ultra?12:8))){
+   if(r!==race.player && (wide||(!photo&&!reverse&&gap< -9)||d>(compact?4:photo?11:race.ultra?12:8))){
     pack.add(r,model.group.matrix,angle,d>(compact?15:30),contactRoll);
     continue;
    }
@@ -125,6 +132,7 @@ function bunch(scene,world,course){
      }
     }
     inst.setMatrixAt(j,o.matrixWorld);
+    if(inst.userData.expression)expression(inst.userData.expression,j,r,race.time);
     if(inst.userData.flex){
      rotation.copy(o.quaternion).invert().multiply(o.userData.upper.quaternion);
      const sign=rotation.w<0?-1:1;
@@ -141,6 +149,7 @@ function bunch(scene,world,course){
   }
   for(const inst of meshes.values()){
    if(inst.userData.flex)inst.userData.flex.q.needsUpdate=true;
+   if(inst.userData.expression)inst.userData.expression.needsUpdate=true;
    inst.instanceMatrix.needsUpdate=true;
    if(inst.instanceColor)inst.instanceColor.needsUpdate=true;
   }
@@ -207,6 +216,7 @@ export function display(canvas,labels){
   const underpass=course.event.italy&&race.player.m>275996&&race.player.m<276178;
   const wide=(view===3||!!view.peloton)&&!underpass;
   const p=race.player,s=p.x,l=p.lane,preview=view===-1;
+  const closeUp=typeof view==='object'&&!view.high&&!underpass&&view.radius<1.3;
   const reverse=view===4,live=!preview&&!wide&&typeof view==='number';
   const {shake,roll,lane,zoom,turn}=follow(race,view,world.at);
   const [back,height,look,aim]=preview?[4.3,1.43,1,1.02]:view===1?[-.52,1.39,12,1.06]:view===2?[7,world.highEye(s-7),6,.45]:[5.2,2.58,3.2,.77];
@@ -238,8 +248,8 @@ export function display(canvas,labels){
    const side=Math.max(-laneLimit,Math.min(laneLimit,l+radius*Math.sin(angle)));
    const along=Math.cos(angle)*radius;
    camera.position.copy(world.at(s-along,side,eye).pos);
-   camera.lookAt(world.at(s,l,.889).pos);
-   camera.fov=Math.min(84,46/Math.min(1,camera.aspect));
+   camera.lookAt(closeUp?world.at(s+.31,l,1.27).pos:world.at(s,l,.889).pos);
+   camera.fov=Math.min(84,(closeUp?32:46)/Math.min(1,camera.aspect));
   }
   if(view===6){
    const line=course.goal;
@@ -249,12 +259,13 @@ export function display(canvas,labels){
   }
   // Measure to the rider after limiting the camera to the available road width.
   const portrait=typeof view==='object'&&!view.high&&!wide;
-  const distance=portrait?camera.position.distanceTo(world.at(s,l,1.08).pos):wide?30:typeof view==='object'?Math.hypot(view.radius,view.eye-.89):reverse?5.7:view===5?9.6:view===2?8:preview?4.2:5.4;
-  const focus=world.at(s+7).pos;
+  const distance=portrait?camera.position.distanceTo(closeUp?world.at(s+.31,l,1.27).pos:world.at(s,l,1.08).pos):wide?30:typeof view==='object'?Math.hypot(view.radius,view.eye-.89):reverse?5.7:view===5?9.6:view===2?8:preview?4.2:5.4;
+  const focus=world.at(s+2).pos;
   const speed=preview||typeof view==='object'?0:p.v;
   world.climate.velocity.value.subVectors(world.at(s+1).pos,world.at(s-1).pos).multiplyScalar(speed*.5);
-  const reach=extreme?69:shadowLead;
-  light(race,focus,world.at(s+(reverse?-reach:reach)).pos);
+  // The same instant must give the same projection in every camera.
+  // Leave room behind the rider for the approaching bunch on TV shots.
+  light(race,focus,world.at(s+(extreme?42:shadowLead)).pos);
   // At 2.4 fog lengths, direct light has fallen to ~0.3%. Keep
   // streaming behind the rain so clearing weather reveals prepared assets.
   camera.far=Math.min(312,2.4/scene.fog.density);

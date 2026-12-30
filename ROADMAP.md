@@ -1,6 +1,6 @@
 # Roubaix • The road from v30
 
-The aim is cinematic light, convincing materials and a living roadside. Keep the race readable at speed. Local playtest builds now cover v31–34. See PELOTON.md for the implemented scope. The next proposed milestones are v35 and v36.
+The aim is cinematic light, convincing materials and a living roadside. Keep the race readable at speed. Local playtest builds now cover v31–35. See PELOTON.md and FACES.md for the implemented scope. The next proposed milestones are v36 and v37.
 
 | Release | What changes on screen | Playtest before moving on |
 | --- | --- | --- |
@@ -8,8 +8,9 @@ The aim is cinematic light, convincing materials and a living roadside. Keep the
 | 32 • Weather | Broken cloud banks, travelling light across fields, localized spray and drying lines | Ride from a shower into sunlight. Look for sudden exposure changes and reflections sliding on bends. |
 | 33 • Surface | Irregular cobble joints, verge transitions, worn road paint, finer stone and brick | Follow a wheel through Arenberg in dry and wet conditions. Watch for tiling, flicker and seams. |
 | 34 • Peloton | Fabric weave, helmet and bike materials, natural changes in body posture | Inspect a sprint and a climbing group in replay. Check feet, hands and wheel contact. |
-| 35 • Race day | Spectator variety, waves of roadside reactions, wind through trees, grass and flags | Revisit Kwaremont three times, then enter the velodrome. Check repetition, clearance and crowd pop-in. |
-| 36 • Grand finale | Harmonise all three races, tune level of detail and scale proven effects to lighter presets | Compare frame times and memory on desktop and handheld hardware, verify saves and both offline editions. |
+| 35 • Faces | Filtered cyclist and spectator portraits, visor transparency and a close photo zoom | Check frontal and profile views, then follow moving riders and watch the roadside faces. |
+| 36 • Race day | Spectator variety, waves of roadside reactions, wind through trees, grass and flags | Revisit Kwaremont three times, then enter the velodrome. Check repetition, clearance and crowd pop-in. |
+| 37 • Grand finale | Harmonise all three races, tune level of detail and scale proven effects to lighter presets | Compare frame times and memory on desktop and handheld hardware, verify saves and both offline editions. |
 
 ## Guardrails
 

@@ -46,10 +46,11 @@ export function headgear(rider,headPos,skinMat,accentColor){
   }
   pads.rod([k*.022,-.046,-.117],[k*.042,-.04,-.11],.003,catchlight);
  }
- assembled(head,ears,cheekMat,false);
+ const earMat=cheekMat.clone();earMat.userData.surface='ear';
+ assembled(head,ears,earMat,false);
  const trim=finishType('strap',{roughness:.58,side:T.DoubleSide});
  assembled(head,assembly,trim,false);
- const visor=finishType('lens',{color:accentColor,side:T.DoubleSide,vertexColors:false,roughness:.15});
+ const visor=finishType('lens',{color:accentColor,side:T.DoubleSide,vertexColors:false,roughness:.15,transparent:true,depthWrite:false});
  visor.userData.polish='lens';
  assembled(head,shield(),visor,false);
  const casing=new T.MeshPhysicalMaterial({color:accentColor,roughness:.26,clearcoat:.77,clearcoatRoughness:.16,vertexColors:true,side:T.DoubleSide});

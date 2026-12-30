@@ -49,7 +49,9 @@ export function lens(renderer){
   if(ultra&&!portrait)blur=0.;
   if(portrait){
    float coc=max(0.,abs(d-focus)-.51)/d;
-   blur=min(5.4,coc*12./focus);
+   // Keep a shallow portrait lens for headshots and resolve more
+   // of the roadside faces as the photographer pulls back.
+   blur=min(5.4,coc*12./focus)*mix(1.,.51,smoothstep(1.2,3.2,focus));
   }
   vec3 c=texture2D(rgb,coord).rgb;
   float wt=1.,occlusion=0.;

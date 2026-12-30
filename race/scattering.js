@@ -1,3 +1,4 @@
+import {blendStart,blendEnd} from './shadows.js';
 // Orthographic light projection, composed with the camera transform on the CPU.
 // Distances here and in the contact pass are metres in view space.
 export const scatter=/* glsl */`
@@ -45,7 +46,7 @@ export const scatter=/* glsl */`
    float end=(float(j)+1.)/36.;
    vec3 q=viewToLight[3].xyz+farStep*t*t;
    vec3 p=nearLight[3].xyz+nearStep*t*t;
-   float distant=boundaryFade(p,.265,.36);
+   float distant=boundaryFade(p,${blendStart},${blendEnd});
    float vis=1.;
    if(distant>0.){
     float z=unpackRGBAToDepth(texture2D(solarDepth,q.xy));
