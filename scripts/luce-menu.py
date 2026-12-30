@@ -21,7 +21,7 @@ with sync_playwright() as pw:
  load_game(p,Path(sys.argv[1]).read_bytes())
  p.wait_for_function('document.querySelector("#note").textContent.includes("Steer")',polling=250)
  assert p.input_value('#quality')=='extreme'
- assert 'v31' in p.title()
+ assert 'v32' in p.title()
  assert p.input_value('#difficulty')=='medium'
  assert '40 sprint points' in p.inner_text('#balance')
  assert p.locator('#start').bounding_box()['y']<740

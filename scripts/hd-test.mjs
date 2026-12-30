@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
-const pack=variant=>readFileSync('builds/Roubaix-31-'+variant+'.html','utf8');
+const pack=variant=>readFileSync('builds/Roubaix-32-'+variant+'.html','utf8');
 const desktop=pack('Desktop'),portable=pack('Portable');
 for(const html of [desktop,portable]){
  assert(!html.includes('__WEBP_')&&!html.includes('__HD_MAPS__'));

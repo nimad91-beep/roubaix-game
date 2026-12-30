@@ -99,9 +99,12 @@ export function wake(scene,world,course){
     const length=grit?2.45:9.6-4.1*wet;
     const spread=grit?.012+.014*lift:.24+t*(2.08-.97*wet)*lift;
     const height=grit?.028+1.23*t*(1-t)*lift:.073+t*(.92-.2*wet)*lift+wet*.25*Math.sin(t*3.14);
-    const drift=grit?side*.39*t:t*(.73*side+.53*(1-wet));
-    const {pos}=world.at(r.x-.59-t*length*speed**.5,r.lane+drift,height-crown);
-    matrix.makeScale(spread*(grit?.54:1.39),spread,1).setPosition(pos);
+    // Fan out from the contact patch. The existing per-rider budget
+    // provides the fine droplets and the slower wake without new draws.
+    const fan=world.climate.extreme.value*wet*speed;
+    const drift=grit?side*(.39+.34*fan)*t:t*((.73+.43*fan)*side+.53*(1-wet));
+    const {pos}=world.at(r.x-.59-t*length*speed**.5,r.lane+drift,height-crown+fan*t*(1-t)*lift*.84);
+    matrix.makeScale(spread*(grit?.54:1.39+.35*fan),spread*(1.+fan*(grit?1.4:.24)),1).setPosition(pos);
     const i=clouds.count++;clouds.setMatrixAt(i,matrix);
     const density=(grit?.82:.265+.34*wet)*speed*amount*(1-t)**1.28*Math.min(1,t*22);
     data.setXYZW(i,density,seed%101,t,grit?1:0);

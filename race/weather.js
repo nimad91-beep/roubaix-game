@@ -58,7 +58,10 @@ export const daylight=`
   if(cloudDetail>.5&&ray.y>.035){
    float mass=cloudAt(vec3(0.),ray)*smoothstep(.035,.22,ray.y);
    vec3 silver=mix(vec3(.74,.82,.95),vec3(1.23,.86,.54),amber)*(.73+.34*mu);
-   day=mix(day,silver,mass*.51);
+   // Sun-facing edges scatter more light than the dense core.
+   float rim=4.*mass*(1.-mass)*smoothstep(.26,.99,mu);
+   vec3 base=mix(silver,vec3(.29,.375,.49),.59*mass);
+   day=mix(day,base,mass*.82)+silver*rim*(.23+.46*amber);
   }
   return mix(hazeColor,mix(day,storm,skyMix),smoothstep(.004,.078,h));
  }
@@ -113,7 +116,18 @@ export function surface(material,images,uniforms,pave,id){
     float polish=${pave?'clamp(.24+.54*tracks+.42*wear-.36*gap,0.,1.)':'clamp(.24+.57*wheels+.24*paint-.2*repair,0.,1.)'};
     polish=clamp(polish+.42*grain-.11,0.,1.);
     roughnessFactor=mix(${pave?'clamp(.36+rockRough*.32-polish*.26,.19,.84)':concrete?'.4':'roughnessFactor-.29-.28*polish'},.105,water);
-    diffuseColor.rgb*=1.-wetness*.48;
+    // Exposed wheel paths shed their film before the shoulders.
+    // Avoid drying flooded joints or changing the grip model.
+    float localWet=wetness;
+    if(extreme>.5){
+     float path=${pave?'tracks*(1.-gap)':'wheels*(1.-edge)'};
+     float drain=path*(1.-flood)*(1.-rainRate)*smoothstep(.02,.4,wetness)
+                *clamp(1.42-1.08*wetness+.36*(.5-catchment),0.,1.);
+     water*=1.-.94*drain;
+     localWet*=1.-.77*drain;
+     roughnessFactor=mix(roughnessFactor,.51,.72*drain);
+    }
+    diffuseColor.rgb*=1.-localWet*.48;
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.076,.056,.037),flood*.49);
    `)
    .replace('#include <normal_fragment_maps>',`
