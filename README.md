@@ -1,3 +1,9 @@
+# Roubaix · v36 Grand Finale
+
+[Play Roubaix](https://nimad91-beep.github.io/roubaix-game/) · [Build and test v36](FINALE.md) · [Visual roadmap](ROADMAP.md)
+
+Choose Desktop Extreme for full lighting and HD scenery. Use Photo mode for a closer look at the riders. Earlier release notes follow.
+
 # Roubaix · v30 Monuments
 
 Open `builds/Roubaix-30-Desktop.html` and choose **Desktop Extreme**. Choose **Medium** for the original difficulty or **Easy** for slower energy drain and stronger gels. The [v30 guide](MONUMENTS.md) lists the signature locations and photographic references. The [v27 guide](FESTA.md) covers race-day sights and sound. The [v26 guide](CHIAROSCURO.md) covers both settings, lighting, rides and regression checks.

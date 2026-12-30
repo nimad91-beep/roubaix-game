@@ -1,3 +1,4 @@
+import {upload} from './uploads.js';
 import {expression} from './portraits.js';
 import {celebration,salute} from './festa.js';
 import {sunlight} from './sunlight.js';
@@ -148,10 +149,12 @@ function bunch(scene,world,course){
    if(!p.visible){const b=shorts.get(id);scene.remove(b);b.material.map.dispose();b.material.dispose();shorts.delete(id);scene.remove(p);p.material.map.dispose();p.material.dispose();plates.delete(id)}
   }
   for(const inst of meshes.values()){
-   if(inst.userData.flex)inst.userData.flex.q.needsUpdate=true;
-   if(inst.userData.expression)inst.userData.expression.needsUpdate=true;
-   inst.instanceMatrix.needsUpdate=true;
-   if(inst.instanceColor)inst.instanceColor.needsUpdate=true;
+   inst.visible=inst.count>0;
+   if(!inst.visible)continue;
+   upload(inst.userData.flex?.q,inst.count);
+   upload(inst.userData.expression,inst.count);
+   upload(inst.instanceMatrix,inst.count);
+   upload(inst.instanceColor,inst.count);
   }
  };
 }

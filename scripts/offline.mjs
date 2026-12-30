@@ -4,7 +4,9 @@ import {build} from 'esbuild';
 import {readFile,writeFile,readdir,mkdir} from 'node:fs/promises';
 import {basename,dirname} from 'node:path';
 const portable=process.argv.includes('--portable'),variant=portable?'Portable':'Desktop';
-const destination=process.argv.slice(2).find(a=>!a.startsWith('--'))||'builds/Roubaix-35-'+variant+'.html';
+const pages=process.argv.includes('--pages');
+if(pages&&(portable||!process.argv.slice(2).some(a=>!a.startsWith('--'))))throw Error('Use --pages with a dedicated output path');
+const destination=process.argv.slice(2).find(a=>!a.startsWith('--'))||'builds/Roubaix-36-'+variant+'.html';
 const [html,license]=await Promise.all(['index.html','node_modules/three/LICENSE'].map(f=>readFile(f,'utf8')));
 const folder='race/desktop/';
 const assets=new Set((await readdir(folder)).filter(f=>f.endsWith('.webp')).map(f=>basename(f,'.webp')));
@@ -33,7 +35,7 @@ let pos=0;
 for(const m of script.matchAll(/__WEBP_(\w+)__/g)){
  const id=m[1];if(!assets.has(id))throw Error(id);
  seen.add(id);
- parts.push(script.slice(pos,m.index),'data:image/webp;base64,',(await readFile(folder+id+'.webp')).toString('base64'));
+ parts.push(script.slice(pos,m.index),pages?'./desktop/'+id+'.webp':'data:image/webp;base64,'+(await readFile(folder+id+'.webp')).toString('base64'));
  pos=m.index+m[0].length;
 }
 if(!portable&&seen.size!==assets.size)throw Error('Unused maps '+[...assets].filter(a=>!seen.has(a)));

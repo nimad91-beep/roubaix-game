@@ -1,3 +1,4 @@
+import {upload} from './uploads.js';
 import * as T from 'three';
 
 // Wheel wake in road coordinates. Near-wheel powder and short ballistic sprays
@@ -110,6 +111,6 @@ export function wake(scene,world,course){
     data.setXYZW(i,density,seed%101,t,grit?1:0);
    }
   },
-  finish(){clouds.instanceMatrix.needsUpdate=data.needsUpdate=true}
+  finish(){upload(clouds.instanceMatrix,clouds.count);upload(data,clouds.count)}
  };
 }

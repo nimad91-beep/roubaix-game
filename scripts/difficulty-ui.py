@@ -52,7 +52,7 @@ with sync_playwright() as pw:
    p.evaluate('tap(11)')
   p.evaluate('step()')
   assert '45' in p.inner_text('#effect') and p.inner_text('#stock')=='2'
-  assert 'v35' in p.title()
+  assert 'v36' in p.title()
   p.evaluate("clickId('pause');clickId('openPhoto')")
   for radius in (2.45,1.8,1.05,4.7):
    assert p.evaluate("()=>{clickId('zoom');return window.testView.radius}")==radius

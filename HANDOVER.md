@@ -1,4 +1,4 @@
-> **Current local checkpoint • v35 Faces** — Read [FACES.md](FACES.md) for portraits, builds and playtesting. See [PELOTON.md](PELOTON.md) for the v32–34 history. The v30 handover below is historical. Keep changes local pending publication approval. Desktop has a 250 MiB budget.
+> **Current release • v36 Grand Finale** — Start with [FINALE.md](FINALE.md) for current builds, tests and GitHub Pages. [FACES.md](FACES.md) covers portraits. The v30 handover and its publication notes below are historical. Desktop has a 250 MiB budget.
 
 # Roubaix · Developer handover after v30 Monuments
 

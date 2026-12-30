@@ -4,7 +4,7 @@ import * as T from 'three';
 import {lens} from '../race/lens.js';
 import {cascades,lockShadow} from '../race/shadows.js';
 import {lightMask,sunlight} from '../race/sunlight.js';
-import {climate} from '../race/weather.js';
+import {climate,atmosphere} from '../race/weather.js';
 
 const renderer=new T.WebGLRenderer({antialias:true});
 renderer.setSize(192,120);renderer.shadowMap.enabled=true;
@@ -13,10 +13,14 @@ const gl=renderer.getContext(),draw=lens(renderer);
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(48,1.6,.09,300);
 const air=climate(),sun=new T.DirectionalLight(0xffffff,3);
 sun.castShadow=true;
-scene.add(sun,sun.target,new T.HemisphereLight(0xffffff,0x686868,.72));
+const hemi=new T.HemisphereLight(0xffffff,0x686868,.72);
+scene.add(sun,sun.target,hemi);
+scene.fog=new T.FogExp2();
 const near=cascades(scene,sun,512);
 const dir=new T.Vector3(.61,.8,.2).normalize(),u=new T.Vector3(dir.z,0,-dir.x).normalize();
 const base=new T.Vector3(124,0,86172),v=new T.Vector3().crossVectors(dir,u);
+atmosphere(scene,{climate:air,nearSun:near,cards:[]},hemi,sun)(
+ {extreme:true,weather:'sun',time:0,player:{m:164659,v:12},course:{event:{finish:259700}}},base,base);
 air.sunRay={value:dir};air.extreme.value=1;air.skyMix.value=1;
 camera.position.copy(base).add(new T.Vector3(0,2.5,5));camera.lookAt(base);
 lockShadow(near,base,dir,u,v);

@@ -55,7 +55,7 @@ export function lens(renderer){
   }
   vec3 c=texture2D(rgb,coord).rgb;
   float wt=1.,occlusion=0.;
-  for(int i=0;i<10;i++){
+  if(d<22.||(!portrait && blur>.1))for(int i=0;i<10;i++){
    float n=float(i)+.5;
    vec2 axis=vec2(cos(n*2.4),sin(n*2.4))*stepUV*sqrt(n*.1);
    if(d<22.){

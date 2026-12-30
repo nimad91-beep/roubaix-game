@@ -41,7 +41,7 @@ export const scatter=/* glsl */`
   float mist=forest*(.58+.42*warmth);
   float density=.021+.023*mist;
   float lit=0.,transmit=1.;
-  for(int j=0;j<36;j++){
+  if(dot(scattering,scattering)>0.)for(int j=0;j<36;j++){
    float t=(float(j)+jitter)/36.;
    float end=(float(j)+1.)/36.;
    vec3 q=viewToLight[3].xyz+farStep*t*t;

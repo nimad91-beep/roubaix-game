@@ -1,3 +1,4 @@
+import {upload} from './uploads.js';
 import {listen,stroke} from './ringside.js';
 import {tifosi,raceWaves,passingWave} from './tifosi.js';
 import * as T from 'three';
@@ -444,12 +445,10 @@ export function supporters(scene,images,air){
   for(const batch of parts){
    batch.visible=batch.count>0;
    if(!batch.visible)continue;
-   for(const attr of [batch.instanceMatrix,batch.instanceColor]){
-    attr.clearUpdateRanges();attr.addUpdateRange(0,batch.count*attr.itemSize);
-    attr.needsUpdate=true;
-   }
+   upload(batch.instanceMatrix,batch.count);
+   upload(batch.instanceColor,batch.count);
   }
-  faces.needsUpdate=true;
+  upload(faces,face.count);
   return listen(chunks,s,heads,now);
  };
 }

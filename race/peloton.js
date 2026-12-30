@@ -1,3 +1,4 @@
+import {upload} from './uploads.js';
 import {printKit} from './tailor.js';
 import {tuck} from './posture.js';
 import * as T from 'three';
@@ -254,8 +255,8 @@ export function peloton(scene,world,course){
    for(const mesh of batches){
     mesh.visible=mesh.count>0;
     if(!mesh.visible)continue;
-    mesh.instanceMatrix.needsUpdate=true;
-    for(const a of Object.values(mesh.geometry.attributes))if(a.isInstancedBufferAttribute)a.needsUpdate=true;
+    upload(mesh.instanceMatrix,mesh.count);
+    for(const a of Object.values(mesh.geometry.attributes))if(a.isInstancedBufferAttribute)upload(a,mesh.count);
    }
   }
  };

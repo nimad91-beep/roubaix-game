@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import {shadowLead,shadowVolume,shadowQuality} from '../race/shadows.js';
+import {cascades,blendStart,blendEnd,shadowLead,shadowVolume,shadowQuality} from '../race/shadows.js';
 import {atmosphere,climate} from '../race/weather.js';
 
 const sun=new T.DirectionalLight(),hemi=new T.HemisphereLight();
@@ -64,3 +64,29 @@ for(const [limit,width] of [[8192,6144],[4096,4096],[2048,2048]]){
  assert.deepEqual(shadow.mapSize.toArray(),[width,width*.75]);
  assert.equal(shadow.normalBias,width>4096?.014:.025);
 }
+
+// Both maps must cover the transition across the road, including low sun.
+world.nearSun=cascades(scene,sun,4096);
+let maxStep=0;
+for(const weather of ['morning','sun','gold'])for(let i=0;i<36;i++){
+ const forward=new T.Vector3(Math.sin(i),.08,Math.cos(i));
+ light({extreme:true,weather,time:0,player:{m:164659,v:12},course:{event:{finish:259700}}},
+  base.clone().addScaledVector(forward,2),base.clone().addScaledVector(forward,42));
+ scene.updateMatrixWorld();
+ for(const lamp of [sun,world.nearSun])lamp.shadow.updateMatrices(lamp);
+ const edge=(point,lamp)=>{
+  v.copy(point).applyMatrix4(lamp.shadow.matrix).subScalar(.5);
+  return Math.max(Math.abs(v.x),Math.abs(v.y),Math.abs(v.z));
+ };
+ let last=0;
+ for(let j=0;j<=120;j++){
+  p.copy(base).addScaledVector(forward,2+j*.25);
+  const blend=T.MathUtils.smoothstep(edge(p,world.nearSun),blendStart,blendEnd);
+  assert(edge(p,sun)<.36);
+  if(j===0)assert.equal(blend,0);
+  maxStep=Math.max(maxStep,Math.abs(blend-last));
+  last=blend;
+ }
+}
+assert(maxStep<.065);
+console.log({maxStepPerQuarterMetre:maxStep});

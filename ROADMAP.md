@@ -1,6 +1,6 @@
 # Roubaix • The road from v30
 
-The aim is cinematic light, convincing materials and a living roadside. Keep the race readable at speed. Local playtest builds now cover v31–35. See PELOTON.md and FACES.md for the implemented scope. The next proposed milestones are v36 and v37.
+The aim is cinematic light, convincing materials and a living roadside. Keep the race readable at speed. The v31–36 releases are covered in [Peloton](PELOTON.md), [Faces](FACES.md) and [Grand Finale](FINALE.md).
 
 | Release | What changes on screen | Playtest before moving on |
 | --- | --- | --- |
@@ -9,8 +9,9 @@ The aim is cinematic light, convincing materials and a living roadside. Keep the
 | 33 • Surface | Irregular cobble joints, verge transitions, worn road paint, finer stone and brick | Follow a wheel through Arenberg in dry and wet conditions. Watch for tiling, flicker and seams. |
 | 34 • Peloton | Fabric weave, helmet and bike materials, natural changes in body posture | Inspect a sprint and a climbing group in replay. Check feet, hands and wheel contact. |
 | 35 • Faces | Filtered cyclist and spectator portraits, visor transparency and a close photo zoom | Check frontal and profile views, then follow moving riders and watch the roadside faces. |
-| 36 • Race day | Spectator variety, waves of roadside reactions, wind through trees, grass and flags | Revisit Kwaremont three times, then enter the velodrome. Check repetition, clearance and crowd pop-in. |
-| 37 • Grand finale | Harmonise all three races, tune level of detail and scale proven effects to lighter presets | Compare frame times and memory on desktop and handheld hardware, verify saves and both offline editions. |
+| 36 • Grand Finale | Reduce buffer uploads, HUD work and redundant lighting calculations | Check frame times and memory on desktop and handheld hardware, verify saves and both offline editions. |
+
+The wider Race Day ideas for spectator reactions and wind through roadside vegetation remain on the wishlist.
 
 ## Guardrails
 
