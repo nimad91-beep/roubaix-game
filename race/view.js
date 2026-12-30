@@ -105,7 +105,7 @@ function bunch(scene,world,course){
     continue;
    }
    for(const footprint of footprints)footprint.rotation.set(-Math.PI/2,0,contactRoll,'ZXY');
-   model.update(angle,r.v,r.x,r.sprint,r.bib%13,r.stand,r.fatigue,r.gear,r.hub,race.time,turn,salute(race,r));
+   model.update(angle,r.v,r.x,r.sprint,r.bib%13,r.stand,r.fatigue,r.gear,r.hub,race.time,turn,salute(race,r),r.pedalling);
    if(r===race.player||!compact)chains.add(model.group.matrix,angle,r.gear);
    model.group.updateMatrixWorld(true);
    {

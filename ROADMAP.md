@@ -1,6 +1,6 @@
 # Roubaix • The road from v30
 
-The aim is cinematic light, convincing materials and a living roadside. Keep the race readable at speed. These are proposed milestones after the first v31 candidate, subject to playtests.
+The aim is cinematic light, convincing materials and a living roadside. Keep the race readable at speed. Local playtest builds now cover v31–34. See PELOTON.md for the implemented scope. The next proposed milestones are v35 and v36.
 
 | Release | What changes on screen | Playtest before moving on |
 | --- | --- | --- |

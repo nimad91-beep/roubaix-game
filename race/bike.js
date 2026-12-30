@@ -1,3 +1,4 @@
+import {armRig} from './elbow.js';
 import {tuck} from './posture.js';
 import {shoe} from './footwear.js';
 import {finishType,assembled} from './parts.js';
@@ -85,16 +86,18 @@ export function createCyclist(kitColor, accentColor) {
   const grips=[],arms=[];
   function arm(shoulder, hand) {
     const g = new THREE.Group();
-    arms.push({g,shoulder,hand,axis:shoulder.clone().sub(hand).normalize(),length:shoulder.distanceTo(hand)});
-    // Upper arm
-    const elbowPos = shoulder.clone().lerp(hand, 0.5).add(new THREE.Vector3(shoulder.x*.078, -0.064, -0.09));
+    const upper=new THREE.Group(),lower=new THREE.Group();
+    g.add(upper,lower);
+    const rig=armRig(shoulder,hand,g,upper,lower);
+    arms.push(rig);
+    const elbowPos=rig.elbow;
     function segment(a,b,profile,material){
       const axis=b.clone().sub(a);
       const geometry=loft(profile.map(([t,w,h])=>[t*axis.length(),w,h]),undefined,20,2);
       const mesh=new THREE.Mesh(geometry,material);
       mesh.position.copy(a);
       mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),axis.normalize());
-      mesh.castShadow=true;g.add(mesh);
+      mesh.castShadow=true;lower.add(mesh);
     }
     // Sweep the sleeve continuously from the trapezius over the deltoid.
     // Keep the cross-section facing the front as the upper arm turns down.
@@ -106,7 +109,7 @@ export function createCyclist(kitColor, accentColor) {
       shoulder.clone().lerp(elbowPos,.26),shoulder.clone().lerp(elbowPos,.61),
       shoulder.clone().lerp(elbowPos,.88)
     ]);
-    const thickness=[.045,.056,.059,.053,.048,.04];
+    const thickness=[.045,.058,.063,.055,.048,.044];
     for(let i=0;i<=30;i++){
       const v=i/30,c=curve.getPoint(v),axis=curve.getTangent(v);
       const out=new THREE.Vector3(0,0,1).cross(axis).normalize();
@@ -115,12 +118,24 @@ export function createCyclist(kitColor, accentColor) {
       const radius=THREE.MathUtils.lerp(thickness[j],thickness[j+1],t*t*(3-2*t));
       for(let h=0;h<=28;h++){
         const a=h/28*Math.PI*2;
-        const w=radius+.0017*Math.sin(56*v+3*Math.sin(a))*(v>.46?1:.25);
+        const gather=Math.exp(-((v-.81)**2)/.008);
+        const w=radius+.0018*Math.sin(56*v+3*Math.sin(a))*(v>.46?1:.25)
+           +.0022*gather*Math.cos(68*v-4*Math.cos(a));
         const point=c.clone().addScaledVector(out,w*Math.cos(a)).addScaledVector(f,w*(1.08+.18*(1-v))*Math.sin(a));
         verts.push(...point.toArray());uv.push(h/28,v);
         const q=i*29+h;
         if(i&&h)faces.push(q-30,q-29,q,q-30,q,q-1);
       }
+    }
+    // Turn the cut edge inward over the skin. The forearm pivots
+    // independently, so its buried end needs clearance under the band.
+    const hemCenter=curve.getPoint(1);
+    for(let i=0;i<=28;i++){
+      const index=30*29+i;
+      const lip=new THREE.Vector3().fromArray(verts,3*index).lerp(hemCenter,.53);
+      verts.push(...lip.toArray());uv.push(i/28,1);
+      const q=index+29;
+      if(i)faces.push(q-30,q-29,q,q-30,q,q-1);
     }
     const sleeve=new THREE.BufferGeometry();
     sleeve.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));
@@ -128,11 +143,11 @@ export function createCyclist(kitColor, accentColor) {
     sleeve.setIndex(faces);sleeve.computeVertexNormals();
     // Split the same continuous surface at the piping and cuff, so
     // adjacent fabric colours never intersect when seen from the side.
-    for(const [lo,hi,material] of [[0,25,sleeveMat],[25,26,shoeMat],[26,27,kitMat],[27,30,accentMat]]){
+    for(const [lo,hi,material] of [[0,25,sleeveMat],[25,26,shoeMat],[26,27,kitMat],[27,31,accentMat]]){
       const section=new THREE.BufferGeometry();
       for(const [name,attr] of Object.entries(sleeve.attributes))section.setAttribute(name,attr);
       section.setIndex(faces.slice(lo*28*6,hi*28*6));
-      const panel=new THREE.Mesh(section,material);panel.castShadow=true;g.add(panel);
+      const panel=new THREE.Mesh(section,material);panel.castShadow=true;upper.add(panel);
     }
     // Continuous elbow and forearm, rolled from inside the jersey cuff.
     const armCurve=new THREE.CatmullRomCurve3([
@@ -150,7 +165,8 @@ export function createCyclist(kitColor, accentColor) {
       for(let j=0;j<=16;j++){
         const n=i*17+j;
         const axis=new THREE.Vector3().fromBufferAttribute(normal,n);
-        const width=.039+.005*muscle-.015*taper+.003*axis.z*muscle;
+        const clearance=.022*(1.-THREE.MathUtils.smoothstep(t,.018,.174));
+        const width=.039+.005*muscle-.015*taper+.003*axis.z*muscle-clearance;
         const point=axis.multiplyScalar(width).add(center);
         position.setXYZ(n,point.x,point.y,point.z);
       }
@@ -158,7 +174,7 @@ export function createCyclist(kitColor, accentColor) {
     armGeo.computeVertexNormals();
     // Different curves on the two sides must retain separate instance batches.
     const armSkin=new THREE.Mesh(new THREE.BufferGeometry().copy(armGeo),forearmMat);
-    armSkin.castShadow=true;g.add(armSkin);
+    armSkin.castShadow=true;lower.add(armSkin);
     segment(elbowPos,hand,[[.81,.027,.028],[.91,.028,.03]],darkMat);
     grips.push([oval(g,darkMat,hand.toArray(),[.034,.036,.052]),hand]);
     for(let i=0;i<4;i++){
@@ -189,19 +205,37 @@ export function createCyclist(kitColor, accentColor) {
      [-.012,.075,.088],[.046,.066,.075],[.081,.061,.066],[.093,.059,.065],[.099,.054,.059]
     ],(p,s,f,v)=>{// Separate the vastus lateralis from the hamstring under compression.
       const quad=Math.exp(-((v-.59)**2)/.052);
-      p.x+=side*.008*Math.sin(v*Math.PI)+s*.006*quad;
-      p.z+=.009*Math.cos(v*6)*s*s+f*(.006*quad+.0017*Math.sin(80*v+6*s)*Math.exp(-((v-.31)**2)/.01))}),shortsMat);
+      const teardrop=Math.exp(-((v-.765)**2)/.018-((s+.52*side)**2)/.19);
+      p.x+=side*.008*Math.sin(v*Math.PI)+s*(.006*quad+.005*teardrop);
+      p.z-=Math.max(0,-f)*(.007*teardrop+.005*quad);
+      p.z+=.009*Math.cos(v*6)*s*s+f*(.006*quad+.0017*Math.sin(80*v+6*s)*Math.exp(-((v-.31)**2)/.01));
+      const hem=THREE.MathUtils.smoothstep(p.y,.046,.09);
+      p.z*=1.-.025*hem;
+      p.z-=.009*Math.cos(v*6)*s*s*hem;
+    }),shortsMat);
     upperLeg.castShadow=true;legGroup.add(upperLeg);
-    const cuff=new THREE.Mesh(loft([[.07,.064,.07],[.075,.064,.069],[.09,.061,.067],[.095,.06,.066]]),accentMat);
+    // Share the last seven rings with the team-colour gripper. Separate
+    // overlapping tubes used to cut through each other during flexion.
+    const fabricGeo=upperLeg.geometry,gripper=new THREE.BufferGeometry();
+    for(const [name,attr] of Object.entries(fabricGeo.attributes))gripper.setAttribute(name,attr);
+    const indices=fabricGeo.index.array,split=17*28*6;
+    gripper.setIndex(new THREE.BufferAttribute(indices.slice(split),1));
+    fabricGeo.setIndex(new THREE.BufferAttribute(indices.slice(0,split),1));
+    const cuff=new THREE.Mesh(gripper,accentMat);
+    cuff.castShadow=true;
     upperLeg.add(cuff);
     const lowerLeg=new THREE.Mesh(loft([
-      [-.344,.056,.059],[-.316,.056,.061],[-.276,.053,.054],[-.243,.046,.048],
+      [-.344,.047,.05],[-.326,.051,.056],[-.307,.056,.06],[-.276,.053,.054],[-.243,.046,.048],
       [-.21,.049,.052],[-.177,.044,.046],[-.149,.045,.049],[-.114,.049,.058,.006],
       [-.066,.046,.057,.009],[-.012,.037,.048,.008],[.04,.031,.034],[.122,.023,.027],[.188,.028,.032],[.218,.021,.022]
     ],(p,s,f,v)=>{const calf=Math.exp(-((v-.49)**2)/.019);
         const tendon=Math.exp(-((v-.575)**2)/.012)*Math.exp(-((s+.34*side)**2)/.178);
         p.x+=side*.004*Math.sin(v*6)+s*.003*calf;
-        p.z+=f*.004*tendon;
+        // Paired heads of the gastrocnemius, with the medial belly lower.
+        const medial=Math.exp(-((s+.4*side)**2)/.16-((v-.52)**2)/.018);
+        const outer=Math.exp(-((s-.42*side)**2)/.16-((v-.455)**2)/.013);
+        p.z+=f*.004*tendon+Math.max(0,f)*(.005*medial+.004*outer);
+        p.z-=Math.max(0,-f)*.004*Math.exp(-((v-.22)**2)/.0025);
         p.z+=f*.004*Math.sin(5*s)*Math.sin(v*Math.PI)+.006*calf-.004*Math.exp(-((v-.24)**2)/.003)}),calfMat);
     lowerLeg.userData.upper=upperLeg;
     lowerLeg.castShadow=true;legGroup.add(lowerLeg);
@@ -228,7 +262,16 @@ export function createCyclist(kitColor, accentColor) {
 
   const pivot=handL.clone().lerp(handR,.5);
   const inversePose=new THREE.Quaternion();
-  function solveLeg(leg, pedalPos) {
+  // A fixed transverse axis prevents calf and cuff twist when a segment
+  // passes through vertical. Local +Z points towards the back of the leg.
+  const legFrame=new THREE.Matrix4(),lateral=new THREE.Vector3(),rear=new THREE.Vector3();
+  function alignLeg(mesh,axis){
+    axis.normalize();
+    lateral.set(1,0,0).projectOnPlane(axis).normalize();
+    rear.crossVectors(lateral,axis);
+    mesh.quaternion.setFromRotationMatrix(legFrame.makeBasis(lateral,axis,rear));
+  }
+  function solveLeg(leg, pedalPos,load) {
     const hip=leg.hip.clone().sub(pelvisPos).applyQuaternion(pelvis.quaternion).add(pelvis.position);
     // Express the ankle in the moving pelvis frame so the cleat stays on the pedal.
     leg.foot.rotation.x=.08+.15*(BB.y-pedalPos.y)/CRANK_RADIUS-rider.rotation.x;
@@ -257,17 +300,20 @@ export function createCyclist(kitColor, accentColor) {
     // Position upper leg
     const upperDir = new THREE.Vector3().subVectors(knee, hip);
     leg.upperLeg.position.copy(hip).add(knee).multiplyScalar(0.5);
-    leg.upperLeg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), upperDir.clone().normalize());
+    alignLeg(leg.upperLeg,upperDir);
+    // Compression on the power stroke changes girth, never bone length.
+    const contraction=Math.max(0,leg.side*Math.sin(crankGroup.rotation.x+.12))*load;
+    leg.upperLeg.scale.set(1.+.037*contraction,1.,1.+.025*contraction);
 
     // Position lower leg
     const lowerDir = new THREE.Vector3().subVectors(foot, knee);
     leg.lowerLeg.position.copy(knee).add(foot).multiplyScalar(0.5);
-    leg.lowerLeg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), lowerDir.clone().normalize());
+    alignLeg(leg.lowerLeg,lowerDir);
 
   }
 
-  const delta=new THREE.Vector3(),lift=new THREE.Quaternion(),joint=new THREE.Vector3();
-  function update(crankAngle, speed, distance, sprint,variant=0,stand=sprint?1:0,fatigue=0,gear=5,hub,clock=distance*.085,turn=0,salute=0) {
+
+  function update(crankAngle, speed, distance, sprint,variant=0,stand=sprint?1:0,fatigue=0,gear=5,hub,clock=distance*.085,turn=0,salute=0,pedalling=true) {
     // Variation comes from anonymous rig presets independent of the roster.
     torso.scale.x=1+.067*Math.sin(variant*5);
     torso.scale.z=1+.058*Math.cos(variant*11);
@@ -283,22 +329,7 @@ export function createCyclist(kitColor, accentColor) {
     torso.scale.z*=1+breath*(.012+.027*fatigue);
     spine.rotation.set(pitch+.013*breath,-drive*(.022+.051*stand),-drive*(.034+.078*stand+.017*fatigue),'YXZ');
     spine.position.copy(pelvisPos).applyQuaternion(spine.quaternion).negate().add(pelvis.position);
-    for(const {g,shoulder,hand,length,axis} of arms){
-      delta.copy(shoulder).applyQuaternion(spine.quaternion).add(spine.position).sub(hand);
-      const stretch=delta.length()/length;
-      g.quaternion.setFromUnitVectors(axis,delta.normalize());
-      g.scale.setScalar(stretch);
-      if(salute>0&&shoulder.x<0){
-        // Rotate the bent arm about the actual moving shoulder. Keep its
-        // length fixed and sweep the glove outside the helmet first.
-        joint.copy(shoulder).applyQuaternion(spine.quaternion).add(spine.position);
-        lift.setFromEuler(new THREE.Euler(.87*salute,0,-2.63*salute,'ZXY'));
-        g.quaternion.premultiply(lift);
-        g.position.copy(shoulder).applyQuaternion(g.quaternion).multiplyScalar(-stretch).add(joint);
-        continue;
-      }
-      g.position.copy(hand).applyQuaternion(g.quaternion).multiplyScalar(-stretch).add(hand);
-    }
+    for(const arm of arms)arm.pose(spine,stand,salute);
     const nod=Math.sin(variant*1.6+distance*.21);
     head.position.y=headPos.y+(.009+.015*fatigue)*nod-.019*(sprint?1:0);
     head.position.z=headPos.z+.011*Math.sin(variant*7);
@@ -343,10 +374,11 @@ export function createCyclist(kitColor, accentColor) {
     rider.rotation.x=bob+stand*(.151+.014*Math.sin(crankAngle*2-.45));
     rider.position.copy(pivot).applyQuaternion(rider.quaternion).negate().add(pivot);
     inversePose.copy(rider.quaternion).invert();
-    solveLeg(legR,pedalR);solveLeg(legL,pedalL);
+    const load=Number(pedalling)*(.46+.54*stand)*THREE.MathUtils.smoothstep(speed,1,7);
+    solveLeg(legR,pedalR,load);solveLeg(legL,pedalL,load);
     
   }
 
-  return { group, update, torso, pelvis, fabric, grips, contacts:[[legL.foot,pedalLeft],[legR.foot,pedalRight]] };
+  return { group, update, torso, pelvis, fabric, arms, legs:[legL,legR], grips, contacts:[[legL.foot,pedalLeft],[legR.foot,pedalRight]] };
 }
 

@@ -50,6 +50,7 @@ window.startRun=cfg=>{
 };
 window.shoot=cfg=>{
  const r=currentRace;
+ if(cfg.stroke!=null)Object.assign(r.player,{crank:cfg.stroke,sprint:true,stand:.85,pedalling:true});
  if(cfg.travel){
   for(const p of r.pack){p.x+=cfg.travel;p.before=p.x;p.m=r.course.metres(p.x)}
   r.time+=cfg.travel/r.player.v;

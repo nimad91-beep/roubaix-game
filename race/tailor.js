@@ -115,6 +115,31 @@ export function jersey(r,ronde,scale=.5){
  for(let i=0;i<=80;i++)grad.addColorStop(i/80,'rgba(16,21,30,'+(.055+.05*Math.sin(i*1.67))+')');
  rect(grad,0,0,768,512);
  for(let i=0;i<512;i+=4)rect('#131a2912',0,i,768,1);
+ // Raglan panels wrap the shoulder blades. Keep the centre clear for
+ // sponsor type and the two race numbers, even on smaller atlas copies.
+ for(const side of [-1,1]){
+  g.save();g.translate(384,0);g.scale(side,1);
+  function seam(dx){
+   g.beginPath();g.moveTo(68+dx,0);
+   g.bezierCurveTo(87+dx,52,153+dx,63,160+dx,143);
+   g.bezierCurveTo(166+dx,200,146+dx,219,165+dx,290);
+  }
+  seam(0);g.lineTo(191,308);g.lineTo(191,0);g.closePath();
+  const panel=g.createLinearGradient(98,0,178,0);
+  panel.addColorStop(0,'#00001210');panel.addColorStop(1,'#00001266');
+  g.fillStyle=panel;g.fill();
+  seam(0);g.lineWidth=5;g.strokeStyle='#10152387';g.stroke();
+  seam(-3);g.lineWidth=2;g.strokeStyle=r.team.accent;g.stroke();
+  seam(4);g.setLineDash([3,3]);g.lineWidth=1.5;g.strokeStyle='#ffffff91';g.stroke();
+  g.restore();
+ }
+ // Folded pocket openings cast a narrow shadow under the elastic.
+ for(const x of [225,330,438]){
+  g.beginPath();g.moveTo(x,239);g.quadraticCurveTo(x+52,243+(x===330?9:3),x+104,239);
+  g.lineWidth=6;g.strokeStyle='#0a0c1a70';g.stroke();
+  g.lineWidth=2;g.strokeStyle='#ffffff94';g.stroke();
+ }
+ g.lineWidth=1;
  // Shallow sewn folds from the side panels and spray from the back wheel.
  for(let i=0;i<22;i++){
   const side=i%2?1:-1,x=384+side*167,y=121+i*13;
@@ -143,8 +168,14 @@ export function bibShorts(r,scale=1){
   g.save();g.translate(384,0);g.scale(side,1);
   g.beginPath();g.moveTo(107,0);g.bezierCurveTo(115,106,65,123,76,256);
   g.lineTo(198,256);g.lineTo(198,0);g.closePath();
-  g.fillStyle='#11151c';g.fill();g.strokeStyle='#525461';g.lineWidth=2;g.stroke();
+  const panel=g.createLinearGradient(78,0,190,0);
+  panel.addColorStop(0,'#131622');panel.addColorStop(.64,'#262b39');panel.addColorStop(1,'#11141d');
+  g.fillStyle=panel;g.fill();g.strokeStyle='#666975';g.lineWidth=2;g.stroke();
   g.setLineDash([2,3]);g.translate(4,0);g.lineWidth=1;g.stroke();g.restore();
+ }
+ for(const x of [233,502]){
+  g.fillStyle=r.team.accent;g.fillRect(x,55,33,5);
+  g.fillStyle='#d5dadf';g.fillRect(x,63,33,2);
  }
  g.fillStyle='#f6f1e7';g.textAlign='center';g.font='italic 900 29px Arial';
  g.fillText(r.team.name.split('–').at(-1).toUpperCase(),384,99,154);

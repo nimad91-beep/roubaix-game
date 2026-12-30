@@ -1,4 +1,4 @@
-> **Local v31 Atmosphere playtest** • Start with [ATMOSPHERE.md](ATMOSPHERE.md) and [ROADMAP.md](ROADMAP.md). The v30 notes below describe the previous checkpoint. GitHub main restored v30 at 12a42f0. The v31 Desktop budget is 250 MiB.
+> **Current local checkpoint • v34 Peloton** — Read [PELOTON.md](PELOTON.md) for v32–34, builds and playtest notes, then [ROADMAP.md](ROADMAP.md). The v30 handover below is historical. GitHub main restored v30 at 12a42f0. Desktop now has a 250 MiB budget.
 
 # Roubaix · Developer handover after v30 Monuments
 

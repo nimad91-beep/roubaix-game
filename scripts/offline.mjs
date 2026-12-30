@@ -4,7 +4,7 @@ import {build} from 'esbuild';
 import {readFile,writeFile,readdir,mkdir} from 'node:fs/promises';
 import {basename,dirname} from 'node:path';
 const portable=process.argv.includes('--portable'),variant=portable?'Portable':'Desktop';
-const destination=process.argv.slice(2).find(a=>!a.startsWith('--'))||'builds/Roubaix-33-'+variant+'.html';
+const destination=process.argv.slice(2).find(a=>!a.startsWith('--'))||'builds/Roubaix-34-'+variant+'.html';
 const [html,license]=await Promise.all(['index.html','node_modules/three/LICENSE'].map(f=>readFile(f,'utf8')));
 const folder='race/desktop/';
 const assets=new Set((await readdir(folder)).filter(f=>f.endsWith('.webp')).map(f=>basename(f,'.webp')));

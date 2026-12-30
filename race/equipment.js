@@ -150,9 +150,12 @@ export function finish(material,air,weight,flex=null){
      float side=abs(localCloth.x);
      float cut=abs(localCloth.z+.005-.04*h)-.045-.01*sin(h*22.);
      float seam=1.-smoothstep(.0008,.0026,abs(cut));
-     float stitch=step(.49,fract(h*232.))*(1.-smoothstep(.0004,.0016,abs(cut-.0035)));
+     float stitch=(1.-smoothstep(.19,.62,fwidth(h)*232.))*step(.49,fract(h*232.))*(1.-smoothstep(.0004,.0016,abs(cut-.0035)));
      float panel=(1.-smoothstep(-.002,.002,cut))*smoothstep(.032,.051,side);
-     diffuseColor.rgb*=.78+.38*panel;
+     float elastic=smoothstep(.047,.064,h);
+     float strip=1.-smoothstep(.001,.0035+fwidth(h),abs(h-.058));
+     diffuseColor.rgb*=(.73+.54*panel)*(1.-.39*elastic);
+     diffuseColor.rgb+=vec3(.11,.12,.145)*strip;
      diffuseColor.rgb+=vec3(.033,.035,.041)*(seam+.5*stitch);
      float flag=abs(h+.028+.36*abs(localCloth.z));
      float crest=(1.-smoothstep(.003,.004,abs(flag-.007)))*(1.-smoothstep(.022,.025,abs(localCloth.z)));
@@ -198,7 +201,8 @@ export function finish(material,air,weight,flex=null){
      float hem=exp(-pow(abs(localCloth.y+.014)*184.,2.));
      diffuseColor.rgb*=1.-.42*occlusion-.23*hem;
     `:weight===.94?`
-     float weave=.95+.05*cos(garmentUV.x*290.);
+     float ribs=garmentUV.x*46.;
+     float weave=.96+.075*cos(ribs*6.2831853)*(1.-smoothstep(.15,.55,fwidth(ribs)));
      float seam=smoothstep(.004,.012,abs(garmentUV.y-.375));
      diffuseColor.rgb*=weave*(.72+.28*seam);
      vec2 logo=vec2(fract(garmentUV.x*2.+.5)-.5,garmentUV.y-.63);
@@ -245,6 +249,13 @@ export function finish(material,air,weight,flex=null){
   `).replace('#include <roughnessmap_fragment>',`
    #include <roughnessmap_fragment>
    roughnessFactor=max(.18,roughnessFactor*(1.-.29*roadFilm));
+   ${surface==='thigh'||weight===1.08?`
+    // Lycra catches a narrower highlight along the loaded fabric.
+    roughnessFactor*=.82+.09*smoothstep(.02,.09,abs(localCloth.z));
+   `:weight===.91||weight===.94?`
+    float meshPanel=smoothstep(.11,.165,abs(localCloth.x));
+    roughnessFactor=mix(roughnessFactor,.88,meshPanel*.38);
+   `:''}
   `);
  };
  return material;
