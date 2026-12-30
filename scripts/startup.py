@@ -26,7 +26,7 @@ with sync_playwright() as pw:
  p.wait_for_function('document.querySelector("#note").textContent.includes("Steer")',polling=250)
  if '--luce' in sys.argv:
   assert p.input_value('#quality')=='extreme'
-  assert 'v32' in p.title()
+  assert 'v33' in p.title()
   assert 'Golden hour' in p.inner_text('#weather')
   print('Offline menu loaded',p.title(),p.input_value('#quality'),flush=True)
  if '--easy' in sys.argv:

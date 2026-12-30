@@ -86,6 +86,19 @@ export function stoneMaterials(images,air){
      diffuseColor.rgb=mix(base,mossColor*vec3(.66,.83,.31),min(.96,tufts*meadow+weeds));
      diffuseColor.rgb*=occlusion*(.96+1.04*mud.g);
      float rockRough=${legacy?'.76':'detail.g'};
+     if(extreme>.5){
+      // Use the scanned height field to find chipped lips without
+      // drawing a regular grid over the stones. Fade below pixel scale.
+      float resolved=1.-smoothstep(.012,.065,length(fwidth(st)));
+      float brokenLip=smoothstep(.04,.31,gap)*(1.-smoothstep(.34,.82,gap));
+      float exposed=brokenLip*resolved*smoothstep(.025,.19,mud.g+granite.g*.45);
+      float patina=texture2D(cloudTexture,st*vec2(.31,.075)).r;
+      float earth=clamp((edge+.38*crown*meadow)*(.5+patina),0.,1.);
+      diffuseColor.rgb*=mix(vec3(.84,.86,.92),vec3(1.17,1.10,1.),patina);
+      diffuseColor.rgb+=granite*exposed*.28*(1.-standing);
+      diffuseColor.rgb=mix(diffuseColor.rgb,mud,earth*gap*.44);
+      rockRough=clamp(rockRough+.21*exposed+.16*earth-.15*tracks*(1.-gap),.08,1.);
+     }
     `);
   };
   surface(material,images,air,true,id);
@@ -149,6 +162,15 @@ export function asphalt(images,air,marked=true){
      asphalt*=1.+.42*(fleck-.18)+.16*wearBand-.13*wheels;
      asphalt=mix(asphalt,asphalt*vec3(.66,.70,.79),repair*.83);
      asphalt+=vec3(.073,.061,.048)*seal*repair*chips;
+     // Erosion eats into the shoulder and collects pale gravel beside
+     // the white line. Reuse filtered scans to keep the horizon stable.
+     float brokenEdge=smoothstep(.39,.496,across+.07*(batchTone-.5)+.19*(fines.r-.19));
+     float loose=smoothstep(.12,.29,fleck+.28*fines.g)*brokenEdge;
+     edge=max(edge,.85*brokenEdge);
+     fines=mix(fines,vec3(.32,.276,.209),loose*.64);
+     float scar=smoothstep(.024,.081,abs(seam))*(1.-smoothstep(.08,.14,abs(seam)));
+     asphalt*=1.-.16*scar*repair+.13*loose;
+     paint*=1.-.84*brokenEdge*(1.-chips);
     }
     asphalt=mix(asphalt,vec3(.75,.735,.64)*(.71+1.6*aggregate.g),paint);
     ${marked?`

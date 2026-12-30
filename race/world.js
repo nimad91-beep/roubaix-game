@@ -204,6 +204,24 @@ export function landscape(scene,c,renderer,extreme=false){
  const hay=mat('hay',0xffda96,images.withered_grass,{roughness:.93});
  hay.color.multiplyScalar(2.95);
  const brick=mat('brick',0xffffff,images.wall,{normalMap:images.brickN});
+ if(extreme){
+  brick.customProgramCacheKey=()=>'weathered-masonry';
+  brick.onBeforeCompile=shader=>{
+   shader.uniforms.wallWet=air.wetness;
+   shader.fragmentShader='uniform float wallWet;\n'+shader.fragmentShader
+    .replace('#include <map_fragment>',`
+     #include <map_fragment>
+     // A second scale of staining leaves the scanned mortar intact.
+     float stain=texture2D(cloudTexture,vMapUv*vec2(.38,.095)).r;
+     float fired=smoothstep(.01,.13,diffuseColor.r-diffuseColor.g);
+     diffuseColor.rgb*=mix(vec3(.72,.76,.81),vec3(1.23,1.12,1.),stain);
+     diffuseColor.rgb*=1.-wallWet*(.16+.21*fired);
+    `).replace('#include <roughnessmap_fragment>',`
+     #include <roughnessmap_fragment>
+     roughnessFactor=mix(.92,.44,wallWet*fired*stain);
+    `);
+  };
+ }
  const slab=mat('slab',0xa19888),glass=mat('glass',0x3c4651),cream=mat('cream',0xf3ecd2);
  // Glazing picks up the sky, with warm rooms interspersed among cool panes.
  glass.customProgramCacheKey=()=>'village-glass';
