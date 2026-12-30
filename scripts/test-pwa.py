@@ -68,8 +68,19 @@ with sync_playwright() as pw:
     check('HD')
     page.click('#textures')
     check('Portable')
-    page.click('#start')
-    page.wait_for_selector('#menu',state='hidden')
+    # Verify the engine, WebGL context and textures offline. Pause frame
+    # scheduling once the menu closes so software rendering cannot stall CI.
+    if '--render' not in sys.argv:
+        page.evaluate('''() => {
+            const schedule = window.requestAnimationFrame.bind(window);
+            window.requestAnimationFrame = callback =>
+              document.querySelector('#menu').hidden ? 0 : schedule(callback);
+        }''')
+    page.evaluate("document.querySelector('#start').click()")
+    page.wait_for_function("document.querySelector('#menu').hidden", polling=100)
+    if '--render' in sys.argv:
+        page.wait_for_function("document.querySelector('#loading').hidden", polling=100)
+        assert page.evaluate("document.querySelector('canvas').height") == 800
     assert page.evaluate('window.webgl > 0')
     assert not errors, errors
     print('Offline engine startup passed')
