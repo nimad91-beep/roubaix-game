@@ -1,5 +1,6 @@
+import {catalog} from '../race/catalog.js';
 import {readFile, writeFile, readdir, mkdir, copyFile} from 'node:fs/promises';
-import {execFileSync} from 'node:child_process';
+import {build} from 'esbuild';
 import {createHash} from 'node:crypto';
 import {join} from 'node:path';
 
@@ -17,27 +18,36 @@ for (const file of (await readdir('race/desktop')).sort()) {
   await writeFile(dest('desktop/' + file),data);
 }
 if (pack.length !== 27) throw Error('Expected all 27 HD textures');
-execFileSync(process.execPath,['scripts/offline.mjs','--portable','--pwa',dest('index.html')]);
+const {outputFiles} = await build({
+  entryPoints:['race/play.js'], bundle:true, splitting:true, format:'esm',
+  target:'es2022', minify:true, legalComments:'inline', write:false, outdir:out,
+  define:{__HD_MAPS__:'false',__RACE_MENU__:JSON.stringify(catalog())}
+});
+const modules=[];
+for (const file of outputFiles) {
+  const name=file.path.split('/').pop();
+  await writeFile(file.path,file.contents);
+  modules.push([name,digest(file.contents)]);
+}
 const menu = await readFile('pwa/menu.js','utf8');
-const html = (await readFile(dest('index.html'),'utf8'))
+const template = await readFile('index.html','utf8');
+const license = await readFile('node_modules/three/LICENSE','utf8');
+const html = template.slice(0,template.indexOf('<script type="importmap">'))
   .replace('</head>',`<link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <meta name="theme-color" content="#101b23">
-<style>
-#appMenu{display:flex;align-items:center;gap:6px;flex-wrap:wrap;border-top:1px solid #ffffff38;padding-top:10px}
-#appMenu output{margin-right:auto;font-size:13px;font-weight:bold;color:#ffdc48}
-#appMenu button{font-size:13px;padding:9px 10px;border:1px solid #ffffff38}
-</style></head>`)
-  .replace('</main>',`<div id="appMenu"><output></output><button id="textures"></button><button id="install" hidden></button></div></main>`)
-  .replace('<script type="module">',()=>`<script>
+</head>`)
+  .replace('<!-- install -->','<output></output><button id="install" hidden>Install</button>')
+  .replace('<!-- storage -->','<div id="appMenu"><label for="textures">Textures</label><button id="textures"></button></div>')
+  + `<!-- ${license} --><script>
 ${menu}
-window.roubaixPack=setupRoubaix(${JSON.stringify(pack)},${Math.ceil(bytes/1e6)}).catch(()=>null);
-</script><script type="module">`);
-if (!html.includes('window.roubaixPack=setupRoubaix')) throw Error('Missing menu script');
+const textureSetup=setupRoubaix(${JSON.stringify(pack)},${Math.ceil(bytes/1e6)}).catch(()=>null);
+window.roubaixPack=async()=> (await textureSetup)?.();
+</script><script type="module" src="./play.js"></script></body></html>`;
 await writeFile(dest('index.html'),html);
 await writeFile(dest('.nojekyll'),'');
-const assets = [['index.html',digest(html)]];
+const assets = [['index.html',digest(html)],...modules];
 for (const file of ['manifest.webmanifest','icon-192.png','icon-512.png']) {
   await copyFile('pwa/' + file,dest(file));
   assets.push([file,digest(await readFile(dest(file)))]);

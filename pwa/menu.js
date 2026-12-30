@@ -1,26 +1,23 @@
 async function setupRoubaix(pack, size) {
   const panel = document.querySelector('#appMenu');
-  const status = panel.querySelector('output');
+  const status = document.querySelector('#mast output');
   const textures = panel.querySelector('#textures');
-  const install = panel.querySelector('#install');
+  const install = document.querySelector('#install');
   const quality = document.querySelector('#quality');
   const key = 'roubaix-pwa-';
   const read = name => {
     try { return localStorage.getItem(key + name); } catch { return null; }
   };
   const save = (name, value) => localStorage.setItem(key + name, value);
-  quality.value = read('graphics') || (screen.width <= 1280 ? 'deck' : 'extreme');
-  quality.addEventListener('change', () => {
-    try { save('graphics', quality.value); } catch {}
-  });
+  if (!read('graphics') && screen.width <= 1280) quality.value = 'deck';
 
-  let prompt, pending = false, hd = false, downloading = false, failed = false, ready = false, update = false;
+  let prompt, hd = false, downloading = false, failed = false, ready = false, update = false;
   function refresh() {
     const t = (en, da) => document.querySelector('#language').value === 'da' ? da : en;
     status.textContent = update ? t('Update ready · close all Roubaix windows','Opdatering klar · luk alle Roubaix-vinduer')
       : failed ? t('Download failed · retry online','Download mislykkedes · prøv igen online')
       : (hd ? 'HD' : 'Portable') + '  ·  ' + (ready ? t('Ready offline','Klar offline') : t('Online play','Onlinespil'));
-    textures.textContent = pending ? t('Apply textures','Anvend teksturer') : downloading ? t('Downloading…','Henter…') :
+    textures.textContent = downloading ? t('Downloading…','Henter…') :
       hd ? t('Use Portable','Brug Portable') : t('Use HD','Brug HD') + ' · ' + size + ' MB';
     textures.disabled = downloading;
     install.textContent = t('Install','Installer');
@@ -63,7 +60,6 @@ async function setupRoubaix(pack, size) {
   const cache = await caches.open('roubaix-hd-' + location.pathname.replace(/index\.html$/, ''));
   textures.onclick = async () => {
     try {
-      if (pending) return location.reload();
       if (!hd) {
         downloading = true;
         failed = false;
@@ -77,25 +73,32 @@ async function setupRoubaix(pack, size) {
         }
       }
       save('hd', hd ? 'off' : 'on');
-      // Never interrupt a race started during a download.
-      if (!document.querySelector('#menu').hidden) location.reload();
-      else {
-        pending = true;
-        downloading = false;
-        refresh();
-      }
+      hd = !hd;
     } catch {
       failed = true;
+    } finally {
       downloading = false;
       refresh();
     }
   };
-  if (read('hd') !== 'on') return null;
-  const maps = await Promise.all(urls.map(url => cache.match(url)));
-  if (!maps.every(Boolean)) return null;
-  const entries = await Promise.all(maps.map(async (response,i) =>
-    [pack[i][0], URL.createObjectURL(await response.blob())]));
-  hd = true;
-  refresh();
-  return Object.fromEntries(entries);
+  if (read('hd') === 'on') {
+    const keys = new Set((await cache.keys()).map(request => request.url));
+    hd = urls.every(url => keys.has(new URL(url, location.href).href));
+    refresh();
+  }
+  // No image bytes or object URLs are needed while configuring a ride.
+  let loaded;
+  return async () => {
+    if (!hd) return null;
+    if (loaded) return loaded;
+    const maps = await Promise.all(urls.map(url => cache.match(url)));
+    if (!maps.every(Boolean)) {
+      hd = false;
+      refresh();
+      return null;
+    }
+    const entries = await Promise.all(maps.map(async (response,i) =>
+      [pack[i][0], URL.createObjectURL(await response.blob())]));
+    return loaded = Object.fromEntries(entries);
+  };
 }

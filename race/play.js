@@ -1,5 +1,4 @@
-import {chart,cipressa,church,sanremo,foot,summit,aurelia,warning} from './poggio.js';
-import {replay,results} from './results.js';
+let replay,results;
 import {radio} from './broadcast.js';
 import {soundtrack} from './sound.js';
 const audio=soundtrack();
@@ -7,13 +6,23 @@ let report;
 import {orders,order} from './tactics.js';
 import {nameplates} from './names.js';
 import {t,languages,decimal} from './language.js';
-import {conditions} from './weather.js';
 import {controller} from './controls.js';
-import {paris,ronde} from './events.js';
-import {modes,Race} from './sim.js';
 import {runIn,bell} from './velodrome.js';
-let event=paris, {teams,field,trace}=event;
-import {display} from './view.js';
+let chart,church,summit,aurelia,warning,conditions,Race;
+const data=typeof __RACE_MENU__!=='undefined'?__RACE_MENU__:(await import('./catalog.js')).catalog();
+const {foot,cipressa}=data;
+for(const entry of data.races){
+ let index=0;
+ entry.field=entry.teams.flatMap(team=>team.riders.map(([bib,name])=>{
+  const [stones,climb,stamina,kick]=entry.ratings[index++];
+  return {bib,name,team,stones,climb,stamina,kick};
+ }));
+}
+let [paris,ronde,sanremo]=data.races;
+let modes=data.modes.map(([name,start,i])=>[name,start,,,data.races[i]]);
+let event=paris, {teams,field}=event,trace;
+
+
 
 const $=id=>document.getElementById(id);
 const keys=new Set();
@@ -56,7 +65,7 @@ function continueRide(){
  });
  race.results=race.pack.filter(r=>r.done).sort((a,b)=>a.done-b.done);
 }
-$('continue').onclick=continueRide;
+$('continue').onclick=()=>launch(continueRide);
 addEventListener('pagehide',()=>{if(playing)checkpoint()});
 function fill(id,items){$(id).replaceChildren(...items.map(([name,value])=>new Option(name,value)))}
 const durations=['4–5 min','1–2 min','6 min','5 min','12–15 min',t('6–8 hours'),'7 min','2 min','10–13 min','11–14 min','34–40 min','69–80 min'];
@@ -87,28 +96,30 @@ function choose(){
  $('routeName').textContent=f?t('Antwerp to Oudenaarde  ·  270.8 km  ·  17 climbs'):t('Compiègne to Roubaix  ·  259.7 km  ·  29 sectors');
  $('count').textContent=t('Place / ')+field.length;
  $('caption').innerHTML=f?'<small class="gold">'+t('Climb 16')+'</small>Oude Kwaremont':'<small class="gold">'+t('Sector 19')+' / ★★★★★</small>Trouée d’Arenberg';
- $('menu').classList.toggle('italia',event===sanremo);
+ $('menu').dataset.region=event===sanremo?'italy':f?'flanders':'france';
  $('relief').hidden=event!==sanremo;
  if(event===sanremo){
   $('edition').textContent='Milano–Sanremo  /  16.03.2024';
   $('title').textContent='SANREMO';
   const from=modes[$('mode').value][1];
-  trace=chart(from);
+
   $('routeName').textContent=t(from===foot?'Poggio to Via Roma · 9.3 km · 136 m climb':from===cipressa?'Cipressa to Via Roma · 27.3 km · 2 climbs':'Laigueglia to Via Roma · 54.5 km · 5 climbs');
   $('caption').innerHTML='<small class="gold">Liguria   /   160 m</small>Poggio di Sanremo';
+  if(chart){
+  trace=chart(from);
   const points=trace.map(([x,y])=>[x,2+y*.24].join(',')).join(' ');
   $('ridge').setAttribute('points',points);
   $('area').setAttribute('points','0,44 '+points+' 465,44');
+  }
  }
  fill('team',teams.map((t,i)=>[t.name+(t.world?'':'  ·  ProTeam'),i]));
  const rider=field.find(r=>r.name===previous)||field[0];
  $('team').value=teams.indexOf(rider.team);riders();$('rider').value=rider.bib;ratings();
  $('map').setAttribute('viewBox',event===sanremo?'-20 -10 505 200':f?'-40 -40 610 400':'-25 -20 550 1420');
- $('trace').setAttribute('points',trace.map(p=>p.join(',')).join(' '));
+ if(trace)$('trace').setAttribute('points',trace.map(p=>p.join(',')).join(' '));
 }
 choose();
-$('mode').onchange=()=>{const old=event;choose();if(old!==event)preview();else continuation()};
-$('trace').setAttribute('points',trace.map(p=>p.join(',')).join(' '));
+$('mode').onchange=()=>{choose();continuation()};
 const difficultyName=value=>t(value==='easy'?'Easy':'Medium');
 try{if(localStorage.getItem('roubaix-difficulty')==='easy')$('difficulty').value='easy'}catch{}
 $('difficulty').onchange=()=>{
@@ -120,21 +131,36 @@ function instructions(){
  $('note').textContent=$('assist').checked?t('Steer into a gap, then hold Sprint to pass. Follow another rider to save energy.'):t('Hold Y, R2 or W to pedal while steering. Release to coast.');
 }
 $('assist').onchange=instructions;
-$('quality').onchange=()=>{preview();$('quality').focus()};
-$('weather').onchange=()=>{preview();$('weather').focus()};
+for(const tab of document.querySelectorAll('#sections button')){
+ tab.onclick=()=>{
+  for(const button of document.querySelectorAll('#sections button')){
+   const active=tab===button;
+   button.setAttribute('aria-pressed',String(active));
+   $(button.getAttribute('aria-controls')).hidden=!active;
+  }
+ };
+}
+for(const id of ['quality','resolution']){
+ const key='roubaix-pwa-'+(id==='quality'?'graphics':id);
+ try{
+  const value=localStorage.getItem(key);
+  if([...$(id).options].some(o=>o.value===value))$(id).value=value;
+ }catch{}
+ $(id).addEventListener('change',()=>{try{localStorage.setItem(key,$(id).value)}catch{}});
+}
 function graphics(r){
  const value=$('quality').value;
+ r.resolution=+$('resolution').value;
  r.extreme=value==='extreme';
  r.ultra=r.extreme||value==='ultra';
  r.handheld=value==='deck'||value==='plus';
  r.shadows=value==='plus';
 }
-function preview(){
+function showMenu(){
  audio.stop();
  playing=false;cancelAnimationFrame(frame);
  $('menu').hidden=false;$('hud').hidden=$('overlay').hidden=true;
- const demo=event===sanremo?new Race(['Poggio',281520,288000,1,sanremo],111):event===paris?new Race(['Arenberg',164660,165100,1],21):new Race(['Oude Kwaremont',251970,252300,1,ronde],131);
- graphics(demo);demo.weather=$('weather').value;render(demo,-1);instructions();
+ instructions();
  $('mode').focus({preventScroll:true});
  continuation();
 }
@@ -162,6 +188,7 @@ function resume(){
 }
 function pause(){
  if(!race||!playing)return;
+ $('loading').hidden=true;
  checkpoint();playing=false;keys.clear();cancelAnimationFrame(frame);
  const p=race.player,done=p.done;
  $('pausePage').classList.toggle('finished',!!done);
@@ -179,7 +206,7 @@ function pause(){
  $(done?($('replay').hidden?'openPhoto':'replay'):'resume').focus({preventScroll:true});
  $('pausePage').scrollTop=0;
 }
-$('start').onclick=$('restart').onclick=start;$('resume').onclick=resume;$('quit').onclick=preview;
+$('start').onclick=()=>launch(start);$('restart').onclick=start;$('resume').onclick=resume;$('quit').onclick=showMenu;
 $('pause').onclick=pause;
 $('replay').onclick=()=>replay($,render,race,view);
 $('mute').onclick=()=>{
@@ -395,11 +422,30 @@ function loop(t){
  while(dt>1e-6){const step=Math.min(dt,.04);race.tick(step,input);dt-=step}
  if((race.course.start===0||event===sanremo)&&race.time-savedAt>=15)checkpoint();
  hud(input);render(race,view);
+ if(!$('loading').hidden)$('loading').hidden=true;
  if(race.player.done)pause();else frame=requestAnimationFrame(loop);
 }
-try{
- render=display(document.querySelector('canvas'),nameplates($('names')));preview();
-}catch(e){
- $('error').hidden=false;$('error').textContent=t('Unable to start 3D. Open in a WebGL-enabled browser. ')+e.message;
- throw e;
+showMenu();
+async function launch(begin){
+ if($('menu').inert)return;
+ $('menu').inert=true;
+ $('loading').hidden=false;
+ $('error').hidden=true;
+ try{
+  const [engine,pack]=await Promise.all([import('./engine.js'),window.roubaixPack?.()]);
+  await engine.loadTextures(pack);
+  if(!Race){
+   ({results,replay,chart,church,summit,aurelia,warning,conditions,Race,paris,ronde,sanremo,modes}=engine);
+   choose();
+  }
+  if(!render)render=engine.display(document.querySelector('canvas'),nameplates($('names')));
+  begin();
+ }catch(e){
+  $('error').hidden=false;
+  $('error').textContent=t('Unable to start 3D. Open in a WebGL-enabled browser. ')+e.message;
+  console.error(e);
+ }finally{
+  if(!playing)$('loading').hidden=true;
+  $('menu').inert=false;
+ }
 }

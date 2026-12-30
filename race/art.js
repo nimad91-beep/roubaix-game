@@ -78,11 +78,21 @@ import swellData from './maps/swellData.js';
 import cyclists from './maps/cyclists.js';
 import spectators from './maps/spectators.js';
 const source={cyclists,spectators,trail,trailN,wildwood,wildwoodN,herbs,swellData,cafe,bay,cliff,cliffN,grassRock,grassRockN,italyfacade,italyleaves,italystone,italystoneN,italycrag,italycragN,...surfaces,canopy,hedgerow,day,farm_furrows,farm_furrowsN,farm_soil,farm_soilN,leafy_grass,leafy_grassN,sparse_grass,sparse_grassN,withered_grass,withered_grassN,grove,supporters,pave,relief,grass,wall,roof,bark,depth,tarmac,sky,earth};
-export const desktopMaps=typeof __HD_MAPS__ !== 'undefined' && __HD_MAPS__;
+export let desktopMaps=typeof __HD_MAPS__ !== 'undefined' && __HD_MAPS__;
 const photos={};
-await Promise.all(Object.entries(source).map(async ([name,url])=>{
- const im=new Image();im.src=url;await im.decode();photos[name]=im;
-}));
+let activePack;
+export async function loadTextures(pack=null){
+ if(activePack===pack)return;
+ const changes=activePack===undefined?{...source,...pack}:pack||
+  Object.fromEntries(Object.keys(activePack).map(key=>[key,source[key]]));
+ const images=await Promise.all(Object.entries(changes).map(async ([name,url])=>{
+  const im=new Image();im.src=url;await im.decode();return [name,im];
+ }));
+ Object.assign(photos,Object.fromEntries(images));
+ delete photos.coverage;
+ activePack=pack;
+ desktopMaps=!!pack||(typeof __HD_MAPS__ !== 'undefined' && __HD_MAPS__);
+}
 // Bake coverage before generating the mip chain. The botanical atlas
 // contains a pale photographic matte between fine stems. With ordinary
 // RGBA averaging the edges become opaque white clumps at riding distance.

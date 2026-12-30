@@ -168,7 +168,7 @@ export function display(canvas,labels){
  const camera=new T.PerspectiveCamera(54,1,.09,500);
  function resize(){
   camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);
-  if(lastRace)render(lastRace,lastView);
+  if(lastRace&&document.getElementById('menu')?.hidden!==false)render(lastRace,lastView);
  }
  resize();addEventListener('resize',resize);
  let scene,world,draw,traffic,celebrate,sun,course,light;
@@ -208,7 +208,9 @@ export function display(canvas,labels){
   lastRace=race;lastView=view;
   const compact=race.handheld&&typeof view!=='object';
   // Render desktop pixels at native resolution, including 4K on high-DPI displays.
-  const ratio=compact?Math.min(.83,1080/innerWidth):race.ultra?
+  // Set the internal buffer height, keeping the browser's aspect and native HUD.
+  const limit=renderer.capabilities.maxTextureSize/Math.max(innerWidth,innerHeight);
+  const ratio=race.resolution?Math.min(limit,race.resolution/innerHeight):compact?Math.min(.83,1080/innerWidth):race.ultra?
    Math.min(window.devicePixelRatio,Math.max(1,4096/Math.max(innerWidth,innerHeight))):Math.min(window.devicePixelRatio,1.55);
   if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);
   if(course!==race.course||extreme!==!!race.extreme)setup(race.course,race.extreme);

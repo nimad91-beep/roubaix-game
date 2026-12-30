@@ -1,4 +1,8 @@
 const da={
+ 'Textures':'Teksturer',
+ 'Race':'Løb','Setup':'Opsætning','Resolution':'Opløsning','Auto · by preset':'Auto · efter grafikvalg',
+ 'The picture scales to fit your screen. Menus stay sharp.':'Billedet tilpasses din skærm. Menuerne forbliver skarpe.',
+ 'Loading race…':'Indlæser løb…',
  ' left':' tilbage','Podium ceremony':'Præmieoverrækkelse',
  'Cipressa to Via Roma · 27.3 km · 2 climbs':'Cipressa til Via Roma · 27,3 km · 2 stigninger',
  'Laigueglia to Via Roma · 54.5 km · 5 climbs':'Laigueglia til Via Roma · 54,5 km · 5 stigninger',

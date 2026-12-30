@@ -2,9 +2,13 @@
 
 Open the published game once while online. Wait for **Ready offline** at the bottom of the race menu. On desktop Chrome or Edge, choose **Install** when offered, or install from the browser menu. Browser support varies. Use a regular profile with hardware acceleration, WebGL 2 and site storage enabled.
 
+## Start screen
+
+Choose a course, team and rider in **Race**. Set difficulty, weather, tyres, pressure, failures, sound and pedal assistance in **Setup**. Choose **Start race** from any tab or continue an existing save. The menu uses a small roster compiled from the game data. The service worker caches the race modules in the background. The game loads those modules and prepares the 3D scene when you start or continue.
+
 ## Graphics and storage
 
-The initial game uses Portable textures. Screens up to 1280 CSS pixels wide start on Handheld. Larger screens start on Desktop Extreme. Change Graphics for your GPU. The app remembers your choice. Select **Use HD** for all 27 original high-resolution maps (about 70 MB). The game reloads with the downloaded textures. Choose **Use Portable** to reduce graphics memory use. Both packs stay available offline until site data is evicted or cleared. Browser saves remain local to the same device, profile and site. Clearing site data also deletes saves.
+The initial game uses Portable textures. Screens up to 1280 CSS pixels wide start on Handheld. Larger screens start on Desktop Extreme. In **Graphics**, Auto follows the selected preset. Fixed resolutions set the height of the 3D image in pixels and retain the window aspect ratio, subject to GPU limits. At 1280 × 800, choose 800p for full resolution or 540p for lower GPU load. Text and controls stay at browser resolution. The app remembers resolution and graphics quality. Select **Use HD** for all 27 original high-resolution maps (about 70 MB). The texture choice takes effect on the next race without reloading the menu. Choose **Use Portable** to reduce graphics memory use. Both packs stay available offline until site data is evicted or cleared. Browser saves remain local to the same device, profile and site. Clearing site data also deletes saves.
 
 On Steam Deck, open Chrome in Desktop Mode, visit the site, and select Handheld or Handheld + shadows. Add Chrome as a non-Steam game and name the shortcut Roubaix. For Flatpak Chrome keep the existing Steam launch options and append the following after any existing @@ marker.
 
@@ -32,4 +36,4 @@ python scripts/test-pwa.py http://127.0.0.1:8111/pages/
 
 For release, copy the contents of builds/pages/ (including .nojekyll and desktop/) to the root of the gh-pages branch. Keep index.html, sw.js and the assets together in one commit. Use the existing GitHub Pages branch deployment. The standalone HTML build commands in FINALE.md still work. The PWA replaces the older Pages packaging step. Opening index.html via file URLs cannot install the app.
 
-Each build pins the HTML, manifest and icons by digest. An update waits for all game windows to close. When the menu announces an update, save your race, close all tabs and installed app windows, then reopen. A missing or changed HD pack falls back to Portable. Select Use HD to fetch missing maps. The worker only serves this app's named files within its directory.
+Each build pins the HTML, JavaScript modules, manifest and icons by digest. An update waits for all game windows to close. When the menu announces an update, save your race, close all tabs and installed app windows, then reopen. A missing or changed HD pack falls back to Portable. Select Use HD to fetch missing maps. The worker only serves this app's named files within its directory.

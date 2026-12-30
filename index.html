@@ -211,32 +211,184 @@ button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3
  .finished #detail{margin:6px 0}
 }
 @media(prefers-reduced-motion:reduce){#podium div,#podium .cup{animation:none}#podium .foil{display:none}}
+/* Race programme */
+#menu{display:block;background:#101e29;color:#f6f1e4;padding:0;--accent:#ffcb46;--line:#364651}
+#menu main{width:100%;margin:auto;text-shadow:none}
+#mast,.programme{width:min(89%,1320px);margin:auto}
+#mast{height:clamp(54px,8vh,82px);gap:18px}
+#mast strong{font:italic 1000 26px/1 Arial;letter-spacing:-1.6px;margin-right:auto}
+#mast strong:before{content:"";display:inline-block;width:25px;height:15px;margin-right:8px;transform:skewX(-25deg);background:repeating-linear-gradient(var(--accent) 0 3px,transparent 3px 6px)}
+#menu #language{margin:0;width:auto;border:0;background:transparent;color:#e3e7e7;font-size:14px}
+#mast output{font-size:13px;color:#b1ccce}
+#mast button{background:transparent;border:1px solid #8a9da8;padding:7px 14px;font-size:14px}
+#banner{position:relative;isolation:isolate;overflow:hidden;height:clamp(215px,min(30vw,42vh),540px);background:#f9edce;color:#102537}
+#print{position:absolute;height:100%;width:auto;right:0;bottom:0;z-index:-1}
+#menu[data-region=france] #print{filter:hue-rotate(15deg) saturate(.72)}
+#menu[data-region=flanders] #print{filter:sepia(.38)}
+#banner>div{width:89%;margin:auto;height:100%;display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
+#edition{color:#193849;font-size:clamp(11px,1vw,15px);letter-spacing:2px;display:flex;align-items:center;gap:12px}
+#edition:before{content:"";width:31px;height:19px;background:linear-gradient(90deg,#0b945f 33%,#fff 33% 66%,#e84031 66%);box-shadow:0 0 0 1px #132a3320}
+[data-region=france] #edition:before{background:linear-gradient(90deg,#22559a 33%,white 33% 66%,#d63c36 66%)}
+[data-region=flanders] #edition:before{background:linear-gradient(90deg,#151b22 33%,#ffd237 33% 66%,#d63c36 66%)}
+#menu #title{font:italic 1000 clamp(58px,min(9.1vw,14vh),127px)/.98 Arial;letter-spacing:-.08em;margin:.1em 0;transform:scaleX(.88);transform-origin:left}
+#menu #routeName{color:#193749;font-size:clamp(14px,1.28vw,19px);font-weight:bold;margin:0}
+#sections{display:flex;gap:clamp(20px,3vw,54px);border-bottom:1px solid var(--line);margin-bottom:clamp(16px,3vh,36px)}
+#sections button{color:#abc0c9;background:none;padding:clamp(15px,2.7vh,32px) 0;border-radius:0;font:700 17px Arial;border-bottom:3px solid transparent}
+#sections button[aria-pressed=true]{color:var(--accent);border-color:currentColor}
+#menu :focus-visible{outline:2px solid #ffcb46;outline-offset:3px}
+#menu label{font-size:12px;line-height:1.35;color:#adc0ca;letter-spacing:1.4px}
+#menu select{background:#1d303e;border:1px solid #455863;padding:13px 10px;margin:9px 0 0;border-radius:6px;min-width:0;text-overflow:ellipsis}
+#menu select:hover{border-color:#9bb0ba}
+#menu .fields{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:16px 22px;align-items:start}
+#menu .fields>div{min-width:0}
+#menu #ratings{font-size:13px;color:#eddfbd;flex-wrap:wrap;gap:4px 14px;margin-top:12px}
+#menu .fields p,#menu #note,#menuPad{font-size:13px;color:#b7c8cf;line-height:1.45;margin:8px 0 0}
+#menu .toggle,#menu #assistLabel{display:flex;font-size:15px;letter-spacing:0;text-transform:none;color:#f9f4e3;margin:0;gap:10px}
+#menu #tuning{grid-template-columns:repeat(4,1fr)}
+#menu #tuning .toggles{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:15px 32px}
+#menu #balance{grid-column:1/-1;margin:0}
+#menu #appMenu{border:0;padding:0;display:block}
+#menu #textures{width:100%;margin-top:9px;padding:13px 8px;font-size:16px;background:#1d303e;border:1px solid #647c84;color:var(--accent)}
+#menu .fields{min-height:110px}
+#menu footer{display:flex;align-items:center;gap:18px;margin:clamp(16px,3vh,32px) 0;padding-top:clamp(14px,2.6vh,32px);border-top:1px solid var(--line)}
+#menu footer>div{margin-right:auto;max-width:48%}
+#menu #note{margin:0;color:#e5e9e9;font-size:14px}
+#menu #start{background:var(--accent);font-size:20px;align-items:center;width:clamp(202px,23vw,300px);padding:15px 22px;flex-shrink:0}
+#start span{font-size:28px;line-height:1}
+#menu #start:hover{background:#ffde81}
+#menu #continue{font-size:14px;background:#263f4c}
+#loading{position:fixed;inset:0;display:grid;place-content:center;background:#101e29eb;color:#ffcb46;font:bold italic 32px Arial;z-index:10}
+#loading:after{content:"";height:4px;margin-top:15px;background:linear-gradient(90deg,#ffcb4600,#ffcb46,#ffcb4600);background-size:50% 100%;background-repeat:no-repeat;animation:ride 1s linear infinite}
+@keyframes ride{from{background-position:-100%}to{background-position:200%}}
+@media(max-height:700px){#banner{height:min(33vh,30vw)}#menu #title{font-size:min(10vh,8vw)}#menu footer{margin:10px 0;padding:12px 0}#sections button{padding:10px 0}#sections{margin-bottom:12px}#menu .fields{min-height:86px}#menu select{padding-block:8px}}
+
+@media(max-width:900px){#mast,.programme,#banner>div{width:93%}#menu .fields{gap:14px}#menu select{font-size:14px}#menu footer{flex-wrap:wrap}#menu footer>div{max-width:52%}}
+@media(max-width:720px){
+ #mast{gap:5px;height:54px}#mast strong{font-size:20px}#mast strong:before{width:14px;height:12px}
+ #mast output{font-size:11px;max-width:95px}#menu #language{font-size:12px;padding:4px}
+ #mast button{padding:6px;font-size:12px}
+ #banner{height:clamp(194px,50vw,265px)}
+ #print{height:auto;width:104%;right:0;mask-image:linear-gradient(transparent,#000 15%)}
+ #banner>div{justify-content:flex-start;padding-top:15px}
+ #menu #title{font-size:10vw;margin:.15em 0}
+ #edition{font-size:10px;letter-spacing:1px}#edition:before{width:23px;height:14px}
+ #menu #routeName{max-width:43%;font-size:12px}
+ #sections{gap:26px;margin-bottom:16px}#sections button{font-size:15px;padding:14px 0}
+ #menu .fields,#menu #tuning{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #entry>div:first-child,#displayOptions>div:last-child{grid-column:1/-1}
+ #menu footer{gap:12px}#menu footer>div{max-width:none;order:3}#menu #start,#menu #continue{width:100%}
+ #menu #ratings{font-size:11px;gap:4px 8px}
+ #menu #menuPad{display:none}
+}
 </style>
 </head>
 <body>
 <canvas></canvas>
 <section id="menu"><main>
-<div id="mast"><small id="edition" class="gold">Paris–Roubaix &nbsp; / &nbsp; 07 April 2024</small><select id="language" aria-label="Language / Sprog"><option value="en">English</option><option value="da">Dansk</option></select></div>
-<h1 id="title">ROUBAIX</h1>
-<p id="routeName">Compiègne to Roubaix &nbsp; · &nbsp; 259.7 km &nbsp; · &nbsp; 29 sectors</p>
-<label for="mode">Choose your race</label><select id="mode"></select>
-<label for="team">Team</label><select id="team"></select>
-<label for="rider">Rider</label><select id="rider"></select>
-<div id="ratings"></div>
-<div class="difficultySetting"><div><label for="difficulty">Difficulty</label>
-<select id="difficulty" aria-describedby="balance"><option value="easy">Easy</option><option value="medium" selected>Medium</option></select></div>
-<p id="balance" aria-live="polite"></p></div>
-<div class="choices"><div><label for="weather">Weather</label>
-<select id="weather"><option value="dynamic">Changing skies</option><option value="dusk">Golden hour</option><option value="day">Morning to sunset</option><option value="sun">Sunny and dry</option><option value="cloudy">Overcast</option><option value="rain">Heavy rain</option><option value="morning">Morning sun</option><option value="gold">Sun after rain</option></select></div>
-<div><label for="quality">Graphics</label><select id="quality"><option value="extreme">Desktop Extreme</option><option value="ultra">Desktop Ultra</option><option value="full">Full detail</option><option value="plus">Handheld + shadows</option><option value="deck">Handheld</option></select></div></div>
-<div class="bikeSetup"><div><label for="tyres">Tyres</label><select id="tyres"><option>28 mm</option><option selected>32 mm</option><option>36 mm</option></select></div>
-<div><label for="psi">Pressure</label><select id="psi"><option>3 bar</option><option selected>4 bar</option><option>5 bar</option></select></div>
-<label class="toggle"><input id="failures" type="checkbox"> Mechanical failures</label></div>
-<div class="rideOptions"><label class="toggle"><input id="sound" type="checkbox" checked> Race sound</label><label id="assistLabel"><input type="checkbox" id="assist" checked> Help me pedal and follow wheels</label></div>
-<button id="start" class="primary">Start race <span>→</span></button>
-<button id="continue" hidden style="margin-top:8px;width:100%"></button>
-<div id="menuPad">D-pad ↑ ↓ to move · ← → to change · A to select · Menu to start</div><p id="note">Loading the course…</p>
-</main><div id="caption"><small class="gold">Sector 19 &nbsp; / &nbsp; ★★★★★</small>Trouée d’Arenberg</div></section>
+<div id="mast"><strong>ROUBAIX</strong><!-- install --><select id="language" aria-label="Language / Sprog"><option value="en">English</option><option value="da">Dansk</option></select></div>
+<div id="banner">
+<svg id="print" width="1200" height="360" viewBox="0 0 1200 360" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+<defs>
+ <linearGradient id="skyInk" x2="0" y2="1"><stop stop-color="#7bc4c8"/><stop offset=".74" stop-color="#fbe6b2"/></linearGradient>
+ <linearGradient id="paper"><stop stop-color="#f9edce"/><stop offset=".37" stop-color="#faeccd" stop-opacity=".91"/><stop offset=".54" stop-color="#ffeece" stop-opacity="0"/></linearGradient>
+ <g id="tree"><path d="M0 0Q-16 -23 -1 -98Q13 -21 3 -6L3 6H0Z"/></g>
+ <g id="wheel" stroke="#102435" fill="none">
+  <circle r="50" stroke-width="6"/><circle r="46" stroke="#eee1c0" stroke-width="1.5"/>
+  <g stroke-width=".8" opacity=".8"><path id="spoke" d="M-47 0H47M0 -47V47M-33 -33L33 33M-33 33L33 -33"/>
+  <use href="#spoke" transform="rotate(15)"/><use href="#spoke" transform="rotate(30)"/></g>
+  <circle r="5" fill="#152636"/>
+ </g>
+ <g id="racer" stroke-linecap="round" stroke-linejoin="round">
+  <use href="#wheel" x="55" y="185"/><use href="#wheel" x="213" y="185"/>
+  <path d="M89 81L123 139 145 179" fill="none" stroke="#633733" stroke-width="17"/>
+  <path d="M133 176L163 184 160 190 135 187Z" fill="#152636"/>
+  <path d="M55 185L122 192 55 178" stroke="#182233" stroke-width="2" fill="none"/>
+  <path d="M55 185L101 113 184 109 189 129 121 187 55 185 101 113 121 187M101 113L95 92M213 185L188 128 181 99 205 92Q225 105 205 116" fill="none" stroke="#102335" stroke-width="6"/>
+  <path d="M55 185L101 113 184 109M188 129L121 187 100 113M213 185L191 134" stroke="#f65433" stroke-width="4" fill="none"/>
+  <path d="M179 133L134 173" stroke="#ffe6aa" stroke-width="2"/>
+  <circle cx="121" cy="187" r="13" stroke="#122634" stroke-width="5" fill="none"/>
+  <path d="M95 189L148 183M74 91H111" stroke="#142334" stroke-width="6"/>
+  <path d="M131 110Q159 111 149 130L109 177 102 192 90 186 108 150 126 130 111 123Z" fill="#d77849"/>
+  <path d="M129 112L143 122 131 134 107 123Z" fill="#893e2d"/>
+  <path d="M114 159L102 187 90 184 104 154Z" fill="#fff1d2"/>
+  <path d="M91 181L105 188 118 193 116 198 88 194Z" fill="#102536"/>
+  <path d="M154 38L178 75 213 93" stroke="#874638" stroke-width="14" fill="none"/>
+  <path d="M82 55Q59 80 90 94L126 126 144 106 110 75 119 61Z" fill="#0c2536"/>
+  <path d="M93 70Q86 78 100 84L137 111 143 105 110 75Z" fill="#204357"/>
+  <path d="M115 116L131 96" stroke="#f9e9bd" stroke-width="3"/>
+  <path d="M164 39L189 12 211 26 205 43 207 49 201 49 195 58 179 49 166 57Z" fill="#d77d4e"/>
+  <path d="M177 31L183 44 194 51 176 49 161 39Z" fill="#763732"/>
+  <path d="M173 34Q155 8 190 3Q212 1 221 24L196 27 182 38Z" fill="#112639"/>
+  <path d="M171 15Q197 -7 219 21L192 21Z" fill="currentColor"/>
+  <path d="M184 10L207 17M179 19L193 23" stroke="#153040" stroke-width="3"/>
+  <path d="M185 32L212 30 205 40 197 39Z" fill="#14273a"/>
+  <path d="M77 62Q97 40 150 29L171 30 184 46Q167 61 138 64L110 77Z" fill="currentColor"/>
+  <path d="M79 61L101 46 109 72 102 75Z" fill="#fcf1d8"/>
+  <path d="M88 61L92 66M94 57L98 64" stroke="#163349" stroke-width="3"/>
+  <path d="M114 73L154 51 142 44 175 43 159 60Z" fill="#0f293a" opacity=".3"/>
+  <path d="M169 59L177 83 209 94" fill="none" stroke="#db7447" stroke-width="13"/>
+  <path d="M175 69L181 81 206 90" fill="none" stroke="#ffaf66" stroke-width="5"/>
+  <path d="M153 43Q163 23 174 38L181 63 161 69Z" fill="currentColor"/>
+  <path d="M161 67L180 61" stroke="#102539" stroke-width="5"/>
+  <path d="M207 86L220 93 214 103 201 97Z" fill="#112636"/>
+ </g>
+</defs>
+<path fill="url(#skyInk)" d="M0 0H1200V360H0Z"/>
+<circle cx="909" cy="147" r="125" fill="#fff2b6"/>
+<path fill="#fff2ce" d="M614 85L734 66 805 80 966 85ZM1008 114L1121 97 1200 99V115ZM481 117L680 104 785 117Z"/>
+<path fill="#6397a2" d="M0 180L387 158 454 174 542 123 567 131 643 93 689 137 750 119 821 151 868 135 913 157 1058 90 1074 94 1187 40 1200 43V290H0Z"/>
+<path fill="#426d81" d="M700 240L843 197 901 203 1036 138 1111 128 1200 83V290H700ZM400 212L541 155 592 165 661 139 757 185 797 212Z"/>
+<path fill="#4a9fa9" d="M0 203H1200V320H0Z"/>
+<path fill="#ffe5ab" d="M544 217H1000L746 222ZM686 233H939L868 239ZM522 247H810L607 253Z"/>
+<path fill="#255464" d="M916 239L1028 183 1079 170 1132 121 1200 118V281L989 258Z"/>
+<g fill="#183c4a">
+<use href="#tree" transform="translate(1135 235) scale(1.45)"/><use href="#tree" transform="translate(1176 234) scale(1.96)"/>
+<use href="#tree" transform="translate(1107 239) scale(.93)"/><use href="#tree" transform="translate(581 253) scale(1.14)"/><use href="#tree" transform="translate(558 248) scale(.8)"/>
+</g>
+<path fill="#153445" d="M0 290L562 233 730 271 960 255 1200 210V360H0Z"/>
+<path fill="#ea9b55" d="M0 353L1200 260V360H0Z"/>
+<path fill="#ffe9ad" d="M0 356L1200 273V286L0 358Z"/>
+<path fill="#192d3a" d="M380 360L1200 293V360Z"/>
+<path fill="#eee2c3" d="M727 352L1085 323 1134 324 767 354Z"/>
+<g transform="rotate(-4 890 303)">
+<use href="#racer" transform="translate(540 128) scale(.77)" color="#f0ead4"/>
+<use href="#racer" transform="translate(639 88) scale(.96)" color="#df4931"/>
+<use href="#racer" transform="translate(802 31) scale(1.20)" color="#ffbf29"/>
+</g>
+<path fill="url(#paper)" d="M0 0H1200V360H0Z"/>
+</svg>
+
+<div><small id="edition"></small><h1 id="title">SANREMO</h1><p id="routeName"></p></div>
+</div>
+<div class="programme">
+<nav id="sections">
+<button aria-controls="entry" aria-pressed="true">Race</button>
+<button aria-controls="tuning" aria-pressed="false">Setup</button>
+<button aria-controls="displayOptions" aria-pressed="false">Graphics</button>
+</nav>
+<div class="fields" id="entry">
+<div><label for="mode">Choose your race</label><select id="mode"></select></div><div><label for="team">Team</label><select id="team"></select></div><div><label for="rider">Rider</label><select id="rider"></select><div id="ratings"></div></div>
+</div>
+<div class="fields" id="tuning" hidden>
+<div><label for="difficulty">Difficulty</label>
+<select id="difficulty" aria-describedby="balance"><option value="easy">Easy</option><option value="medium" selected>Medium</option></select></div><div><label for="weather">Weather</label>
+<select id="weather"><option value="dynamic">Changing skies</option><option value="dusk">Golden hour</option><option value="day">Morning to sunset</option><option value="sun">Sunny and dry</option><option value="cloudy">Overcast</option><option value="rain">Heavy rain</option><option value="morning">Morning sun</option><option value="gold">Sun after rain</option></select></div><div><label for="tyres">Tyres</label><select id="tyres"><option>28 mm</option><option selected>32 mm</option><option>36 mm</option></select></div><div><label for="psi">Pressure</label><select id="psi"><option>3 bar</option><option selected>4 bar</option><option>5 bar</option></select></div>
+<p id="balance" aria-live="polite"></p>
+<div class="toggles"><label id="assistLabel"><input type="checkbox" id="assist" checked> Help me pedal and follow wheels</label><label class="toggle"><input id="failures" type="checkbox"> Mechanical failures</label><label class="toggle"><input id="sound" type="checkbox" checked> Race sound</label></div>
+</div>
+<div class="fields" id="displayOptions" hidden>
+<div><label for="quality">Graphics</label><select id="quality"><option value="extreme">Desktop Extreme</option><option value="ultra">Desktop Ultra</option><option value="full">Full detail</option><option value="plus">Handheld + shadows</option><option value="deck">Handheld</option></select></div>
+<div><label for="resolution">Resolution</label>
+<select id="resolution"><option value="0">Auto · by preset</option><option value="540">540p</option><option value="720">720p</option><option value="800">800p</option><option value="900">900p</option><option value="1080">1080p</option><option value="1440">1440p</option><option value="2160">2160p</option></select>
+<p>The picture scales to fit your screen. Menus stay sharp.</p></div>
+<!-- storage -->
+</div>
+<footer><div><p id="note">Loading the course…</p><div id="menuPad">D-pad ↑ ↓ to move · ← → to change · A to select · Menu to start</div></div>
+<button id="continue" hidden></button>
+<button id="start" class="primary">Start race <span>→</span></button></footer>
+</div>
+</main><div id="caption" hidden></div></section>
+<div id="loading" role="status" hidden>Loading race…</div>
 <section id="hud" hidden><div id="names" aria-hidden="true"></div>
 <div class="top">
 <div id="raceColumn"><div class="panel" id="road"><small id="distance"><b id="remaining"></b><span id="conditions"></span></small><div id="zone"></div><div class="bar"><i id="progress"></i></div><div id="splits"><span id="gap"></span><span id="sectorLeft"></span><span id="slope"></span></div><div id="relief" hidden><svg viewBox="0 0 465 44" width="100%" aria-label="Milano–Sanremo"><polygon id="area" fill="#56c6b439"/><polyline id="ridge" fill="none" stroke="#81e1cd" stroke-width="2.5"/><circle id="beacon" r="5" fill="#ffdd48" stroke="#091624" stroke-width="1.5"/></svg></div><div id="news" role="status" hidden><b>Race radio</b> <span id="call"></span></div></div>
