@@ -1,0 +1,35 @@
+# Roubaix v36 for GitHub Pages
+
+Open the published game once while online. Wait for **Ready offline** at the bottom of the race menu. On desktop Chrome or Edge, choose **Install** when offered, or install from the browser menu. Browser support varies. Use a regular profile with hardware acceleration, WebGL 2 and site storage enabled.
+
+## Graphics and storage
+
+The initial game uses Portable textures. Screens up to 1280 CSS pixels wide start on Handheld. Larger screens start on Desktop Extreme. Change Graphics for your GPU. The app remembers your choice. Select **Use HD** for all 27 original high-resolution maps (about 70 MB). The game reloads with the downloaded textures. Choose **Use Portable** to reduce graphics memory use. Both packs stay available offline until site data is evicted or cleared. Browser saves remain local to the same device, profile and site. Clearing site data also deletes saves.
+
+On Steam Deck, open Chrome in Desktop Mode, visit the site, and select Handheld or Handheld + shadows. Add Chrome as a non-Steam game and name the shortcut Roubaix. For Flatpak Chrome keep the existing Steam launch options and append the following after any existing @@ marker.
+
+```
+--app=https://nimad91-beep.github.io/roubaix-game/ --start-fullscreen
+```
+
+Use the same Chrome profile for setup and Gaming Mode. Choose a gamepad layout with trackpad mouse support. If Chrome cannot see the controller, grant the Flatpak read access to the Steam virtual controller or map the game's keyboard controls through Steam Input. Verify offline launch before travelling.
+
+## Build and publish
+
+From the source root with Node 22 or newer, run
+
+```sh
+npm install --no-save --package-lock=false three@0.160.0 esbuild@0.28.2
+node scripts/pwa.mjs
+python -m http.server 8111 --bind 127.0.0.1 --directory builds
+```
+
+Visit http://127.0.0.1:8111/pages/ or run the following in a second terminal with Python Playwright and system Chromium installed.
+
+```sh
+python scripts/test-pwa.py http://127.0.0.1:8111/pages/
+```
+
+For release, copy the contents of builds/pages/ (including .nojekyll and desktop/) to the root of the gh-pages branch. Keep index.html, sw.js and the assets together in one commit. Use the existing GitHub Pages branch deployment. The standalone HTML build commands in FINALE.md still work. The PWA replaces the older Pages packaging step. Opening index.html via file URLs cannot install the app.
+
+Each build pins the HTML, manifest and icons by digest. An update waits for all game windows to close. When the menu announces an update, save your race, close all tabs and installed app windows, then reopen. A missing or changed HD pack falls back to Portable. Select Use HD to fetch missing maps. The worker only serves this app's named files within its directory.

@@ -23,9 +23,20 @@ const packs={name:'desktop',setup(b){
   }
  });
 }};
+const pwa=process.argv.includes('--pwa');
+if(pwa&&!portable)throw Error('Use scripts/pwa.mjs');
+const webMaps={name:'optional-hd',setup(b){
+ b.onLoad({filter:/[/]race[/]art\.js$/},async({path})=>{
+  const js=await readFile(path,'utf8');
+  const contents=js.replace(/export const desktopMaps=.*?;/,
+   'const pack=await window.roubaixPack; export const desktopMaps=!!pack; if(pack)Object.assign(source,pack);');
+  if(contents===js)throw Error('Missing HD texture hook');
+  return {contents};
+ });
+}};
 const {outputFiles}=await build({
  entryPoints:['race/play.js'], bundle:true,format:'esm',target:'es2022',
- define:{__HD_MAPS__:String(!portable)},minify:true,legalComments:'inline',write:false,outfile:'game.js',plugins:portable?[]:[packs]
+ define:{__HD_MAPS__:String(!portable)},minify:true,legalComments:'inline',write:false,outfile:'game.js',plugins:pwa?[webMaps]:portable?[]:[packs]
 });
 const script=outputFiles[0].text.replaceAll('</script','<\\/script');
 const start=html.indexOf('<script type="importmap">');
