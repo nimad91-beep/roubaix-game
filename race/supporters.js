@@ -1,9 +1,11 @@
+import {listen,stroke} from './ringside.js';
+import {tifosi,raceWaves,passingWave} from './tifosi.js';
 import * as T from 'three';
 import {crowdFade,crowdReach} from './spring.js';
 
 const V=T.Vector3,UP=new V(0,1,0),{sin,cos,PI}=Math;
 const {clamp,smoothstep}=T.MathUtils;
-const jackets=[0x213241,0x353639,0x272932,0x7d2827,0x38545c,0x232e41,0x34363c,0x265792,0x44483c,0x403039,0xb82e23,0xe5b523,0x69716c,0xd1cdc2];
+const jackets=[0x213241,0x353639,0x272932,0x7d2827,0x38545c,0x232e41,0x34363c,0x265792,0x44483c,0x403039,0xb82e23,0xe5b523,0x69716c,0xd1cdc2,0x1d685b,0x85314a,0xe8522b,0x5276aa,0xac7339,0x89995b];
 const pants=[0x263244,0x323640,0x364459,0x1d212b,0x605445,0x48515a];
 const hairTones=[0x594f4b,0x49352c,0x463634,0x221b18,0x765540,0x736b65,0x65554b,0x44332b,0x76706a,0x3e302a,0x362a23,0x78553b,0x615448,0xb7afaa,0x392c27,0x3d2c20,0x553229,0x7d6146,0x7a6556,0x27231f];
 const skin=[0xc78e6a,0xb78060,0xe0aa88,0xe4b591,0xc38963];
@@ -17,7 +19,7 @@ const portraits=[
  [924,550,70,91],[1086,578,68,84],[1219,550,68,84],[1386,562,65,84]
 ];
 
-export function fanRow(at,s,l,k,y){
+export function fanRow(at,s,l,k,y,row=0,italy=false){
  // The seed belongs to this four-metre bay, independent of how many other
  // chunks are visible and in which direction the camera is facing.
  let seed=(Math.imul(Math.round(s*8),0x6c8e9cf5)^Math.imul(Math.round(l*40),0x29b3c65d))>>>0;
@@ -25,40 +27,47 @@ export function fanRow(at,s,l,k,y){
  const pick=a=>a[Math.floor(r()*a.length)];
  const out=[];
  for(let i=0;i<5;i++){
-  if(r()<.29)continue;
+  if(r()<(row===2?.32:row===1?.18:.125))continue;
   const d=s+(i-2)*.774+(r()-.5)*.215;
   const railGap=.29+r()*.167;
   const {pos,a}=at(d,l+k*railGap,y);
-  const style=pick(['clap','flag','clap','wave','pump','photo','phone','lean','lean','pockets','watch']);
+  const style=row?pick(['clap','cheer','cheer','phone','wave','pump','flag','watch','photo']):pick(['clap','flag','clap','wave','pump','photo','phone','lean','lean','pockets','watch']);
   const brim=r()<.66,coat=pick(jackets),portrait=pick(portraits),hair=hairTones[portraits.indexOf(portrait)];
   out.push({
-   d,k,pos,railGap,yaw:a+k*PI/2,
+   d,k,pos,row,italy,railGap,yaw:a+k*PI/2+(r()-.5)*(row?.61:.18),
    style,portrait,hair,brim,coat,jeans:pick(pants),hand:pick(skin),
-   hat:r()<.36?pick(jackets):0,scarf:r()<.38?pick([0x272932,0x115493,0xe0a225,0xc23320,0xdedbcf]):0,
-   size:.91+r()*.145,breadth:.882+.194*r(),phase:r()*6.28,rate:.73+.6*r(),
+   hat:r()<.46?pick(jackets):0,scarf:r()<.38?pick([0x272932,0x115493,0xe0a225,0xc23320,0xdedbcf]):0,
+   size:.886+r()*.199+.021*row,breadth:.846+.283*r(),phase:r()*6.28,rate:.73+.6*r(),
    lean:.073+r()*.13,delay:1.6-r()*4.6,side:r()<.5?1:-1
   });
+ }
+ if(row===0&&out.length&&Math.abs(Math.floor(s/4)+k*4)%11===1)out[0].style='bell';
+ if(row===1&&out.length){
+  const bay=(Math.round(s/4)+(k>0?5:0))%12;
+  if(bay===0||bay===7)out[0].style='banner';
+  if(bay===3)out[0].style='flare';
  }
  return out;
 }
 
 // Event time drives the entire pose, including which wheel a fan follows.
 // An orbit or a paused photo therefore evaluates exactly the same joints.
-export function fanPose(f,s,time){
+export function fanPose(f,s,time,pulse=0){
  const delta=f.d-s+f.delay;
- const reaction=1-smoothstep(Math.abs(delta),3,18);
+ const surge=Math.max(pulse*(f.style==='cheer'?1:.45),f.style==='cheer'?1-smoothstep(Math.abs(delta-2),2,12):0);
+ const reaction=Math.max(pulse,1-smoothstep(Math.abs(delta),3,18));
  const follow=f.k*Math.atan2(delta,3.8);
  const beat=time*f.rate*6.28+f.phase;
  const clap=.5+.5*cos(beat*2.75);
- const effort=.21+.79*reaction;
+ const effort=.15+.58*reaction+.27*pulse;
  return {
-  lean:(f.style==='pockets'?.04:f.lean)+(f.style==='lean'?.207:.068)*reaction+.022*sin(beat*.63),
+  lean:f.row?.064+.08*reaction+.03*sin(beat*.61):(f.style==='pockets'?.04:f.lean)+(f.style==='lean'?.207:.068)*reaction+.022*sin(beat*.63),
   yaw:.38*follow+.083*sin(f.phase),
   head:.66*follow+.064*sin(beat*.47)-.16*f.k,
-  rock:.026*effort*sin(beat*.68),
+  rock:(.036+.058*surge)*effort*sin(beat*.68),
   nod:.11+.045*effort*sin(beat*1.3),
-  bounce:effort*(.009+.009*cos(beat*1.42))+(f.style==='pump'?.039*effort*clap:0),
-  reach:.12+.88*reaction,
+  bounce:surge*.087*clap+effort*(.009+.009*cos(beat*1.42))+(f.style==='pump'?.039*effort*clap:0),
+  reach:.12+.88*reaction,surge,
   clap:.02+clap*(.048+.117*effort),
   wave:sin(beat*1.48),pump:sin(beat*1.72)
  };
@@ -168,31 +177,43 @@ function portraitBatch(supporters,capacity){
   [-.109,.025,.048,.047],[-.091,.055,.077,.022],[-.053,.081,.099,.009],
   [-.026,.087,.107,.005],[.009,.088,.109],[.041,.09,.11],[.093,.082,.093],
   [.122,.058,.068],[.138,.009,.017]
- ],16);
+ ],24);
+ // Model the nose bridge, brow, eye sockets and chin under the portrait.
+ const points=head.attributes.position;
+ for(let i=0;i<points.count;i++){
+  const x=points.getX(i),y=points.getY(i),z=points.getZ(i);
+  if(z<.052)continue;
+  const nose=.023*Math.exp(-x*x*3500-((y+.024)**2)*1320);
+  const brow=.005*Math.exp(-x*x*370-((y-.028)**2)*2200);
+  const eye=.006*Math.exp(-((Math.abs(x)-.038)**2)*2000-(y-.007)**2*2400);
+  points.setZ(i,z+nose+brow-eye);
+ }
+ head.computeVertexNormals();
  const faces=new T.InstancedBufferAttribute(new Float32Array(capacity*4),4);
  head.setAttribute('portrait',faces);
- const material=new T.MeshBasicMaterial({map:supporters});
+ const material=new T.MeshLambertMaterial({map:supporters});
  material.customProgramCacheKey=()=>'supporter-portrait';
  material.onBeforeCompile=shader=>{
   shader.vertexShader='attribute vec4 portrait; varying vec3 projectionUV;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
    #include <begin_vertex>
    vec2 st=vec2(.5+position.x*4.86,(.138-position.y)*3.95);
    vec2 card=(portrait.xy+portrait.zw*st)/vec2(1536.,1024.);
-   projectionUV=vec3(card.x,1.-card.y,smoothstep(.007,.062,position.z));
+   projectionUV=vec3(card.x,1.-card.y,smoothstep(-.018,.054,position.z));
   `);
   shader.fragmentShader='varying vec3 projectionUV;\n'+shader.fragmentShader
    .replace('#include <map_fragment>', '')
    .replace('#include <color_fragment>',`
     #include <color_fragment>
     vec4 print=texture2D(map,projectionUV.xy);
-    diffuseColor.rgb=mix(diffuseColor.rgb,print.rgb*.82,projectionUV.z*print.a);
+    diffuseColor.rgb=mix(diffuseColor.rgb,print.rgb*.97,projectionUV.z*print.a);
    `);
  };
  return {head,faces,material};
 }
 
 export function supporters(scene,images,air){
- const capacity=144,parts=[];
+ const show=tifosi(scene);
+ const capacity=352,parts=[];
  const cloth=new T.MeshLambertMaterial({vertexColors:true});
  const plain=new T.MeshLambertMaterial();
  const {head,faces,material}=portraitBatch(images.supporters,capacity);
@@ -225,11 +246,14 @@ export function supporters(scene,images,air){
  const shoe=batch(loft([[0,.054,.126,0,.6],[.028,.064,.148],[.063,.059,.127],[.106,.049,.078,-.027]],8),cloth,2);
  const face=batch(head,material,1,true);
  const cap=batch(loft([[.028,.096,.112,0,.6],[.038,.098,.117],[.053,.096,.111],[.102,.085,.094],[.129,.048,.054],[.142,.002,.006]],14),garment('cap',images));
+ const curls=batch(loft([[-.046,.072,.064,-.048,.58],[-.016,.087,.078,-.043,.76],[.044,.096,.091,-.025],[.102,.089,.092,-.008],[.13,.061,.067,-.006],[.148,.005,.005]],18,.042),cloth);
+ const pony=batch(new T.SphereGeometry(1,9,7),plain);
  const brim=batch(new T.SphereGeometry(1,10,5),plain);
  const collar=batch(loft([[-.06,.111,.111,0,.6],[-.027,.134,.119],[.006,.115,.118,0,.78],[.041,.124,.112],[.058,.081,.082,0,.71]],10,.039),garment('scarf',images));
  const sleeve=batch(loft([[-.19,.011,.011],[-.08,.056,.06],[.045,.072,.073],[.36,.068,.071],[.53,.056,.056,0,.77],[.65,.067,.067],[.87,.06,.062],[.968,.057,.058,0,.78],[1.02,.04,.04],[1.03,.023,.022,0,.6]],9,.065),garment('sleeve',images),4,true);
  const palms=batch(loft([[-.019,.024,.021],[.005,.034,.022],[.044,.045,.02],[.078,.042,.016],[.087,.031,.011]],8),cloth,2);
  const digit=batch(new T.SphereGeometry(1,5,4),plain,10);
+ const bell=batch(new T.CylinderGeometry(.036,.073,.135,8),new T.MeshStandardMaterial({roughness:.32,metalness:.43}));
  const props=batch(simple,plain,16);
  const phone=batch(new T.BoxGeometry(.083,.16,.015),plain);
  const lens=batch(new T.CylinderGeometry(.009,.009,.006,8),plain,2);
@@ -283,12 +307,16 @@ export function supporters(scene,images,air){
    faces.setXYZW(face.count,f.k>0?x+w:x,y,f.k>0?-w:w,h);
    place(face,f.hair,skull,p.set(0,0,0),angles(0,0,0));
    if(detail)for(const k of [-1,1])place(ears,hand,skull,p.set(k*.086,-.013,.002),angles(0,0,k*.105),.015,.031,.019);
+   if(!f.hat){
+    place(curls,f.hair,skull,p.set(0,0,0),angles(0,0,.065*m.wave));
+    if(f.phase<1.38)place(pony,f.hair,skull,p.set(0,-.061,-.127),angles(.32+.1*m.pump,0,.12*m.wave),.059,.137,.052);
+   }
    if(f.hat){
     place(cap,f.hat,skull,p.set(0,0,0),angles(0,0,0));
     if(f.brim)place(brim,f.hat,skull,p.set(0,.038,.113),angles(.065,0,0),.085,.009,.061);
    }
   }
-  const framing=.623+.023*m.wave;
+  const framing=.623+.023*m.wave+(f.row?.26*m.reach:0);
   if(style==='photo'){
    const y=.53+.235*m.reach+.013*m.wave;
    place(props,0x151619,trunk,p.set(0,y,.289),angles(0,0,0),.21,.14,.1);
@@ -305,20 +333,34 @@ export function supporters(scene,images,air){
    // Resting hands stay on the tube as the shoulders turn to follow a rider.
    wrist.z=(f.railGap/size+k*.206*sin(m.yaw))/cos(m.yaw);
    let tilt=PI*.56,turn=k*.18,roll=0,fist=false;
-   if(style==='clap'){
+   if(style==='bell'&&side===k){
+    const theta=stroke(f,air.elapsed.value)*PI*2;
+    const angle=.43*sin(theta)+.19;
+    wrist.set(k*.28,.69+.13*m.reach+.048*cos(theta),.44+.035*sin(theta));
+    tilt=.083;fist=true;
+    place(props,0x522a1a,trunk,p.copy(wrist),angles(angle,0,0),.035,.199,.034);
+    place(bell,0xe3aa45,trunk,p.copy(wrist).add(new V(0,-.138*cos(angle),-.138*sin(angle))),angles(angle,0,0));
+   }else if(style==='cheer'){
+    const lift=.56+.47*m.surge+.053*m.wave;
+    wrist.set(k*(.284+.061*m.pump),lift,.29-.16*m.surge);
+    tilt=.15;turn=-k*.4;roll=-k*(.42+.18*m.wave);fist=f.phase>3.1;
+   }else if(style==='clap'){
     wrist.set(k*m.clap,.442+.036*m.pump,.457);
     tilt=.056;turn=-k*PI/2;
    }else if(style==='photo'){
     wrist.set(k*.099,.49+.235*m.reach+.013*m.wave,k===1?.37:.291);
     tilt=.23;turn=-k*.78;
+   }else if((style==='banner'||style==='flare')&&side===k){
+    wrist.set(k*(.35+.091*m.wave),.82+.18*m.reach,.19);
+    tilt=.08;fist=true;
    }else if(style==='flag'&&side===k){
     wrist.set(k*(.31+.118*m.wave),.64+.24*m.reach,.342);
     tilt=.17;fist=true;
-    const a=-k*(.26+.26*m.wave),dx=-Math.sin(a),dy=Math.cos(a);
+    const a=-k*(.21+.21*m.wave),dx=-Math.sin(a),dy=Math.cos(a);
     place(props,0xddddcf,trunk,p.set(wrist.x+dx*.23,wrist.y+dy*.23,.342),angles(0,0,a),.017,.68,.017);
     for(let n=0;n<3;n++){
      const x=k*(n+.5)*.11;
-     place(props,(f.k>0?[0x1944af,0xffffff,0xdf2d3d]:[0x171718,0xffd126,0xe12a32])[n],trunk,
+     place(props,(f.italy&&f.phase>1.3?[0x009257,0xffffff,0xdf3132]:f.k>0?[0x1944af,0xffffff,0xdf2d3d]:[0x171718,0xffd126,0xe12a32])[n],trunk,
       p.set(wrist.x+dx*.446+x*dy,wrist.y+dy*.446-x*dx,.342+x*.19*m.pump),angles(0,-.19*m.pump,a),.116,.215,.012);
     }
    }else if(style==='phone'){
@@ -332,6 +374,7 @@ export function supporters(scene,images,air){
     tilt=.145;turn=k*.3;roll=fist?.14:-.39*m.wave;
    }
    const elbow=solveArm(shoulder,wrist,k);
+   if((style==='banner'||style==='flare')&&side===k)show.hold(f,m,trunk,wrist);
    bone(shoulder,elbow,trunk,coat,medium);bone(elbow,wrist,trunk,coat,medium);
    if(medium)continue;
    if(style==='pockets'||(style==='watch'&&side===k))continue;
@@ -346,7 +389,8 @@ export function supporters(scene,images,air){
    }
   }
  }
- return function update(chunks,s,cam){
+ return function update(chunks,s,cam,pack=[]){
+  const heads=raceWaves(pack);show.reset(air.elapsed.value);
   const compact=air.compact?.value,now=air.elapsed.value;
   for(const batch of parts)batch.count=0;
   const forward=cam.getWorldDirection(new V()),relative=new V();
@@ -370,9 +414,11 @@ export function supporters(scene,images,air){
     }
     const lap=group.userData.lap;
     const pass=lap?s+Math.round((f.d-s)/lap)*lap:s;
-    draw(f,fanPose(f,pass,now),dist<(compact?25:144));
+    const {focus,pulse}=passingWave(f,lap?[]:heads,pass);
+    draw(f,fanPose(f,focus,now,pulse),dist<(compact?25:144));
    }
   }
+  show.finish();
   for(const batch of parts){
    batch.visible=batch.count>0;
    if(!batch.visible)continue;
@@ -382,5 +428,6 @@ export function supporters(scene,images,air){
    }
   }
   faces.needsUpdate=true;
+  return listen(chunks,s,heads,now);
  };
 }

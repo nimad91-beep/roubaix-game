@@ -24,28 +24,66 @@ export function lightMask(){
  return tex;
 }
 
+// The same patch of sky is sampled from the camera, the road and each
+// rider. Reduce the world origin before adding small per-fragment offsets.
+export const cloudProjection=/* glsl */`
+ #ifndef RACE_CLOUDS
+ #define RACE_CLOUDS
+ uniform sampler2D cloudTexture;
+ uniform float cloudClock,cover,woods,cloudDetail;
+ uniform vec3 cloudSun;
+ float cloudAt(vec3 relative,vec3 ray){
+  vec2 ground=mod(cameraPosition.xz,1024.)+relative.xz;
+  float height=max(45.,410.-cameraPosition.y-relative.y);
+  vec2 uv=(ground+ray.xz*(height/max(.09,ray.y)))/512.;
+  uv+=cloudClock*vec2(.0043,-.00165);
+  float large=texture2D(cloudTexture,uv).r;
+  float fine=texture2D(cloudTexture,uv*4.+vec2(.29,.83)+cloudClock*.001).r;
+  return smoothstep(.49,.74,.78*large+.22*fine+.18*cover);
+ }
+ float throughCloud(vec3 relative){
+  float coverShadow=cloudAt(relative,cloudSun)*(.4+.26*cover);
+  if(woods>.001){
+   vec2 local=mod(cameraPosition.xz,16.)+relative.xz;
+   local-=(cameraPosition.y+relative.y)*cloudSun.xz/max(.16,cloudSun.y);
+   vec2 drift=.004*vec2(sin(cloudClock*1.6),cos(cloudClock*1.1));
+   float bough=texture2D(cloudTexture,local/16.+drift).r;
+   float twig=texture2D(cloudTexture,mat2(3.,4.,-4.,3.)*local/16.+drift).r;
+   float openSky=smoothstep(.43,.64,.61*bough+.39*twig);
+   coverShadow+=woods*(.75-.73*openSky)*(1.-coverShadow);
+  }
+  return 1.-coverShadow*(1.-cover);
+ }
+ #endif
+`;
+export function skyUniforms(air,images){
+ return {cloudClock:air.elapsed,cloudDetail:air.extreme,cover:air.skyMix,woods:air.woods,
+  cloudSun:air.sunRay,cloudTexture:{value:images.lightMask}};
+}
+
 // Project a shared layer of moving cloud shade on world geometry. Reconstruct
 // from view space so instancing and vertex displacement need no special case.
 // Reduce the large camera coordinate before adding the local fragment offset.
 export function sunlight(material,air,images){
+ if(material.userData.projectedSky)return material;
+ material.userData.projectedSky=true;
  const compile=material.onBeforeCompile,key=material.customProgramCacheKey();
  material.customProgramCacheKey=()=>key+'-sunlight';
  material.onBeforeCompile=shader=>{
   compile.call(material,shader);
-  Object.assign(shader.uniforms,{
-   cloudClock:air.elapsed,cover:air.skyMix,woods:air.woods,
-   cloudTexture:{value:images.lightMask}
-  });
-  shader.fragmentShader=`
-   uniform float cloudClock,cover,woods;
-   uniform sampler2D leafMask,cloudTexture;
-  `+shader.fragmentShader.replace('#include <opaque_fragment>',`
-   if(cover<.999){
+  Object.assign(shader.uniforms,skyUniforms(air,images));
+  shader.fragmentShader='#define PROJECT_SKY\n'+cloudProjection+shader.fragmentShader
+   .replace('#include <lights_fragment_begin>',`
+    float sunTransmission=cloudDetail>.5?throughCloud(-vViewPosition*mat3(viewMatrix)):1.;
+    float solarVisibility=sunTransmission;
+    #include <lights_fragment_begin>
+   `).replace('#include <opaque_fragment>',`
+   if(cloudDetail<.5&&cover<.999){
     vec3 relativeSun=-vViewPosition*mat3(viewMatrix);
     vec2 sunCoord=mod(cameraPosition.xz,512.)+relativeSun.xz;
     vec2 driftUV=sunCoord/256.+vec2(.004,-.0014)*cloudClock;
     float veil=texture2D(cloudTexture,driftUV).r;
-    float shade=.31*smoothstep(.42,.72,veil);
+    float shade=(.31+.16*cloudDetail)*smoothstep(.42,.72,veil);
     if(woods>.001){
      vec2 breeze=.004*vec2(sin(cloudClock*1.6),cos(cloudClock*1.1));
      float bough=texture2D(cloudTexture,sunCoord/16.+breeze).r;

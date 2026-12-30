@@ -68,3 +68,18 @@ for(const [m,source] of [[stand,'basic'],[standDepth,'depth'],[far.material,'lam
  if(m!==standDepth)assert.match(shader.fragmentShader,/gl_FragColor.a\*=crowdWeight/);
 }
 console.log({fans:n,atlasVariants:rows.length,crowdReach,hysteresis:true});
+// Three dense, independently posed ranks must all fit, including props.
+group.userData.fans=[];
+for(let d=0;d<190;d+=4)for(const k of [-1,1])for(let row=0;row<3;row++)
+ group.userData.fans.push(...fanRow(at,d+row*.16,k*(3+row*.8),k,0,row,true));
+air.compact.value=0;
+for(let t of [0,.82,13]){
+ air.elapsed.value=t;update(chunks,0,camera);
+ assert.equal(visible(),group.userData.fans.length);
+ for(const b of scene.children)if(b.count){
+  assert(b.count<=b.instanceMatrix.count,b.name);
+  assert(b.instanceMatrix.array.subarray(0,b.count*16).every(Number.isFinite));
+ }
+}
+assert(group.userData.fans.some(f=>f.row&&f.style==='cheer'));
+console.log({threeRows:visible(),articulated:faces.count,mid:mid.count/9});

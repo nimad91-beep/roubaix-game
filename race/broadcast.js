@@ -16,7 +16,7 @@ export function record(race,dt){
  const film=race.film;
  if(time-(film.at(-1)?.time??-1)<.064&&!p.done)return;
  const riders=pack.filter(r=>Math.abs(p.x-r.x)<145).map(r=>({
-  bib:r.bib,x:r.x,lane:r.lane,crank:r.crank,v:r.v,stand:r.stand,
+  bib:r.bib,x:r.x,lane:r.lane,crank:r.crank,gear:r.gear,hub:r.hub,pedalling:r.pedalling,v:r.v,stand:r.stand,
   fatigue:r.fatigue,sprint:r.sprint,done:r.done,rough:r.rough
  }));
  film.push({time,riders});
@@ -34,7 +34,7 @@ export function replayFrame(race,time){
   const x=blend('x')+(r.done?Math.min(60,(time-r.done)*r.v):0);
   const phase=q.crank-r.crank;
   return {...roster.get(r.bib),...r,x,m:race.course.metres(x),lane:blend('lane'),
-   v:blend('v'),stand:blend('stand'),crank:r.crank+u*Math.atan2(Math.sin(phase),Math.cos(phase)),done:undefined};
+   v:blend('v'),hub:Number.isFinite(r.hub)?blend('hub'):undefined,stand:blend('stand'),crank:r.crank+u*Math.atan2(Math.sin(phase),Math.cos(phase)),done:undefined};
  });
  return {...race,time,pack,player:pack.find(r=>r.bib===race.player.bib)};
 }

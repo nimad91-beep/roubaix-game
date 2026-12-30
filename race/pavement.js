@@ -100,6 +100,11 @@ export function asphalt(images,air,marked=true){
  const road=new T.MeshStandardMaterial({map:images.tarmac,side:T.DoubleSide,
   normalMap:images.tarN,normalScale:new T.Vector2(.72,.72),roughness:.83});
  road.onBeforeCompile=shader=>{
+  if(marked){
+   shader.uniforms.sloganMap={value:images.chalk};
+   shader.vertexShader='attribute vec2 slogan; varying vec2 chalkUV;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nchalkUV=slogan;');
+   shader.fragmentShader='uniform sampler2D sloganMap; varying vec2 chalkUV;\n'+shader.fragmentShader;
+  }
   shader.uniforms.grit={value:images.earth};
   shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`
    #include <uv_vertex>
@@ -136,7 +141,23 @@ export function asphalt(images,air,marked=true){
     float aa=clamp(fwidth(laneUV.x)*.55,.00055,.024);
     float paint=(1.-smoothstep(-aa,aa,line+.0022*(.55-chips)))*(.45+.44*chips)*(1.-repair);
     ${marked?'':'paint=0.;'}
+    if(extreme>.5){
+     // Frayed seams, tyre scuffing and small flakes of missing paint.
+     float fleck=texture2D(grit,laneUV*vec2(23.,31.)).r;
+     float wearBand=smoothstep(.41,.65,batchTone+.44*(fleck-.16));
+     paint*=1.-.77*wearBand*(1.-smoothstep(.07,.22,fleck));
+     asphalt*=1.+.42*(fleck-.18)+.16*wearBand-.13*wheels;
+     asphalt=mix(asphalt,asphalt*vec3(.66,.70,.79),repair*.83);
+     asphalt+=vec3(.073,.061,.048)*seal*repair*chips;
+    }
     asphalt=mix(asphalt,vec3(.75,.735,.64)*(.71+1.6*aggregate.g),paint);
+    ${marked?`
+     vec2 lettering=vec2((laneUV.x-.5)*1.6+.5+.14*sin(16.*chalkUV.y),
+                        (chalkUV.x-5.)*.46+.5+(laneUV.x-.5)*.49*cos(chalkUV.y*5.));
+     vec4 ink=texture2D(sloganMap,vec2(lettering.x,1.-(chalkUV.y+1.-clamp(lettering.y,0.,1.))*.125));
+     float inside=step(0.,chalkUV.y)*step(max(abs(lettering.x-.5),abs(lettering.y-.5)),.498);
+     asphalt=mix(asphalt,ink.rgb,inside*ink.a*(.22+.61*chips)*(1.-.39*wheels));
+    `:''}
     diffuseColor.rgb*=mix(asphalt,fines,.79*edge);
    `);
  };

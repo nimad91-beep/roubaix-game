@@ -46,7 +46,13 @@ export function back(p,s,f,v,theta){
  p.z-=.003*rear*bump(v-.238,.012);
  p.z-=.0028*panel*Math.sin(32*s+7*v)*Math.sin(11*s+25*v);
  p.z-=.006*rear*bump(v-.473,.009);
- const fold=.0042*Math.sin(74*v+5*s+2*Math.cos(theta*3))*bump(v-.33,.19)*Math.abs(s)
+ // Alternating ridges and their compressed undersides run diagonally
+ // from the armholes. Let the pocket interrupt them at the side seam.
+ const pull=v-.28*Math.abs(s)+.05*s+.023*Math.sin(theta*4);
+ const ridge=(d,w)=>bump(d,w)-.64*bump(d+w*1.35,w*.85);
+ const tension=(.005*ridge(pull-.37,.023)+.003*ridge(pull-.31,.018)
+     +.004*ridge(v+.14*s-.77,.022))*bump(Math.abs(s)-.74,.34);
+ const fold=tension+.0042*Math.sin(74*v+5*s+2*Math.cos(theta*3))*bump(v-.33,.19)*Math.abs(s)
             +.0027*Math.sin(101*v-8*s)*bump(v-.8,.1)+.004*rear*bump(v-.515,.008);
  p.x+=s*fold;p.z+=f*fold;
 }

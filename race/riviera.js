@@ -1,3 +1,5 @@
+import {primavera} from './primavera.js';
+import {palazzo,balcony,glazing,fascia} from './palazzo.js';
 import * as T from 'three';
 import {guardrail,escarpment,bank,patina} from './coast-detail.js';
 import {inlandAxis} from './liguria.js';
@@ -65,13 +67,19 @@ function segment(i){
  for(let j=0;j<uv.count;j++)uv.setX(j,(i+uv.getX(j))/4);
  return g;
 }
-export function riviera({at,space,images,mat,box,white,slate,cream,rail,boughs,air}){
- const blocks=[0,1,2,3].map(house),trees=[0,1,2].map(crown),letters=[0,1,2,3].map(segment);
+export function riviera({grove,at,space,images,mat,box,white,slate,cream,rail,boughs,air}){
+ const rich=!!air.extreme.value;
+ const ledges=rich?[0,1,2].map(balcony):[];
+ const balconies=mat('balcony',0xffffff,null,{vertexColors:true});
+ balconies.userData.liguria=true;
+ const signs=rich?[0,1,2].map(i=>mat('bottega'+i,0xffffff,fascia(i))):[];
+ const blocks=[0,1,2,3].map(rich?palazzo:house),trees=[0,1,2].map(crown),letters=[0,1,2,3].map(segment);
  const storefront=new T.PlaneGeometry();
  const cafe=mat('cafe',0xffffff,images.cafe,{roughness:.48});
 
  const brass=mat('trimRiviera',0xb28c4e,null,{metalness:.31,roughness:.36});
  const faces=mat('riviera',0xfff8ef,images.italyfacade);
+ if(rich)glazing(faces,air,images);
  const greenery=boughs.map((b,i)=>{
   const m=b.clone();m.map=images.italyleaves;m.color.set([0xc2cec9,0xecf3d9,0xd1dfcc][i]);
   m.onBeforeCompile=b.onBeforeCompile;m.customProgramCacheKey=b.customProgramCacheKey;return m;
@@ -83,6 +91,19 @@ export function riviera({at,space,images,mat,box,white,slate,cream,rail,boughs,a
  const banks=[483,721,9].map(escarpment),rails=[guardrail(-1),guardrail(1)],clumps=[15,32,89].map(bank);
  const reeds=mat('blades',0xffffff,null,{vertexColors:true});
  const zinc=mat('beam',0xffffff,null,{vertexColors:true,metalness:.27,roughness:.43});
+ // Limestone shelves at the exposed lip. Use a seed separate from the
+ // street layout so placing a rock cannot displace a tree or a house.
+ const shelves=rich?[383,928,163].map(seed=>{
+  const g=new T.IcosahedronGeometry(1,1);
+  const a=g.attributes.position,uv=g.attributes.uv;
+  for(let i=0;i<a.count;i++){
+   const x=a.getX(i),y=a.getY(i),z=a.getZ(i);
+   const p=.84+.13*Math.cos(seed+4*x+7*z)+.075*Math.sin(13*y-11*z);
+   a.setXYZ(i,x*p,y*p+.15*x+.06*z,z*p);
+   uv.setXY(i,z*.55+y*.16,x*.63+y*.58);
+  }
+  g.computeVertexNormals();return g;
+ }):[];
  const stud=new T.SphereGeometry(1,7,5),reflector=mat('redGlass',0xc9280e,null,{roughness:.2});
  patina(stone);patina(rock);
  const greenhouse=mat('nursery',0xffffff,panes(),{roughness:.22,metalness:.18});
@@ -92,6 +113,7 @@ export function riviera({at,space,images,mat,box,white,slate,cream,rail,boughs,a
  const stripes=[0x157455,0xa53421,0xf2eed9].map((c,i)=>mat('awning'+i,c));
  const dark=mat('castIron',0x314240),lamp=mat('light',0xffecbc,null,{emissive:0xff9f40,emissiveIntensity:2});
  for(const m of [faces,stone,rock,terra,greenhouse,mural,cliff,zinc,cafe]){m.userData.liguria=true;sunlight(m,air,images)}
+ const details=primavera({space,box,mat,stone,cream,white,dark,greenhouse,terra,rail,stud,lamp,cap,faces,blocks,cafe,stripes});
  return function scenery(obj,fansAt,s,k,edge,fans){
   const r=rng((s*236563+k*10947)>>>0),a=at(s).a,city=town(s);
   const coastal=s<cipressa||s>=269600&&s<foot;
@@ -120,8 +142,20 @@ export function riviera({at,space,images,mat,box,white,slate,cream,rail,boughs,a
     if(coastal&&s%8===0&&space.place(s,k*(edge+5.77),0,3.8,5.1,Math.PI/2)===k*(edge+5.77)){
      obj(banks[Math.abs(s/8)%3],cliff,s,k*(edge+5.77),1.18,5.5,6.6+1.85*Math.sin(s*.021),10,yaw,.21*k,pitch);
     }
-    if(!welcome)obj(clumps[Math.abs(s/4)%3],reeds,s,k*(edge+1.46),h-.18,1,.92,1,yaw,0,pitch);
+    if(!welcome){
+     grove.grass(obj,s,k*(edge+1.08),h-.056,.79,1.12,yaw,pitch);
+     if(!coastal)grove.grass(obj,s,k*(edge+2.42),h-.03,1.79,1.57,yaw,pitch);
+    }
    }else{
+    if(coastal&&rich){
+     const rngRock=rng(s*317+k*7651);
+     for(let i=0;i<4;i++){
+      const d=s-1.6+i*1.14,off=k*(edge+4.57+.76*rngRock());
+      const w=.54+.91*rngRock(),height=.29+.89*rngRock();
+      if(space.place(d,off,0,2.1)===off)
+       obj(shelves[(s/4+i)%3],cliff,d,off,-.27-height*.52,w,height,1.05+rngRock()*.55,rngRock()*.98,.074*k,pitch);
+     }
+    }
     obj(rails[k>0?1:0],zinc,s,offset,.704,1,1,len,yaw,0,pitch);
     for(const d of [s,s+1.98]){
      obj(box,rail,d,offset+k*.12,.32,.11,.99,.14);
@@ -131,7 +165,11 @@ export function riviera({at,space,images,mat,box,white,slate,cream,rail,boughs,a
      obj(box,slate,s,offset-k*.091,.704,.058,.263,.083);
      obj(box,k>0?reflector:white,s,offset-k*.128,.704,.033,.183,.068);
     }
-    for(const d of [1.32,2.88])obj(clumps[Math.abs((s/4)|0)%3],reeds,s,k*(edge+d),-.134,1.2,.69+.38*Math.sin(s*.057),1,yaw,0,pitch);
+    for(const d of [1.28,2.88,4.24]){
+     const height=.47+.61*Math.sin(s*.086+d)**2+.097*d;
+     grove.grass(obj,s,k*(edge+d),-.057-.024*d,1.38,height,yaw,pitch);
+    }
+    obj(clumps[Math.abs(s/4)%3],reeds,s,k*(edge+1.1),-.1,.77,.56,1,yaw,0,pitch);
    }
   }
   if(s%40===0&&(city||s>foot&&s<285700)&&k===1){
@@ -147,12 +185,18 @@ export function riviera({at,space,images,mat,box,white,slate,cream,rail,boughs,a
    if(!city&&Math.abs(l)>edge+4.66&&y===0){
     // A wide crown can be moved beyond the shoulder on a hairpin.
     // Carry a little planted terrace with it, anchored below the verge.
-    obj(box,stone,s,l,-3.22,4.42,6.14,6.57,yaw,0,pitch);
+    grove.berm(obj,s,l,-.01,6.8,7.92,10.64,yaw,pitch);
    }
    const shade=greenery[(r()*3)|0],angle=r()*1.57;
+   if(i!==1||air.extreme.value){
+    grove.tree(obj,s,l,y-.21,w,h,angle,i);
+    if(!coastal)grove.grass(obj,s,l,y-.19,w*.62,1.61,yaw,pitch);
+    return;
+   }
    for(const rot of [angle,angle+Math.PI/2])
     obj(trees[i],shade,s,l,y+h/2-.37,w,h,1,rot);
   }
+  if(details(obj,s,k,edge,inland,city,fans,plant,pitch,yaw,len))return;
   const plaza=city&&(s+12*k)%48===0;
   const built=city&&!plaza||(!coastal&&Math.sin(.017*s+k)>.82&&s%36!==0);
   const lot=k*(11.58+.47*Math.sin(s*.22));
@@ -169,11 +213,29 @@ export function riviera({at,space,images,mat,box,white,slate,cream,rail,boughs,a
    obj(box,slate,s,front,h-.44,.17,.13,9.73);
    for(const step of [.421,.742])for(const dz of [-3.02,0,3.02])
     obj(box,cream,s,front,h*step-.18,.29,.135,1.66,0,0,0,dz);
-   const shop=s>285830&&((s/12+k*5)%17===0||s===287964&&k===1);
+   if(rich){
+    const type=Math.abs(s/12+7*k)%3;
+    obj(ledges[type],balconies,s,front,h*.741-.2,1,1,1,k>0?Math.PI:0);
+    for(const z of [-4.62,4.62]){
+     obj(box,dark,s,front,h*.46,.102,h,.104,0,0,0,z);
+     for(const y of [.28,.58,.86])obj(box,brass,s,front,h*y,.14,.055,.14,0,0,0,z);
+    }
+    obj(box,slate,s,lot+1.7,h+2.42,.97,.19,.95);
+    if(type!==1){
+     obj(box,dark,s,lot,h+2.62,.043,2.66,.043,0,0,0,-1.06);
+     obj(box,dark,s,lot,h+3.68,.041,.046,1.76,0,0,0,-1.06);
+     for(let i=0;i<6;i++)obj(box,dark,s,lot,h+3.71,.96-.082*i,.026,.035,0,0,0,i*.29-1.82);
+    }
+   }
+   const shop=(rich&&city&&s%48===0)||s>285830&&((s/12+k*5)%17===0||s===287964&&k===1);
    if(shop){
     const high=h*.345-.13;
     obj(storefront,cafe,s,front,high*.5-.08,9.63,high,1,k*Math.PI/2);
     obj(box,brass,s,front-k*.13,high-.12,.31,.09,9.72);
+    if(rich){
+     const type=Math.abs(s/12+7*k)%3;
+     obj(storefront,signs[type],s,front-k*.115,high-.49,5.25,.65,1,k*Math.PI/2);
+    }
     for(const dz of [-4.62,-1.14,1.14,4.62])
      obj(box,dark,s,front-k*.078,high*.4,.142,.76*high,.14,0,0,0,dz);
    }else if(city&&s%36===0){
@@ -208,14 +270,14 @@ export function riviera({at,space,images,mat,box,white,slate,cream,rail,boughs,a
    }
    if(s%8===0&&!coastal){
     const l=k*(edge+4.4);
-    if(h>0)obj(box,stone,s,l,-.04,5.9,4.3,8.52,yaw,0,pitch);
+    if(h>0)grove.berm(obj,s,l,h+.19,8.8,6.3,13.2,yaw,pitch);
     plant(l,3.3+r()*1.53,0,h);
    }
    for(let j=0;j<3&&inland&&!coastal;j++){
     const l=k*(edge+11+j*7);
     if(space.place(s,l,0,3.8,2.4,Math.PI/2)!==l)continue;
     const y=2.3+j*1.8;
-    obj(box,stone,s,l,y-4.1,7.3,8.1,4.7,yaw,0,pitch);
+    grove.berm(obj,s,l,y+.11,10.23,9.1,7.96,yaw,pitch);
     if(s%8===0)plant(l,3.5+r()*1.9,0,y);
    }
   }

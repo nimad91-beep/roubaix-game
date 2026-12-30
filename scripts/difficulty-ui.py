@@ -1,0 +1,73 @@
+"""Exercise packaged menus, inputs and simulation with a deterministic clock.
+Only the 3D renderer is replaced in this in-memory test copy."""
+from pathlib import Path
+import re,sys
+from playwright.sync_api import sync_playwright
+from local_game import load_game
+
+html=Path(sys.argv[1]).read_bytes()
+hook=rb'[\w$]+\(document.querySelector\("canvas"\),[\w$]+\([\w$]+\("names"\)\)\)'
+tail,count=re.subn(hook,b'(()=>{})',html[-2000:])
+assert count==1
+html=html[:-2000]+tail
+with sync_playwright() as pw:
+ b=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox','--disable-gpu'])
+ p=b.new_page(viewport=dict(width=1280,height=800))
+ p.set_default_timeout(180000)
+ errors=[]
+ p.on('pageerror',lambda err:errors.append(str(err)))
+ p.add_init_script('''
+ const pending=new Map();let id=0;
+ window.requestAnimationFrame=f=>{pending.set(++id,f);return id};
+ window.cancelAnimationFrame=i=>pending.delete(i);
+ const pad={index:0,connected:true,axes:[0,0],mapping:'standard',buttons:Array.from({length:16},()=>({value:0,pressed:false}))};
+ navigator.getGamepads=()=>[pad];
+ let clock=0;
+ window.step=()=>{const tasks=[...pending.values()];pending.clear();clock=Math.max(clock,performance.now())+250;for(const f of tasks)f(clock)};
+ window.tap=i=>{pad.buttons[i].pressed=true;step();pad.buttons[i].pressed=false;step()};
+ window.clickId=id=>document.getElementById(id).click();
+ ''')
+ load_game(p,html)
+ assert not errors,errors
+ assert p.input_value('#difficulty')=='medium'
+ for lang in ['da','en']:
+  p.select_option('#language',lang)
+  p.select_option('#mode','9')
+  p.select_option('#difficulty','medium')
+  p.evaluate("document.querySelector('#rider').focus();tap(13)")
+  assert p.evaluate('document.activeElement.id')=='difficulty'
+  p.evaluate('tap(14)')
+  assert p.input_value('#difficulty')=='easy'
+  assert '45' in p.inner_text('#balance')
+  assert p.evaluate("document.querySelector('#start').getBoundingClientRect().bottom")<=800
+  p.screenshot(path='/tmp/menu-difficulty-'+lang+'.png')
+  p.evaluate("tap(9)")
+  p.keyboard.down('Shift')
+  p.evaluate('for(let i=0;i<30;i++)step()')
+  p.keyboard.up('Shift')
+  assert int(p.inner_text('#reserve').strip('%'))<55
+  if lang=='en':
+   p.keyboard.press('g')
+  else:
+   p.evaluate('tap(11)')
+  p.evaluate('step()')
+  assert '45' in p.inner_text('#effect') and p.inner_text('#stock')=='2'
+  p.evaluate("clickId('pause');clickId('help')")
+  assert '55' in p.inner_text('#gelGuide') and '45' in p.inner_text('#gelGuide')
+  p.evaluate("clickId('backHelp');clickId('quit')")
+  p.select_option('#difficulty','medium')
+  p.evaluate("clickId('continue');step()")
+  assert p.input_value('#difficulty')=='easy' and p.inner_text('#stock')=='2'
+  p.evaluate("clickId('pause');clickId('restart');step()")
+  assert p.input_value('#difficulty')=='easy' and p.inner_text('#stock')=='3'
+  p.evaluate("""()=>{clickId('pause');clickId('quit');
+   const key='poggio-2024-v1',save=JSON.parse(localStorage.getItem(key));
+   delete save.difficulty;localStorage.setItem(key,JSON.stringify(save));clickId('continue');step();
+  }""")
+  assert p.input_value('#difficulty')=='medium'
+  p.evaluate("clickId('pause');clickId('help')")
+  assert '60' in p.inner_text('#gelGuide') and '40' in p.inner_text('#gelGuide')
+  p.evaluate("clickId('backHelp');clickId('quit')")
+  print(lang,'D-pad, sprint, gel, manual, continue, restart, old save passed',flush=True)
+ assert not errors,errors
+ b.close()

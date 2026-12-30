@@ -86,6 +86,16 @@ export function arena({ring,at,obj,strip,box,plane,trunk,mat,flags,trackMat,imag
   }
  }
  obj(plane,sign('PARC  DES  SPORTS','#153657','#ffe182'),ring,48,7.77,11.02,1.42,1,0,0,0,-43.2);
+ // Decorative tile courses and the central clock above the changing rooms.
+ for(const l of [19,30,42,54,66,77]){
+  local(brick,-43.1,l,3.6,.59,7.4,1.04);
+  local(cream,-43.1,l,7.48,.78,.28,1.16);
+ }
+ local(brick,-47,48,9.37,5.08,3.06,7.06);
+ local(cream,-47,48,10.98,5.52,.23,7.41);
+ obj(trunk,white,ring,48,9.48,1.24,.19,1.24,0,0,Math.PI/2,-43.34);
+ local(navy,-43.18,48,9.85,.075,.79,.07);
+ local(navy,-43.18,48.26,9.48,.57,.076,.07);
  for(let j=0;j<8;j++){
   const l=34+4*j;
   local(brick,-24.3,l,.7,4.04,1.94,.37);
@@ -184,6 +194,19 @@ export function arena({ring,at,obj,strip,box,plane,trunk,mat,flags,trackMat,imag
   fansAt(s,7.1,1,home?1.77:1.03,true);
   fansAt(s,8.46,1,home?2.35:1.36,true);
   if(home){
+   // Extend the stepped bleachers behind the steel columns and finish
+   // the back of the grandstand with a glazed, brick press gallery.
+   for(let j=0;j<4;j++){
+    const lane=11.77+j*1.14,y=3.35+j*.47;
+    obj(box,slate,s,lane,y*.5-.31,1.17,y+.62,4.14);
+    fansAt(s,lane,1,y,true);
+   }
+   obj(box,brick,s,16.56,3.98,2.34,8.52,4.15);
+   obj(box,cream,s,15.31,6.42,.32,.28,4.14);
+   obj(box,glass,s,15.32,7.36,.19,1.59,3.73);
+   for(const z of [-1.77,-.88,0,.88,1.77])obj(box,white,s,15.16,7.36,.114,1.62,.056,0,0,0,z);
+   obj(box,white,s,10.72,7.33,10.69,.13,.11,0,.18);
+   obj(box,white,s,10.94,8.03,9.95,.13,.11,0,-.095);
    obj(box,slate,s,10.92,4.31,.18,8.65,.18);
    obj(box,white,s,7.42,3.49,.054,.73,.053);
    obj(box,white,s,7.42,3.91,.067,.067,4.05);
@@ -196,6 +219,12 @@ export function arena({ring,at,obj,strip,box,plane,trunk,mat,flags,trackMat,imag
    if(d%8===2){
     pavilion(s,-13.1,5.6,7.88,d%32===2?red:navy);
     fansAt(s,-7.65,-1,0);
+   }
+  }else if(d>57&&d<150){
+   // Avoid the avenue where the public enters the oval.
+   for(let i=0;i<2;i++){
+    obj(box,sand,s,11.86+1.24*i,.74+.21*i,1.36,2.01+.42*i,4.95);
+    fansAt(s,11.86+1.24*i,1,1.75+.42*i,true);
    }
   }else if(d%16===2){
    obj(box,rail,s,7.9,3.02,.068,6.1,.068);

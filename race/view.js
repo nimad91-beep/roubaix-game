@@ -1,9 +1,13 @@
+import {celebration,salute} from './festa.js';
+import {sunlight} from './sunlight.js';
+import {convoy} from './convoy.js';
+import {chainBatch} from './links.js';
 import {director} from './director.js';
 import {roadMirror} from './reflections.js';
 import {pelotonAngle,pelotonRadius} from './road-space.js';
 import {peloton} from './peloton.js';
 import {kneeFlex,finish,polish} from './equipment.js';
-import {shadowLead,shadowVolume,shadowQuality} from './shadows.js';
+import {cascades,shadowLead,shadowVolume,shadowQuality} from './shadows.js';
 import {atmosphere} from './weather.js';
 import {wake} from './dust.js';
 import {lens} from './lens.js';
@@ -14,7 +18,7 @@ import {landscape,pavingHeight} from './world.js';
 
 
 function bunch(scene,world,course){
- const dust=wake(scene,world,course),pack=peloton(scene,world,course);
+ const chains=chainBatch(scene),dust=wake(scene,world,course),pack=peloton(scene,world,course);
  const kit=0x2299ff,trim=0xff9933;
  const model=createCyclist(kit,trim),parts=[];
  const shadow=new T.Mesh(new T.PlaneGeometry(1.23,2.58),new T.MeshBasicMaterial({map:world.images.shadow,transparent:true,depthWrite:false,opacity:.73}));
@@ -28,9 +32,11 @@ function bunch(scene,world,course){
  function number(r,hero,ultra){
   if(plates.has(r.bib))return plates.get(r.bib);
   const bib=new T.Mesh(model.pelvis.geometry,finish(model.fabric(0xffffff,bibShorts(r,hero&&ultra?2:1),true),world.climate,1.08));
+  if(world.climate.extreme.value)sunlight(bib.material,world.climate,world.images);
   bib.receiveShadow=bib.castShadow=true;bib.matrixAutoUpdate=false;scene.add(bib);shorts.set(r.bib,bib);
   const map=jersey(r,course.event.finish!==259700,hero&&ultra?2:ultra?1:.5);
   const plate=new T.Mesh(model.torso.geometry,finish(model.fabric(0xffffff,map),world.climate,.91));
+  if(world.climate.extreme.value)sunlight(plate.material,world.climate,world.images);
   plate.receiveShadow=plate.castShadow=true;
   plate.matrixAutoUpdate=false;scene.add(plate);plates.set(r.bib,plate);return plate;
  }
@@ -58,7 +64,7 @@ function bunch(scene,world,course){
   for(const inst of meshes.values())inst.count=0;
   for(const p of plates.values())p.visible=false;
   for(const b of shorts.values())b.visible=false;
-  dust.reset();pack.reset();
+  chains.reset();dust.reset();pack.reset();
   const compact=race.handheld&&!photo;
   let wakes=0;
   for(const r of race.pack){
@@ -99,7 +105,9 @@ function bunch(scene,world,course){
     continue;
    }
    for(const footprint of footprints)footprint.rotation.set(-Math.PI/2,0,contactRoll,'ZXY');
-   model.update(angle,r.v,r.x,r.sprint,r.bib%13,r.stand,r.fatigue);model.group.updateMatrixWorld(true);
+   model.update(angle,r.v,r.x,r.sprint,r.bib%13,r.stand,r.fatigue,r.gear,r.hub,race.time,turn,salute(race,r));
+   if(r===race.player||!compact)chains.add(model.group.matrix,angle,r.gear);
+   model.group.updateMatrixWorld(true);
    {
     const plate=number(r,r===race.player,race.ultra);plate.visible=true;
     const bib=shorts.get(r.bib);bib.visible=true;bib.matrix.copy(model.pelvis.matrixWorld);bib.matrixWorldNeedsUpdate=true;
@@ -127,7 +135,7 @@ function bunch(scene,world,course){
     else if(channel)inst.setColorAt(j,col.set(r.bib===1?(channel==='color'?'#ffffff':'#18924b'):(r.bib===21&&course.event.finish===259700&&channel==='color'?'#1460a7':r.team[channel])));
    }
   }
-  dust.finish();pack.finish();
+  chains.finish();dust.finish();pack.finish();
   if(plates.size>42)for(const [id,p] of plates){
    if(!p.visible){const b=shorts.get(id);scene.remove(b);b.material.map.dispose();b.material.dispose();shorts.delete(id);scene.remove(p);p.material.map.dispose();p.material.dispose();plates.delete(id)}
   }
@@ -151,8 +159,10 @@ export function display(canvas,labels){
   if(lastRace)render(lastRace,lastView);
  }
  resize();addEventListener('resize',resize);
- let scene,world,draw,sun,course,light;
- function setup(c){
+ let scene,world,draw,traffic,celebrate,sun,course,light;
+ let extreme=false;
+ function setup(c,quality){
+  extreme=!!quality;
   if(scene){
    const garbage=new Set(Object.values(world.images));
    function retire(material){
@@ -167,7 +177,7 @@ export function display(canvas,labels){
     if(o.geometry)garbage.add(o.geometry);
     if(o.material)retire(o.material);
    });
-   garbage.forEach(o=>o.dispose());sun.shadow.dispose();
+   garbage.forEach(o=>o.dispose());sun.shadow.dispose();world.nearSun?.shadow.dispose();
   }
   course=c;scene=new T.Scene();scene.fog=new T.FogExp2(0xc6ced1,.0085);
   const hemi=new T.HemisphereLight(0xf6faff,0xa69b85,2.12);scene.add(hemi);
@@ -175,7 +185,12 @@ export function display(canvas,labels){
   sun=new T.DirectionalLight(0xfff2de,1.58);scene.add(sun,sun.target);
   for(const light of scene.children)if(light.isLight)light.layers.enable(1);
   shadowVolume(sun);
-  world=landscape(scene,c,renderer);light=atmosphere(scene,world,hemi,sun);draw=bunch(scene,world,c);
+  world=landscape(scene,c,renderer,extreme);
+  if(extreme)world.nearSun=cascades(scene,sun,renderer.capabilities.maxTextureSize);
+  light=atmosphere(scene,world,hemi,sun);draw=bunch(scene,world,c);traffic=convoy(scene,world.at,c);celebrate=celebration(scene,world,c);
+  if(extreme)scene.traverse(o=>{
+   if(o.material?.isMeshStandardMaterial)sunlight(o.material,world.climate,world.images);
+  });
  }
  function render(race,view=0){
   lastRace=race;lastView=view;
@@ -184,8 +199,10 @@ export function display(canvas,labels){
   const ratio=compact?Math.min(.83,1080/innerWidth):race.ultra?
    Math.min(window.devicePixelRatio,Math.max(1,4096/Math.max(innerWidth,innerHeight))):Math.min(window.devicePixelRatio,1.55);
   if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);
-  if(course!==race.course)setup(race.course);
-  shadowQuality(renderer,sun,!compact||!!race.shadows,compact,race.ultra);
+  if(course!==race.course||extreme!==!!race.extreme)setup(race.course,race.extreme);
+  sun.shadow.radius=extreme?2.1:1;
+  if(extreme)renderer.shadowMap.enabled=sun.castShadow=true;
+  else shadowQuality(renderer,sun,!compact||!!race.shadows,compact,race.ultra);
   world.climate.compact.value=compact?1:0;
   const underpass=course.event.italy&&race.player.m>275996&&race.player.m<276178;
   const wide=(view===3||!!view.peloton)&&!underpass;
@@ -236,14 +253,16 @@ export function display(canvas,labels){
   const focus=world.at(s+7).pos;
   const speed=preview||typeof view==='object'?0:p.v;
   world.climate.velocity.value.subVectors(world.at(s+1).pos,world.at(s-1).pos).multiplyScalar(speed*.5);
-  light(race,focus,world.at(s+(reverse?-shadowLead:shadowLead)).pos);
+  const reach=extreme?69:shadowLead;
+  light(race,focus,world.at(s+(reverse?-reach:reach)).pos);
   // At 2.4 fog lengths, direct light has fallen to ~0.3%. Keep
   // streaming behind the rain so clearing weather reveals prepared assets.
   camera.far=Math.min(312,2.4/scene.fog.density);
   camera.updateProjectionMatrix();
-  world.update(s,camera,wide||!!view.high,sun.castShadow,reverse);draw(race,preview,typeof view==='object',wide,camera.position,reverse);
+  race.ringside=world.update(s,camera,wide||!!view.high,sun.castShadow,reverse,race.pack);draw(race,preview,typeof view==='object',wide,camera.position,reverse);
+  traffic(race);celebrate(race);
   reflect(scene,camera,world,s,compact,race.ultra);
-  if(compact)renderer.render(scene,camera);else expose(scene,camera,distance,portrait,race.ultra);
+  if(compact)renderer.render(scene,camera);else expose(scene,camera,distance,portrait,race.ultra,extreme?sun:null,world.climate,world.nearSun);
   if(!preview&&!race.player.done&&typeof view!=='object')labels?.(race,camera,world.at);
  }
  return render;

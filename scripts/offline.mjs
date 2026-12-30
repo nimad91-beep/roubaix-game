@@ -4,11 +4,11 @@ import {build} from 'esbuild';
 import {readFile,writeFile,readdir,mkdir} from 'node:fs/promises';
 import {basename,dirname} from 'node:path';
 const portable=process.argv.includes('--portable'),variant=portable?'Portable':'Desktop';
-const destination=process.argv.slice(2).find(a=>!a.startsWith('--'))||'builds/Roubaix-23-HD-'+variant+'.html';
+const destination=process.argv.slice(2).find(a=>!a.startsWith('--'))||'builds/Roubaix-30-'+variant+'.html';
 const [html,license]=await Promise.all(['index.html','node_modules/three/LICENSE'].map(f=>readFile(f,'utf8')));
 const folder='race/desktop/';
 const assets=new Set((await readdir(folder)).filter(f=>f.endsWith('.webp')).map(f=>basename(f,'.webp')));
-if(!portable&&assets.size!==22)throw Error('Missing desktop maps. See HD.md');
+if(!portable&&assets.size!==27)throw Error('Missing desktop maps. See HD.md');
 const packs={name:'desktop',setup(b){
  // Insert large encoded files after minification. This also keeps the
  // compact version of each replaced scan out of the desktop output.

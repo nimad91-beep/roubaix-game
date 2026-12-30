@@ -7,6 +7,7 @@ import {bell,lap} from '../race/velodrome.js';
 // and direct restores. Only canvas painting and image decoding are stubbed.
 globalThis.Image=class {width=1536;height=1024;decode(){}};
 const context=new Proxy({
+ measureText(){return {width:500}},
  getImageData(){return {data:new Uint8Array(0)}},
  createRadialGradient(){return {addColorStop(){}}}
 },{get:(o,k)=>o[k]??(()=>{})});

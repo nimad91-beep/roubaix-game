@@ -15,7 +15,7 @@ export function roadMirror(renderer){
  const clearColor=new T.Color();
  function reflect(scene,camera,world,s,compact,ultra=false){
   const u=world.climate,at=world.at;
-  const w=compact?320:ultra?Math.min(1920,Math.max(1024,renderer.domElement.width*.66|0)):576,h=Math.max(96,Math.round(w/camera.aspect));
+  const w=u.extreme.value?Math.min(2560,renderer.domElement.width):compact?320:ultra?Math.min(1920,Math.max(1024,renderer.domElement.width*.66|0)):576,h=Math.max(96,Math.round(w/camera.aspect));
   target.setSize(w,h);
   u.reflectionMap.value=target.texture;
   // Tangent fit centred on the first wheels in the camera's foreground.
@@ -29,7 +29,7 @@ export function roadMirror(renderer){
   camera.getWorldDirection(toward).reflect(n).add(eye.position);
   up.set(0,1,0).applyQuaternion(camera.quaternion).reflect(n);
   eye.up.copy(up);eye.lookAt(toward);
-  eye.aspect=camera.aspect;eye.fov=camera.fov;eye.near=.08;eye.far=compact?72:100;
+  eye.aspect=camera.aspect;eye.fov=camera.fov;eye.near=.08;eye.far=compact?72:u.extreme.value?128:100;
   eye.updateProjectionMatrix();eye.updateMatrixWorld();
   // Oblique near plane (Lengyel) clips the underside of curbs, embedded
   // trunks and scenery on descending roads before they can leak through.

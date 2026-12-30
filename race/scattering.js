@@ -1,0 +1,101 @@
+// Orthographic light projection, composed with the camera transform on the CPU.
+// Distances here and in the contact pass are metres in view space.
+export const scatter=/* glsl */`
+ #include <packing>
+ uniform highp sampler2D solarDepth;
+ uniform mat4 viewToLight;
+ uniform vec2 tangent;
+ uniform vec3 lightView, scattering;
+ uniform bool extreme;
+ uniform float warmth;
+ vec3 directionAt(vec2 uv){return vec3((uv*2.-1.)*tangent,-1.);}
+ uniform highp sampler2D closeDepth;
+ uniform mat4 nearLight;
+ uniform float forest;
+ float boundaryFade(vec3 q,float start,float end){
+  vec3 e=abs(q-.5);
+  return smoothstep(start,end,max(e.x,max(e.y,e.z)));
+ }
+ vec3 atmosphereAt(vec3 colour,float depth){
+  vec3 ray=directionAt(coord);
+  float mu=max(0.,dot(normalize(ray),lightView));
+  float reach=min(106.,depth);
+  vec3 farStep=mat3(viewToLight)*ray*reach;
+  vec3 nearStep=mat3(nearLight)*ray*reach;
+  // Quadratic spacing keeps the densest samples in the first few metres.
+  // Never scroll the dither. The view must be identical when time is frozen.
+  float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+  float mist=forest*(.58+.42*warmth);
+  float density=.021+.023*mist;
+  float lit=0.,transmit=1.;
+  for(int j=0;j<36;j++){
+   float t=(float(j)+jitter)/36.;
+   float end=(float(j)+1.)/36.;
+   vec3 q=viewToLight[3].xyz+farStep*t*t;
+   vec3 p=nearLight[3].xyz+nearStep*t*t;
+   float distant=boundaryFade(p,.265,.36);
+   float vis=1.;
+   if(distant>0.){
+    float z=unpackRGBAToDepth(texture2D(solarDepth,q.xy));
+    vis=mix(smoothstep(-.00011,.00012,z-q.z),.67,boundaryFade(q,.36,.49));
+   }
+   if(distant<1.){
+    float z=unpackRGBAToDepth(texture2D(closeDepth,p.xy));
+    vis=mix(smoothstep(-.00013,.00009,z-p.z),vis,distant);
+   }
+   float next=exp(-density*end*end*reach);
+   lit+=vis*(transmit-next);
+   transmit=next;
+  }
+  float forward=.019+.098*pow(mu,6.)+.22*pow(mu,46.);
+  vec3 shafts=scattering*lit*forward*(1.+mist*1.72);
+  // Distant ridges lose red first. Keep the immediate road neutral.
+  float haze=smoothstep(29.,215.,depth)*(1.-smoothstep(planes.y*.78,planes.y,depth));
+  vec3 airTint=mix(vec3(.33,.51,.73),vec3(.98,.56,.27),warmth*mu);
+  return mix(colour,airTint,.17*haze)+shafts;
+ }
+ // Use perspective-correct normals from the less discontinuous side of
+ // each axis. A depth step alone must not darken an inclined road.
+ vec3 positionAt(vec2 uv){return directionAt(uv)*metres(uv);}
+ vec3 derivativeAt(vec3 centre,vec2 h){
+  vec3 a=centre-positionAt(coord-h),b=positionAt(coord+h)-centre;
+  return abs(a.z)<abs(b.z)?a:b;
+ }
+ float contact(vec3 p,vec3 n,vec2 uv,float radius){
+  vec3 v=positionAt(uv)-p;
+  float dist=length(v);
+  float bias=.004+.0015*abs(p.z);
+  float horizon=max(0.,dot(n,v)-bias)/max(.001,dist);
+  return horizon*(1.-smoothstep(.45*radius,radius,dist));
+ }
+ // Indirect light and contact shade. Depth is reciprocal on an inclined
+ // plane. Compare opposing samples against a perspective-correct chord,
+ // rejecting silhouettes and single depth-code jumps on flat surfaces.
+ vec3 bounceAt(vec3 colour,float d){
+  if(d>32.)return colour;
+  vec3 p=directionAt(coord)*d;
+  vec3 surfaceAxis=cross(derivativeAt(p,vec2(1./size.x,0.)),derivativeAt(p,vec2(0.,1./size.y)));
+  vec3 surfaceN=surfaceAxis*inversesqrt(max(1.e-20,dot(surfaceAxis,surfaceAxis)));
+  float edgeAO=0.;
+  float blocked=0.;
+  vec3 bleed=vec3(0.);
+  for(int i=0;i<8;i++){
+   float n=float(i)+.5;
+   vec2 axis=vec2(cos(n*2.4),sin(n*2.4));
+   vec2 offset=round(axis*min(size.y*.036,size.y*(.04+.026*n)/(d*tangent.y)))/size;
+   vec2 a=coord+offset,b=coord-offset;
+   edgeAO+=contact(p,surfaceN,a,.51)+contact(p,surfaceN,b,.51);
+   float x=metres(a),y=metres(b);
+   float chord=2.*x*y/max(.01,x+y);
+   float radius=length(offset*tangent*2.)*d;
+   float closer=d-min(x,y),farther=max(x,y)-d;
+   float w=smoothstep(.009+.08*radius,.045+.36*radius,d-chord);
+   // A quantized slope alone can raise the harmonic mean test.
+   // Require two nearer taps, including along the edge of the frame.
+   w*=smoothstep(.0,.012,d-max(x,y))*(1.-smoothstep(.42,.95,max(closer,farther)));
+   blocked+=w;
+   bleed+=w*min(vec3(.58),texture2D(rgb,x<y?a:b).rgb);
+  }
+  return colour+(1.-smoothstep(17.,32.,d))*(bleed*.011-colour*min(.42,blocked*.037+edgeAO*.084));
+ }
+`;

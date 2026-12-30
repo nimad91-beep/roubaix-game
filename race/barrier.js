@@ -159,3 +159,31 @@ export function raceFlags(air){
  }
  return {draped,flying,poleCloth:fabric(true),railCloth:fabric(false),position};
 }
+
+// Hand-drawn rampant lion silhouette on the same fluttering mesh as the
+// national flags. Separate UVs keep the heraldry continuous across stripes.
+export function flandersFlag(flags){
+ const g=flags.flying[0].clone(),p=g.attributes.position,uv=[];
+ for(let i=0;i<p.count;i++){
+  uv.push(p.getX(i)/1.19,p.getY(i)/.78+.5);
+  g.attributes.color.setXYZ(i,1,1,1);
+ }
+ g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+ const c=document.createElement('canvas');c.width=640;c.height=420;
+ const a=c.getContext('2d');a.fillStyle='#ffce08';a.fillRect(0,0,640,420);
+ a.fillStyle=a.strokeStyle='#171715';
+ if(typeof Path2D!=='undefined'){
+  a.fill(new Path2D('M305 65 L292 31 270 47 230 46 209 61 168 67 179 93 204 89 222 108 189 110 194 124 237 130 225 160 252 145 236 191 265 172 307 236 333 254 290 277 275 326 207 350 189 341 164 368 206 364 193 387 232 371 306 357 329 325 374 311 409 330 455 331 463 362 423 367 399 390 443 382 497 391 484 304 425 288 396 236 348 191 348 166 383 177 350 127 371 130 340 90 346 67 310 81 Z'));
+  a.lineWidth=28;a.lineJoin='round';a.lineCap='round';
+  a.stroke(new Path2D('M289 132 L189 170 130 104 M305 183 L237 240 163 225 M378 252 C530 271 408 51 501 48 C593 51 528 144 519 180 Q506 223 543 229'));
+  for(const [x,y] of [[130,104],[163,225],[540,229]]){
+   a.save();a.translate(x,y);
+   a.fill(new Path2D('M13 18 L-38 14 -16 -2 -47 -20 -6 -16 -12 -47 16 -18 30 -28 Z'));a.restore();
+  }
+  a.fillStyle='#ffce08';a.fillRect(236,65,16,8);
+ }
+ const m=new T.MeshStandardMaterial({side:T.DoubleSide,map:new T.CanvasTexture(c),vertexColors:true});
+ m.map.colorSpace=T.SRGBColorSpace;m.onBeforeCompile=flags.poleCloth.onBeforeCompile;
+ m.customProgramCacheKey=()=> 'flandersLion';
+ return [g,m];
+}

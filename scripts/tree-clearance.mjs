@@ -6,8 +6,9 @@ import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 globalThis.Image=class {width=1536;height=1024;decode(){}};
 const context=new Proxy({
+ measureText(){return {width:500}},
  getImageData(){return {data:new Uint8Array(0)}},
- createRadialGradient(){return {addColorStop(){}}}
+ createLinearGradient(){return {addColorStop(){}}},createRadialGradient(){return {addColorStop(){}}}
 },{get:(o,k)=>o[k]??(()=>{})});
 globalThis.document={createElement:()=>({getContext:()=>context})};
 const from=name=>pathToFileURL(resolve(process.argv[2]||'.','race',name));
@@ -23,7 +24,7 @@ const box=new T.Box3(),tri=new T.Triangle(),matrix=new T.Matrix4(),point=new T.V
 const totals={},samples=[],counts={};
 let sections=0,plants=0,metres=0;
 function audit(id){
- const c=new Course(modes[id]),scene=new T.Scene(),world=landscape(scene,c),{at}=world;
+ const c=new Course(modes[id]),scene=new T.Scene(),world=landscape(scene,c,undefined,!!process.env.EXTREME),{at}=world;
  const start=c.at(c.start),end=c.goal,ring=c.at(c.event.track);
  const bins=new Map(),visited=new WeakSet(),hits={};
  const key=(x,z)=>x*100000+z;
@@ -54,7 +55,7 @@ function audit(id){
     if(o.isInstancedMesh)p.applyMatrix4(matrix);
     x0=Math.min(x0,p.x);x1=Math.max(x1,p.x);z0=Math.min(z0,p.z);z1=Math.max(z1,p.z);
    }
-   const wind=kind==='Grove'?.013*point.setFromMatrixScale(matrix).x:kind==='Canopy'||kind==='Hedgerow'?.21:0;
+   const wind=(kind==='Grove'||kind==='Leaf crown')?.013*point.setFromMatrixScale(matrix).x:kind==='Canopy'||kind==='Hedgerow'?.21:0;
    let closest=null;
    for(let x=Math.floor((x0-5)/12);x<=Math.floor((x1+5)/12);x++)
     for(let z=Math.floor((z0-5)/12);z<=Math.floor((z1+5)/12);z++){
@@ -110,7 +111,7 @@ function audit(id){
     }
    }
    for(const o of g.children){
-    if(['Straw bale','Grain silo'].includes(o.geometry.name))test(o,o.geometry.name,station);
+    if(['Straw bale','Grain silo','Leaf crown','Rooted tree'].includes(o.geometry.name))test(o,o.geometry.name,station);
     else if(o.userData.plants)test(o,o.name,station);
     else if((id===4||id===8||process.env.FIELDS)&&o.geometry.attributes.fieldPosition)test(o,'Field',station);
     else if(o.material.map===world.images.grove)test(o,'Grove',station);

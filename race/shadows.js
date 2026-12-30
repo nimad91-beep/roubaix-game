@@ -25,6 +25,18 @@ export function shadowQuality(renderer,sun,enabled,compact,ultra=false){
 // PCF can sample the first/last texel at an oblique angle. Ease the
 // contribution to zero before any of the six clip planes is reached.
 T.ShaderChunk.shadowmap_pars_fragment=T.ShaderChunk.shadowmap_pars_fragment.replace('return shadow;',`
+ #if defined( SHADOWMAP_TYPE_PCF_SOFT )
+ if(shadowRadius>1.5 && shadowCoord.z<1.){
+  // Extra penumbra taps around the standard bilinear PCF kernel.
+  vec2 s=shadowRadius/shadowMapSize;
+  float around=0.;
+  for(int j=0;j<8;j++){
+   float a=.392699+float(j)*.785398;
+   around+=texture2DCompare(shadowMap,shadowCoord.xy+vec2(cos(a),sin(a))*s,shadowCoord.z-.000047);
+  }
+  shadow=mix(shadow,around*.125,.36);
+ }
+ #endif
  vec3 edge=abs(shadowCoord.xyz-.5);
  return mix(shadow,1.,smoothstep(.36,.49,max(edge.z,max(edge.x,edge.y))));`);
 
@@ -33,3 +45,65 @@ T.ShaderChunk.shadowmap_pars_fragment=T.ShaderChunk.shadowmap_pars_fragment.repl
 T.ShaderChunk.fog_fragment=T.ShaderChunk.fog_fragment.replace('gl_FragColor.rgb = mix',`
  fogFactor=mix(fogFactor,1.,smoothstep(255.,306.,vFogDepth));
  gl_FragColor.rgb = mix`);
+
+// Extreme uses overlapping orthographic volumes around the player and
+// the road ahead. The second directional light is a depth camera only.
+// Its black emission keeps the energy of the real sun unchanged.
+export function cascades(scene,sun,limit){
+ const close=new T.DirectionalLight(0,0);
+ close.name='Near shadow camera';
+ close.castShadow=true;
+ scene.add(close,close.target);
+ const setup=(light,w,far,resolution,bias,offset)=>{
+  const s=light.shadow,c=s.camera;
+  Object.assign(c,{left:-w,right:w,top:w*.75,bottom:-w*.75,near:1,far});
+  c.updateProjectionMatrix();
+  const width=Math.min(limit,resolution);
+  s.mapSize.set(width,Math.round(width*.75));
+  s.normalBias=offset*resolution/width;s.bias=bias;
+ };
+ setup(sun,139,461,5120,-.000074,.026);
+ setup(close,18,161,4096,-.000039,.006);
+ return close;
+}
+export function lockShadow(light,focus,dir,right,up){
+ const target=light.target.position.copy(focus);
+ const {camera,mapSize}=light.shadow;
+ for(const axis of [right,up]){
+  const texel=axis===right?2*camera.right/mapSize.x:2*camera.top/mapSize.y;
+  const x=focus.dot(axis);
+  target.addScaledVector(axis,Math.round(x/texel)*texel-x);
+ }
+ light.position.copy(target).addScaledVector(dir,(camera.near+camera.far)/2);
+}
+
+// Three sorts shadow-casting lights first in insertion order. The broad
+// sun is index zero. Blend before the close map's own border fade begins.
+// Use depth as well as UVs to avoid projecting the near map down a valley.
+const directLight=T.ShaderChunk.lights_fragment_begin;
+T.ShaderChunk.lights_fragment_begin=directLight.replace(
+ 'getDirectionalLightInfo( directionalLight, directLight );',`
+ getDirectionalLightInfo( directionalLight, directLight );
+ #if defined( PROJECT_SKY ) && UNROLLED_LOOP_INDEX == 0
+  directLight.color*=sunTransmission;
+ #endif
+ `).replace(/directLight\.color \*= .*getShadow\( directionalShadowMap\[ i \].*;/,`
+ #if NUM_DIR_LIGHT_SHADOWS == 2
+  #if UNROLLED_LOOP_INDEX == 0
+   if(receiveShadow){
+    vec3 closeEdge=abs(vDirectionalShadowCoord[1].xyz-.5);
+    float distant=smoothstep(.265,.36,max(closeEdge.x,max(closeEdge.y,closeEdge.z)));
+    float a=1.,b=1.;
+    if(distant<1.)a=getShadow(directionalShadowMap[1],directionalLightShadows[1].shadowMapSize,
+     directionalLightShadows[1].shadowBias,directionalLightShadows[1].shadowRadius,vDirectionalShadowCoord[1]);
+    if(distant>0.)b=getShadow(directionalShadowMap[0],directionalLightShadow.shadowMapSize,
+     directionalLightShadow.shadowBias,directionalLightShadow.shadowRadius,vDirectionalShadowCoord[0]);
+    directLight.color*=mix(a,b,distant);
+    #ifdef PROJECT_SKY
+     solarVisibility*=mix(a,b,distant);
+    #endif
+   }
+  #endif
+ #else
+  $&
+ #endif`);

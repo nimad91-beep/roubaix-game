@@ -1,3 +1,4 @@
+import {optics} from './optics.js';
 import * as T from 'three';
 const smooth=T.MathUtils.smoothstep;
 
@@ -5,7 +6,7 @@ const smooth=T.MathUtils.smoothstep;
 // depth contract independently near the rim, so the vents end in a lip.
 export function shell(){
  const p=[],uv=[],tri=[],colors=[];
- const across=84,rings=38;
+ const across=96,rings=56;
  for(let j=0;j<=rings;j++){
   const t=j/rings,angle=(t-.5)*Math.PI*1.155;
   const zeta=Math.sin(angle),arc=Math.cos(angle);
@@ -23,7 +24,8 @@ export function shell(){
    const sides=slit(.618+.05*t,.111,.227,.157);
    const exhaust=slit(.884+.047*t,.061,.33,.213);
    const vent=Math.max(front,scoop,crown,rear,sides,exhaust);
-   const depth=.014*vent;
+   const lip=.003*Math.sin(vent*Math.PI);
+   const depth=.019*vent-lip;
    const tail=Math.max(0,-zeta);
    const x=(.108-.007*vent)*side*(1-.076*zeta*zeta);
    const y=(.102-depth)*width*arc-.027*width*tail-.019*side*side+.004*Math.cos(8*lat)*arc;
@@ -275,13 +277,12 @@ export function polish(m,images,air,kind){
  m.customProgramCacheKey=()=>key+'-'+kind;
  m.onBeforeCompile=shader=>{
   prev.call(m,shader);
-  Object.assign(shader.uniforms,{horizon:{value:images.day},cloudiness:air.skyMix});
-  shader.fragmentShader='uniform sampler2D horizon; uniform float cloudiness;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+  Object.assign(shader.uniforms,{horizon:{value:images.day},cloudiness:air.skyMix,visorSun:air.sunRay||{value:new T.Vector3()}});
+  shader.fragmentShader=optics+'uniform sampler2D horizon; uniform float cloudiness; uniform vec3 visorSun;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
    vec3 eyeDir=normalize(vViewPosition);
    vec3 ray=inverseTransformDirection(reflect(-eyeDir,normal),viewMatrix);
-   vec2 lookup=vec2(atan(ray.z,ray.x)*.159155+.5,asin(clamp(ray.y,-1.,1.))*.31831+.5);
-   vec3 sky=texture2D(horizon,lookup).rgb;
-   sky=mix(sky,vec3(.39,.46,.54),cloudiness*.7)*smoothstep(-.17,.23,ray.y);
+   vec3 sky=skyProbe(horizon,ray,visorSun,cloudiness,${kind==='lens'?'.085':'.19'});
+   float filmFresnel=reflectance(dot(normal,eyeDir),.045);
    float rim=pow(max(0.,1.-abs(dot(normal,eyeDir))),3.);
    ${kind==='lens'?`
     float horizonBand=smoothstep(-.48,.06,ray.y);
@@ -291,9 +292,14 @@ export function polish(m,images,air,kind){
     mirrored=mix(mirrored,vec3(.58,.095,.019)*horizonBand+sky*vec3(1.11,.58,.047),amber);
     float edge=smoothstep(.012,.046,abs(ray.y+.13));
     outgoingLight=dye*(.5+.72*edge)+mirrored+rim*vec3(.33,.077,.022);
+    // Dichroic edge and a tight reflection of the directional light.
+    float flash=pow(max(0.,dot(ray,visorSun)),480.)*(1.-cloudiness);
+    outgoingLight+=rim*vec3(.11,.29,.71)+flash*vec3(3.2,2.7,1.9);
+    outgoingLight=mix(outgoingLight,sky,.62*filmFresnel);
     outgoingLight*=.45+.55*smoothstep(.04,.2,garmentUV.y);
    `:`
-    outgoingLight+=sky*(.094+.67*rim)*smoothstep(.028,.12,max(max(diffuseColor.r,diffuseColor.g),diffuseColor.b));
+    float polishMask=smoothstep(.011,.09,max(max(diffuseColor.r,diffuseColor.g),diffuseColor.b));
+    outgoingLight=mix(outgoingLight,sky,(.058+.79*filmFresnel)*(.42+.58*polishMask));
    `}
    #include <opaque_fragment>
   `);

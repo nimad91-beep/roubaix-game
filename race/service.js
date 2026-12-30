@@ -2,15 +2,20 @@ import {Parts} from './parts.js';
 import {BoxGeometry} from 'three';
 
 // One indexed mesh per vehicle, repeated at the service points.
-export function service(moto=false){
+export function service(moto=false,wheels=null,team=0){
  const p=new Parts(),box=new BoxGeometry(),rubber=0x171b23,glass=0x294058,
- silver=0xadb7bd,white=0xf5f2e4,yellow=0xffbc08,red=0xe3262d,blue=0x1254a5;
+ silver=0xadb7bd,white=0xf5f2e4,yellow=team?0xeee9da:0xffbc08,red=0xe3262d,blue=team?0x9c2026:0x1254a5;
  const block=(c,x,y,z,w,h,d,pitch=0)=>p.append(box,c,[x,y,z],[w,h,d],[pitch,0,0]);
  function wheel(x,y,z,r,w,bike=false){
-  p.turn([x,y,z],[[-w,r*.73,silver],[-w,r*.93,rubber],[0,r,rubber],[w,r*.93,rubber],[w,r*.73,silver],[-w,r*.73,silver]],24);
+  const rolling=wheels&&!bike,part=rolling?new Parts():p;
+  if(rolling){
+   wheels.push({x,y,z,r,part});
+   x=y=z=0;
+  }
+  part.turn([x,y,z],[[-w,r*.73,silver],[-w,r*.93,rubber],[0,r,rubber],[w,r*.93,rubber],[w,r*.73,silver],[-w,r*.73,silver]],24);
   for(let i=0;i<5;i++){
    const a=i*Math.PI/5,b=r*.78*Math.cos(a),c=r*.78*Math.sin(a);
-   p.rod([x,y+b,z+c],[x,y-b,z-c],bike?.006:.026,silver,4);
+   part.rod([x,y+b,z+c],[x,y-b,z-c],bike?.006:.026,silver,4);
   }
  }
  if(moto){
@@ -28,8 +33,8 @@ export function service(moto=false){
    block(blue,k*.35,.74,-.63,.25,.109,.65);
   }
   block(red,0,.9,-.88,.27,.11,.08);
-  p.ellipsoid([0,1.12,-.56],[.19,.21,.21],white);
-  block(glass,0,1.15,-.4,.33,.109,.1);
+  if(!wheels)p.ellipsoid([0,1.12,-.56],[.19,.21,.21],white);
+  if(!wheels)block(glass,0,1.15,-.4,.33,.109,.1);
  }else{
   block(blue,0,.564,0,1.82,.64,4.35);
   block(yellow,0,.72,0,1.84,.177,4.37);

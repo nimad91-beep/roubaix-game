@@ -1,3 +1,19 @@
+# Roubaix · v30 Monuments
+
+Open `builds/Roubaix-30-Desktop.html` and choose **Desktop Extreme**. Choose **Medium** for the original difficulty or **Easy** for slower energy drain and stronger gels. The [v30 guide](MONUMENTS.md) lists the signature locations and photographic references. The [v27 guide](FESTA.md) covers race-day sights and sound. The [v26 guide](CHIAROSCURO.md) covers both settings, lighting, rides and regression checks.
+
+# Roubaix · v25 Tifosi
+
+Open `builds/Roubaix-25-Desktop.html` for the full offline game. The [v25 guide](TIFOSI.md) covers the new rider and bike animation, crowds, television convoy, braking test and build instructions.
+
+# Roubaix · v24 Luce
+
+Open `builds/Roubaix-24-Desktop.html` and try **Desktop Extreme** with **Golden hour** on Poggio. See the [v24 guide](LUCE.md) for lighting modes, graphics options, builds, credits and regression tests.
+
+# Roubaix · 23.1 Riviera
+
+Start with `builds/Roubaix-23.1-Desktop.html` on Desktop Ultra. The [Riviera playtest guide](RIVIERA.md) covers the Poggio start fix, new scenery, test locations, build commands and credits. Earlier checkpoints follow below.
+
 # Roubaix · v23 HD desktop playtest
 
 Open `builds/Roubaix-23-HD-Desktop.html` and leave **Desktop Ultra** selected for the high-resolution pack. The smaller `builds/Roubaix-23-HD-Portable.html` uses compact textures. See the [HD guide](HD.md) for current build commands, test scenes and material credits. Earlier entries below describe their respective checkpoints.

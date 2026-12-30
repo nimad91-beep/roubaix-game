@@ -37,5 +37,15 @@ export function shoe(side){
  out.sweep([[0,-.033,.013,.012,.005],[0,-.035,.046,.023,.005],[0,-.034,.067,.017,.005]],0x242833,6);
  // Rear reflective tabs flanking the centre stitching.
  out.ellipsoid([-.001*side,.008,-.124],[.016,.015,.002],0x858b8a,[0,0,0],8);
+ // Vented toe box and dark heel support, stitched to the white upper.
+ for(let j=0;j<4;j++)for(let i=-2;i<=2;i++){
+  const z=.059+.01*j,x=i*.009+.004;
+  out.ellipsoid([x,.0226-.185*(z-.059)-i*i*.00096,z],[.0018,.001,.002],0x616570,undefined,5);
+ }
+ for(const k of [-1,1]){
+  out.sweep([[.013*k,.005,-.121,.003,.009],[.034*k,.002,-.103,.003,.01],
+    [.036*k,-.004,-.074,.003,.008],[.039*k,-.014,-.031,.002,.001]],0x313949,7);
+  out.rod([.034*k,.008,-.099],[.037*k,.004,-.078],.0018,0xd4e1f4,5);
+ }
  return out.geometry();
 }

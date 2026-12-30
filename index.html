@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Roubaix / The Hell of the North · v23 HD</title>
+<title>Roubaix / The Hell of the North · v30 · Monuments</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#111719;color:#fff;font:15px Arial,sans-serif;overflow:hidden;user-select:none;overscroll-behavior:none}
 canvas,#menu,#hud,#overlay{position:fixed;inset:0}canvas{width:100%;height:100%}
@@ -145,6 +145,10 @@ button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3
 #menu.italia h1{font-size:clamp(48px,6vw,72px);letter-spacing:-.06em}
 #menu.italia #mast{border-bottom:3px solid transparent;border-image:linear-gradient(to right,#42b688 33%,white 33% 66%,#e55853 66%) 1;padding-bottom:5px}
 @media(max-height:820px){#menu.italia h1{font-size:49px}}
+.difficultySetting{display:grid;grid-template-columns:39% 1fr;align-items:center;gap:13px;margin:11px 0 8px}
+.difficultySetting select{margin-bottom:0;padding:9px 10px;font-size:15px}
+#balance{font-size:13px;line-height:1.35;color:#c8dce7;margin:10px 0 0}
+@media(max-height:850px){.difficultySetting{margin:5px 0}.choices{margin-top:6px}#menuPad,#note{font-size:13px}#menu select{margin-top:3px}}
 </style>
 </head>
 <body>
@@ -157,9 +161,12 @@ button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3
 <label for="team">Team</label><select id="team"></select>
 <label for="rider">Rider</label><select id="rider"></select>
 <div id="ratings"></div>
+<div class="difficultySetting"><div><label for="difficulty">Difficulty</label>
+<select id="difficulty" aria-describedby="balance"><option value="easy">Easy</option><option value="medium" selected>Medium</option></select></div>
+<p id="balance" aria-live="polite"></p></div>
 <div class="choices"><div><label for="weather">Weather</label>
-<select id="weather"><option value="dynamic">Changing skies</option><option value="sun">Sunny and dry</option><option value="cloudy">Overcast</option><option value="rain">Heavy rain</option><option value="morning">Morning sun</option><option value="gold">Sun after rain</option></select></div>
-<div><label for="quality">Graphics</label><select id="quality"><option value="ultra">Desktop Ultra</option><option value="full">Full detail</option><option value="plus">Handheld + shadows</option><option value="deck">Handheld</option></select></div></div>
+<select id="weather"><option value="dynamic">Changing skies</option><option value="dusk">Golden hour</option><option value="day">Morning to sunset</option><option value="sun">Sunny and dry</option><option value="cloudy">Overcast</option><option value="rain">Heavy rain</option><option value="morning">Morning sun</option><option value="gold">Sun after rain</option></select></div>
+<div><label for="quality">Graphics</label><select id="quality"><option value="extreme">Desktop Extreme</option><option value="ultra">Desktop Ultra</option><option value="full">Full detail</option><option value="plus">Handheld + shadows</option><option value="deck">Handheld</option></select></div></div>
 <div class="bikeSetup"><div><label for="tyres">Tyres</label><select id="tyres"><option>28 mm</option><option selected>32 mm</option><option>36 mm</option></select></div>
 <div><label for="psi">Pressure</label><select id="psi"><option>3 bar</option><option selected>4 bar</option><option>5 bar</option></select></div>
 <label class="toggle"><input id="failures" type="checkbox"> Mechanical failures</label></div>
@@ -183,7 +190,7 @@ button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3
 <div id="pads"><div class="pad"><button class="arrow" data-key="ArrowLeft">←</button><button class="arrow" data-key="ArrowRight">→</button></div>
 <div class="pad"><button data-key="ArrowDown">Brake</button><button data-key="ArrowUp">Ride</button><button class="gold" data-key="ShiftLeft">Sprint</button></div></div>
 </section>
-<section id="overlay" hidden><div id="manual" hidden><h2>How to ride</h2><p>Ride · Hold Y / R2 or W. Steer with the stick, D-pad or A / D. Brake with B / L2 or S. Assist pedals and follows wheels. Steer to take control.</p><p>Yellow · Hard riding, climbs and cobbles cost energy. Below 20% you slow down. Coast with assist off or brake to recover.</p><p>Blue · Hold A / L1 or Shift to sprint. You need over 4% energy and over 1% sprint. Sprint drains both. Release to recharge blue faster in the slipstream.</p><p>Gels · Click the right stick (R3) or press G. Three gels per race, 20 s apart. Use at 60% blue or less for all 40 points. A custom Sprint binding overrides R3.</p><p>Draft · Follow a wheel slightly toward the wind arrow. Above 15% you see Draft unless sprinting. Shelter improves speed and saves energy. It fades after 3 m and ends at 12 m or 0.82 m from the wake.</p><p>Lines · The crown is steady. Gutters are fast when dry and slippery when wet. Wide, softer tyres suit stones. Narrow, firm tyres favour tarmac. Strain weakens sprints and recovery. Rest in the draft. Optional repairs are automatic.</p><p>Sanremo · The warning shows the next tight turn, distance and target speed. Assist brakes for bends. In manual mode use B, L2 or S early to avoid a slow exit. Release pedal to coast downhill.</p><p>Pass · Move into a clear lane before sprinting. Hold your line until both wheels are clear.</p><p>Team · L3 or T cycles Free ride, Lead out, Chase and Send ahead. Follow your pilot for shelter, close a gap or send a teammate up the road. Tired riders drop out of the rotation. A sprint binding on L3 takes priority.</p><button id="backHelp" class="primary">Back to pause · A / B / Esc</button></div><div id="pausePage">
+<section id="overlay" hidden><div id="manual" hidden><h2>How to ride</h2><p>Ride · Hold Y / R2 or W. Steer with the stick, D-pad or A / D. Brake with B / L2 or S. Assist pedals and follows wheels. Steer to take control.</p><p>Yellow · Hard riding, climbs and cobbles cost energy. Below 20% you slow down. Coast with assist off or brake to recover.</p><p>Blue · Hold A / L1 or Shift to sprint. You need over 4% energy and over 1% sprint. Sprint drains both. Release to recharge blue faster in the slipstream.</p><p id="gelGuide"></p><p>Draft · Follow a wheel slightly toward the wind arrow. Above 15% you see Draft unless sprinting. Shelter improves speed and saves energy. It fades after 3 m and ends at 12 m or 0.82 m from the wake.</p><p>Lines · The crown is steady. Gutters are fast when dry and slippery when wet. Wide, softer tyres suit stones. Narrow, firm tyres favour tarmac. Strain weakens sprints and recovery. Rest in the draft. Optional repairs are automatic.</p><p>Sanremo · The warning shows the next tight turn, distance and target speed. Assist brakes for bends. In manual mode use B, L2 or S early to avoid a slow exit. Release pedal to coast downhill.</p><p>Pass · Move into a clear lane before sprinting. Hold your line until both wheels are clear.</p><p>Team · L3 or T cycles Free ride, Lead out, Chase and Send ahead. Follow your pilot for shelter, close a gap or send a teammate up the road. Tired riders drop out of the rotation. A sprint binding on L3 takes priority.</p><button id="backHelp" class="primary">Back to pause · A / B / Esc</button></div><div id="pausePage">
 <small class="gold" id="tag"></small><h2 id="heading"></h2><p id="detail"></p>
 <section id="summary" hidden><div id="podium"></div><div id="numbers"></div><div id="classification"></div></section><div id="pauseGrid"><div><table id="guide">
 <thead><tr><th>Action</th><th>Deck / Gamepad</th><th>Keyboard</th></tr></thead>

@@ -1,3 +1,4 @@
+import {cadence} from "./transmission.js";
 import {sanremo,coast,cipressa,foot,bendSpeed} from './poggio.js';
 import {stats,record} from './broadcast.js';
 import {standard,wind,wakeOffset,terrain,fatigue,incident} from './handling.js';
@@ -56,7 +57,7 @@ export function shelter(gap,dx){
 }
 // A pair of overlapping handlebars needs more room than two offset wheels.
 // Both movement axes use the same envelope, including its exact boundary.
-const shoulder=.56,tyre=.22,length=1.81,parallel=.72;
+const shoulder=.56,tyre=.115,length=1.77,parallel=.52;
 export function separation(dx){
  return dx>=shoulder-1e-8?0:dx<=tyre?length:
   length-(length-parallel)*(dx-tyre)/(shoulder-tyre);
@@ -80,8 +81,61 @@ function passingLine(pack,i,r,block,margin){
  }
  return r.lane;
 }
+// Reserve an exit before the bunch reaches a slower wheel. Test open
+// intervals between adjacent files instead of asking every rider to
+// move towards the centre. Work only in physical metres.
+function bypass(pack,i,r,margin,time,block,gap){
+ const committed=r.passUntil>time;
+ const emergency=block&&(block.v<4||r.v-block.v>1.7);
+ const reach=emergency?Math.min(12,4+Math.max(0,r.v-block.v)*1.1):4.5;
+ if(!block||gap>reach||!emergency){
+  if(committed)return clamp(r.passLane,-margin,margin);
+  return null;
+ }
+ const preference=committed?r.passLane:r.lane;
+ const steer=r.lane-block.lane||((r.bib%2)*2-1)*.005;
+ let best=Infinity,chosen=null;
+ const start=r.x;
+ function consider(x){
+  if(steer*(x-block.lane)<0&&gap<length)return;
+  if(Math.abs(x)>margin+1e-6||Math.abs(x-block.lane)<shoulder+.008)return;
+  let cost=Math.abs(x-preference)+.36*Math.abs(x-r.lane);
+  if((x-block.lane)*steer<0)cost+=.43;
+  if(cost>=best)return;
+  for(let j=i-1;j>=0&&pack[j].before-start<reach+1;j--){
+   const a=pack[j];if(a.done||a===block)continue;
+   const distance=a.before-start;
+   const dx=Math.abs(a.lane-x);
+   if(dx>=shoulder+.04)continue;
+   // A through file moving past the obstruction is a good wheel.
+   // Do not reject it unless we would barge into an adjacent rider.
+   if(distance<length&&dx<shoulder)return;
+   cost+=a.v<=block.v+.55?8:Math.max(0,1.9-distance*.29);
+  }
+  for(let j=i+1;j<pack.length&&start-pack[j].x<length+.8;j++){
+   const a=pack[j];if(a.done||Math.abs(a.lane-x)>=shoulder)continue;
+   if(start-a.x<length)return;
+   cost+=.31;
+  }
+  if(cost<best){best=cost;chosen=x}
+ }
+ if(committed)consider(preference);
+ for(const side of [-1,1]){
+  consider(block.lane+side*(shoulder+.085));
+  consider(block.lane+side*(shoulder+.015));
+  consider(side*margin);
+ }
+ if(best>1)for(let j=i-1;j>=0&&pack[j].before-start<5;j--){
+  consider(pack[j].lane+shoulder+.038);
+  consider(pack[j].lane-shoulder-.038);
+ }
+ if(chosen===null)return committed?clamp(preference,-margin,margin):r.lane;
+ r.passLane=chosen;r.passUntil=time+(emergency?1.12:.64);
+ return chosen;
+}
 export class Race{
- constructor(mode,bib,assist=true){
+ constructor(mode,bib,assist=true,difficulty='medium'){
+  this.difficulty=difficulty==='easy'?'easy':'medium';
   const c=this.course=new Course(mode);
   this.stats=stats();this.film=[];this.setup=standard();this.strategy=strategy();this.assist=assist;this.time=0;this.results=[];
   const {field}=c.event;
@@ -103,14 +157,15 @@ export class Race{
    // gradually when the start is already on a narrow sector.
    const spacing=Math.min(sprint?1.24:1.32,(c.event.width(c.metres(x))-.88)/(lanes-1));
    const lane=file*spacing+.06*Math.sin(i*81)+.07*Math.sin(.82*row);
-   return {...r,kit:{width:30+2*(r.bib%3),pressure:3.5+.5*(r.bib%3)},strain:0,repair:0,exposure:0,faults:0,x,before:x,m:c.metres(x),lane,v:11.5,energy:100,kickLeft:100,draft:0};
+   return {...r,kit:{width:30+2*(r.bib%3),pressure:3.5+.5*(r.bib%3)},strain:0,repair:0,exposure:0,faults:0,x,before:x,m:c.metres(x),lane,v:11.5,energy:100,kickLeft:100,draft:0,wind:0,rough:0,pedalling:false};
   });
   this.player=this.pack[place];this.player.gels=3;this.player.ready=0;this.place=place+1;
  }
+ get gelPoints(){return this.difficulty==='easy'?45:40}
  useGel(){
   const p=this.player;
   if(p.done||!p.gels||this.time<p.ready||p.kickLeft>=99.5)return 0;
-  const gain=Math.min(40,100-p.kickLeft);
+  const gain=Math.min(this.gelPoints,100-p.kickLeft);
   p.kickLeft+=gain;p.gels--;p.ready=this.time+20;
   return gain;
  }
@@ -155,11 +210,44 @@ export class Race{
    const passing=r.sprint||(me&&input.pedal)||r.drive>.06;
    if(chase&&wheel&&draft>.2&&!passing)target=wheel.lane+offset*(me?1:clamp((this.time-3-r.bib%3)/3,0,1));
    if(!me&&r.target&&!r.sprint)target=r.target.lane;
-   if(chase&&block&&gap<4.2&&(passing||r.v>block.v+.4)){
-    target=me||passing?passingLine(pack,i,r,block,margin):block.lane+(block.lane>0?-.78:.78);
+   if(me&&chase&&block&&gap<4.2&&(passing||r.v>block.v+.4)){
+    target=passingLine(pack,i,r,block,margin);
    }
    if(!me&&!wheel&&!passing&&stars&&Math.abs(r.lane)>.3)
     target=weather.wet<.32?Math.sign(r.lane)*margin*.88:0;
+   if(!me){
+    const escape=bypass(pack,i,r,margin,this.time,block,gap);
+    if(escape!==null)target=escape;
+    else if(block&&gap<4.2&&passing)target=passingLine(pack,i,r,block,margin);
+   }else if(input.brake&&!steer)target=r.lane;
+   // Do not let the chase or a team order pull an overtaking file
+   // back onto a braking wheel. Split early, maintaining the order of
+   // riders abreast until each rear tyre is clear.
+   if(!me&&(input.brake||player.v<5||player.repair>this.time||!player.pedalling&&r.v>player.v+1.1)){
+    const dz=player.x-r.x;
+    if(dz>=-2.15&&dz<Math.max(31,r.v*3)){
+     const x=player.lane;
+     let dir=r.lane<x?-1:1;
+     if(Math.abs(r.lane-x)<.075)dir=x>.1?-1:x<-.1?1:(r.bib%2?1:-1);
+     if(margin-dir*x<shoulder+.04)dir=-dir;
+     const open=margin-dir*x;
+     const clearance=Math.min(open,shoulder+.106);
+     const slots=Math.max(1,Math.floor(open/(shoulder+.025)));
+     const spacing=Math.min(open/slots,clearance);
+     const natural=spacing*clamp(Math.round(dir*(r.lane-x)/spacing),1,slots);
+     let next=natural;
+     // Keep a channel between the stalled wheel and the outer file.
+     for(let j=i+1;j<pack.length&&r.x-pack[j].x<2.8;j++){
+      const a=pack[j],inner=(a.lane-x)*dir;
+      if(dz<6&&inner>=0&&inner<natural&&dir*(r.lane-a.lane)>.015&&r.x-a.x<length+.25)
+       next=Math.max(next,Math.max(inner,clearance)+shoulder+.04);
+     }
+     if(dz<6&&block&&gap<length+.32&&block!==player&&dir*(r.lane-block.lane)>.005)
+      next=Math.max(next,dir*(block.lane-x)+shoulder+.04);
+     target=clamp(x+dir*next,-margin,margin);
+     r.passUntil=0;
+    }
+   }
    const side=road.grip*(steer?steer*2.15:clamp((target-r.lane)*4,-1.55,1.55));
    let lane=clamp(r.lane+side*dt,-margin,margin);
    // Clip only movement towards another rider. Always allow separating,
@@ -225,18 +313,35 @@ export class Race{
    for(let j=i-1;j>=0;j--){
     const a=pack[j];
     if(a.before-x>length)break;
-    const space=separation(Math.abs(a.lane-r.lane));
+    const dx=Math.abs(a.lane-r.lane);
+    // Leave room to steer around a stopped wheel before entering the taper.
+    const merging=!me&&(input.brake||player.v<4)&&player.x>=a.x&&player.x-a.x<2*length;
+    let space=separation(dx);
+    if(merging){
+     if(a===player&&dx<shoulder)space=length;
+     else if(Math.abs(a.lane-player.lane)<shoulder+.025){
+      // Check the space a merging rider will need when their bars
+      // clear the player, keeping the outer passing file free to flow.
+      const exit=player.lane+Math.sign(a.lane-player.lane)*(shoulder+.025);
+      space=Math.max(space,separation(Math.abs(exit-r.lane)));
+     }
+    }
     if(!a.done&&space){
      x=Math.min(x,Math.max(r.x,a.x-space));
     }
    }
    r.v=(x-r.x)/dt;
    // Forward wheel travel and pedalling are independent when freewheeling.
-   r.crank=((r.crank??(r.x*.69+r.bib))+(pedal?Math.min(r.v*1.12,(r.sprint?12.4:9.55)+.35*Math.sin(r.bib)-r.stand*(r.sprint?0:1.55)-r.fatigue*.74)*dt:0))%(2*Math.PI);
+   cadence(r,pedal,x-r.x,dt);
    const cost=(.14+(10-r.stamina)*.018+(stars*.014+road.rough*.10+cross*cross*.0014)+Math.max(0,hill)*4)*(1-draft*.85);
    const load=r.v/Math.max(1,base-stars*.5+(c.event.italy?Math.max(-3.2,-hill*63):0));
-   r.energy=clamp(r.energy+dt*(!pedal?1.8:r.sprint?-1.25:(coastRide?.14:.12)+draft*.19-Math.max(0,r.drive)*(coastRide?.8:2.1)-cost*load**3*(coastRide?.76:1)),0,100);
-   r.kickLeft=clamp(r.kickLeft+dt*(r.sprint?-9.2+(.18*r.kick):sprint?0:(1.6+draft*3)*(1-.64*r.strain)),0,100);
+   const energyRate=!pedal?1.8:r.sprint?-1.25:(coastRide?.14:.12)+draft*.19-Math.max(0,r.drive)*(coastRide?.8:2.1)-cost*load**3*(coastRide?.76:1);
+   const sprintRate=r.sprint?-9.2+(.18*r.kick):sprint?0:(1.6+draft*3)*(1-.64*r.strain);
+   // Keep both meters on a 0–100 scale. Ease losses only, so a
+   // positive recovery rate, a coast and all rival efforts stay unchanged.
+   const easy=me&&this.difficulty==='easy';
+   r.energy=clamp(r.energy+dt*energyRate*(easy&&energyRate<0?.9:1),0,100);
+   r.kickLeft=clamp(r.kickLeft+dt*sprintRate*(easy&&sprintRate<0?.9:1),0,100);
    if(this.setup.failures&&left>160&&r.m<c.event.track-150)
     incident(r,x-r.x,road.risk/Math.max(1,(c.goal-c.at(c.start))/26000),this.strategy.seed,this.time);
    r.x=x;r.m=c.metres(x);

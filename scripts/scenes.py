@@ -34,7 +34,7 @@ let currentRace;
 window.startRun=cfg=>{
  config=cfg;
  const r=new RACE(MODES[cfg.stage],cfg.bib||21);
- r.time=cfg.t??9;r.weather=cfg.w||'sun';r.ultra=cfg.h===0;r.handheld=cfg.h!==0;r.shadows=cfg.h===2;
+ r.time=cfg.t??9;r.weather=cfg.w||'sun';r.extreme=cfg.h===0&&EXTREME_MODE;r.ultra=cfg.h===0;r.handheld=cfg.h!==0;r.shadows=cfg.h===2;
  if(cfg.group==='solo')r.pack=[r.player];
  if(cfg.group==='break'){
   const rider=r.player;r.pack=[rider,...r.pack.filter(x=>x!==rider).slice(0,4)];
@@ -45,6 +45,7 @@ window.startRun=cfg=>{
  let delta=r.course.at(cfg.m)-r.player.x;
  if(delta)for(const p of r.pack){p.x+=delta;p.before=p.x;p.m=r.course.metres(p.x)}
  if(cfg.center)r.player.lane=0;
+ if(cfg.stroke!=null)Object.assign(r.player,{crank:cfg.stroke,sprint:true,stand:.85,pedalling:true});
  if(cfg.speed!=null)for(const p of r.pack)p.v=cfg.speed;
 };
 window.shoot=cfg=>{
@@ -62,12 +63,13 @@ window.shoot=cfg=>{
  const submit=performance.now()-t;
  glTest.readPixels(0,0,1,1,glTest.RGBA,glTest.UNSIGNED_BYTE,new Uint8Array(4));
  const ms=performance.now()-t;
- return {m:r.player.m,x:r.player.x,t:r.time,v:r.player.v,h:r.handheld?(r.shadows?2:1):0,w:r.weather,
+ return {m:r.player.m,x:r.player.x,t:r.time,v:r.player.v,extreme:!!r.extreme,h:r.handheld?(r.shadows?2:1):0,w:r.weather,
   ms,submit,calls:drawCalls,triangles:drawTris,camera:cfg.v??config.v??0,riders:r.pack.length,
   width:canvasTest.width,height:canvasTest.height,error:glTest.getError(),
  };
 };
 """.replace('RACE',race).replace('RENDER(',render+'(').replace('MODES',modes[1])
+js=js.replace('EXTREME_MODE',str('value="extreme"' in html and os.getenv('ULTRA')!='1').lower())
 html=html.replace('</script></body>',js+'</script></body>')
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader'])

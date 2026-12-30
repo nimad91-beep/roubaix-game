@@ -1,3 +1,5 @@
+import {runs} from './links.js';
+import {chainLine,cogs,teeth,radius} from './transmission.js';
 import * as T from 'three';
 import {loft} from './sculpt.js';
 import {Parts,assembled,finishType} from './parts.js';
@@ -26,6 +28,7 @@ function rollingStock(){
   [.029,.013,carbon],[.051,.011,steel],[.055,.001,carbon]],12);
  for(let i=0;i<24;i++){
   const t=TAU*i/24,k=i%2?1:-1;
+  p.rod(polar(0,.272,t),polar(0,.282,t),.0021,alloy,4);
   p.rod(polar(k*.024,.022,t+(i%4<2?.78:-.78)),polar(0,.281,t),.00099,0x2a292b,4);
  }
  // Paired silver rim markings give the rotating wheel a visible reference.
@@ -45,8 +48,15 @@ function rollingStock(){
  return p.geometry();
 }
 
+function teethOn(p,x,n){
+ for(let j=0;j<n;j++){
+  const t=j*TAU/n;
+  p.rod(polar(x,radius(n)-.003,t),polar(x,radius(n)+.002,t),.00165,0xc0c0be,4);
+ }
+}
 function gearing(){
  const p=new Parts();
+ teethOn(p,.044,teeth);
  p.turn(center,[[.031,.066,alloy],[.031,.088,steel],[.036,.09,carbon],
   [.04,.096,alloy],[.044,.096,steel],[.044,.071,carbon],[.038,.068,0x373a42]],44);
  p.turn(center,[[-.063,.001,black],[-.062,.018,steel],[.062,.018,steel],[.063,.001,black]]);
@@ -130,25 +140,39 @@ export function bicycle(group,accentColor,bikeColor){
   [0,.878,-.154,.019,.011],[0,.875,-.141,.003,.004]],rubber,10);
  mounts.rod([-.053,.41,.486],[-.039,.436,.48],.015,carbon);
  mounts.rod([-.059,.41,-.47],[-.038,.42,-.49],.013,carbon);
- // Tapering gear stack, return chain and two jockey wheels.
- const sprockets=[];
- for(let i=0;i<8;i++){
-  const r=.064-.0055*i,x=.011+.0049*i;
-  sprockets.push([x,r-.006,steel],[x,r,0x92949a],[x+.002,r,0x64666a],[x+.002,r-.007,0x32353e]);
- }
+ // Chainline moves with the selected sprocket. The lower pulley takes
+ // up exactly the slack released as the chain drops to a smaller cog.
  const hub=new Parts();
- hub.turn(center,sprockets,24);
- for(let i=0;i<24;i++)hub.rod(polar(.026,.046,i*TAU/24),polar(.026,.052,i*TAU/24),.0025,alloy,4);
+ cogs.forEach((n,i)=>{
+  const x=chainLine(i),r=radius(n);
+  hub.turn(center,[[x-.001,.014,carbon],[x-.001,r-.002,steel],[x+.001,r-.002,0xb5b7c1],[x+.001,.014,steel]],24);
+  teethOn(hub,x,n);
+ });
  const cassette=assembled(group,hub,coat);
  cassette.position.copy(rearWheel.position);
- mounts.sweep([[.029,.399,-.52,.0035],[.043,.375,-.048,.0035]],steel,5);
- mounts.rod([.046,.214,-.508],[.041,.184,-.052],.003,alloy,5);
- mounts.sweep([[.061,.35,-.522,.008,.013],[.069,.317,-.544,.012,.019],
-   [.059,.294,-.532,.009,.012],[.054,.233,-.508,.004,.008]],carbon);
- for(const [x,y,z] of [[.06,.31,-.541],[.046,.235,-.507]]){
-  mounts.turn([x,y,z],[[-.004,0,steel],[-.003,.022,carbon],[.003,.022,carbon],[.004,0,alloy]],12);
-  mounts.rod([x,y,z],[x+.013,y,z],.005,alloy);
+ const cog=new Parts();
+ cog.turn(center,[[-.002,.011,steel],[-.002,.019,carbon],[.002,.019,alloy],[.002,.011,carbon]],20);
+ teethOn(cog,0,10);
+ for(let i=0;i<5;i++)cog.rod(center,polar(0,.014,i*TAU/5),.002,steel,4);
+ const pulley=cog.geometry(),upper=assembled(group,pulley,coat),lower=assembled(group,pulley,coat);
+ const plates=new Parts();
+ for(const side of [-.006,.006])plates.sweep([[side,.007,0,.002,.006],[side,-.009,0,.002,.009],
+  [side,-.063,-.012,.002,.005],[side,-.098,0,.002,.008],[side,-.106,0,.002,.003]],carbon);
+ for(const y of [0,-.099])plates.rod([-.008,y,0],[.008,y,0],.004,alloy);
+ const tensionArm=assembled(group,plates,coat);
+ const hanger=assembled(group,new Parts().sweep([[0,0,0,.009,.012],[0,-.4,-.01,.016,.018],
+  [0,-.64,0,.013,.021],[0,-1,0,.006,.009]],carbon),coat);
+ hanger.position.set(.061,.35,-.522);
+ const down=new T.Vector3(0,-1,0),link=new T.Vector3();
+ function shift(i,angle){
+  const run=runs[i];
+  upper.position.copy(run.guide);lower.position.copy(run.tension);
+  upper.rotation.x=-angle*teeth/10;lower.rotation.x=-upper.rotation.x;
+  tensionArm.position.copy(run.guide);tensionArm.rotation.x=-run.tilt;
+  link.subVectors(run.guide,hanger.position);link.x+=.008;
+  hanger.scale.y=link.length();hanger.quaternion.setFromUnitVectors(down,link.normalize());
  }
+ shift(5,0);
  // Contrasting aero seatstay caps and cable ports.
  for(const k of [-1,1]){
   mounts.rod([k*.03,.608,-.28],[k*.024,.647,-.242],.009,alloy);
@@ -181,5 +205,5 @@ export function bicycle(group,accentColor,bikeColor){
   const mount=new T.Group();mount.position.set(0,y,z);mount.rotation.x=pitch;group.add(mount);
   assembled(mount,bottleGeo,drink);assembled(mount,cageGeo,coat);
  }
- return {BB,ST,barCenter:new T.Vector3(0,.74,.48),frontWheel,rearWheel,crankGroup,pedalRight,pedalLeft,cassette};
+ return {BB,ST,barCenter:new T.Vector3(0,.74,.48),frontWheel,rearWheel,crankGroup,pedalRight,pedalLeft,cassette,shift};
 }

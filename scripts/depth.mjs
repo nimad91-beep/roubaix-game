@@ -2,6 +2,8 @@
 // successive samples land on terraces even when pixel offsets are exact.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+const scatter=readFileSync(new URL('../race/scattering.js',import.meta.url),'utf8');
+assert(scatter.includes('smoothstep(.0,.012,d-max(x,y))'));
 const lens=readFileSync(new URL('../race/lens.js',import.meta.url),'utf8');
 assert.match(lens,/uniform highp sampler2D depthMap/);
 assert.match(lens,/floor\(axis.*size.*\)\/size/);
@@ -37,6 +39,14 @@ for(const bits of [11,12,16,24]){
     const a=d-sample(delta),b=d-sample(-delta);
     oldLight+=(absorb(a)+absorb(b))*smooth(a+b,.009,.049);
     light+=contact(a,b);
+   }
+   // Extreme's wider colour bleed taps must also reject coplanar
+   // terraces, even on a simulated low-precision depth sampler.
+   for(let i=.5;i<8;i++){
+    const radius=H*Math.min(.036,(.04+.026*i)/(d*Math.tan(fov*Math.PI/360)));
+    const offset=Math.round(Math.sin(i*2.4)*radius)+bank*Math.round(Math.cos(i*2.4)*radius);
+    const x=sample(offset),other=sample(-offset);
+    assert.equal(smooth(d-Math.max(x,other),0,.012),0);
    }
    if(oldLight>0)before++;
    if(light>0)after++;

@@ -31,8 +31,8 @@ function checkpoint(){
    if(saved()?.mode===$('mode').value)localStorage.removeItem(storageKey());
    return;
   }
-  const state={stats:race.stats,setup:race.setup,strategy:race.strategy,runIn:true,weather:race.weather,mode:$('mode').value,time:race.time,bib:race.player.bib,assist:race.assist,
-   pack:race.pack.map(({bib,x,lane,v,energy,kickLeft,gels,ready,crank,stand,fatigue,strain,repair,exposure,limit,faults,fault,done})=>({bib,x,lane,v,energy,kickLeft,gels,ready,crank,stand,fatigue,strain,repair,exposure,limit,faults,fault,done}))};
+  const state={difficulty:race.difficulty,stats:race.stats,setup:race.setup,strategy:race.strategy,runIn:true,weather:race.weather,mode:$('mode').value,time:race.time,bib:race.player.bib,assist:race.assist,
+   pack:race.pack.map(({bib,x,lane,v,energy,kickLeft,gels,ready,crank,gear,hub,passUntil,passLane,stand,fatigue,strain,repair,exposure,limit,faults,fault,done})=>({bib,x,lane,v,energy,kickLeft,gels,ready,crank,gear,hub,passUntil,passLane,stand,fatigue,strain,repair,exposure,limit,faults,fault,done}))};
   localStorage.setItem(storageKey(),JSON.stringify(state));savedAt=race.time;
  }catch{/* Local storage may be disabled in private browsing. */}
 }
@@ -43,6 +43,7 @@ function continueRide(){
  $('team').value=teams.indexOf(rider.team);riders();$('rider').value=state.bib;ratings();
  $('tyres').value=(state.setup?.width??32)+' mm';$('psi').value=(state.setup?.pressure??4)+' bar';
  $('failures').checked=!!state.setup?.failures;
+ $('difficulty').value=state.difficulty==='easy'?'easy':'medium';
  $('weather').value=state.weather||'dynamic';$('assist').checked=state.assist;start();
  race.time=savedAt=state.time;
  Object.assign(race.stats,state.stats);
@@ -108,7 +109,14 @@ function choose(){
 choose();
 $('mode').onchange=()=>{const old=event;choose();if(old!==event)preview();else continuation()};
 $('trace').setAttribute('points',trace.map(p=>p.join(',')).join(' '));
+const difficultyName=value=>t(value==='easy'?'Easy':'Medium');
+try{if(localStorage.getItem('roubaix-difficulty')==='easy')$('difficulty').value='easy'}catch{}
+$('difficulty').onchange=()=>{
+ try{localStorage.setItem('roubaix-difficulty',$('difficulty').value)}catch{}
+ instructions();
+};
 function instructions(){
+ $('balance').textContent=$('difficulty').value==='easy'?t('Energy and sprint drain 10% slower. Gels restore 45 sprint points.'):t('Standard energy and sprint drain. Gels restore 40 sprint points.');
  $('note').textContent=$('assist').checked?t('Steer into a gap, then hold Sprint to pass. Follow another rider to save energy.'):t('Hold Y, R2 or W to pedal while steering. Release to coast.');
 }
 $('assist').onchange=instructions;
@@ -116,7 +124,8 @@ $('quality').onchange=()=>{preview();$('quality').focus()};
 $('weather').onchange=()=>{preview();$('weather').focus()};
 function graphics(r){
  const value=$('quality').value;
- r.ultra=value==='ultra';
+ r.extreme=value==='extreme';
+ r.ultra=r.extreme||value==='ultra';
  r.handheld=value==='deck'||value==='plus';
  r.shadows=value==='plus';
 }
@@ -131,14 +140,16 @@ function preview(){
 }
 function continuation(){
  const state=saved();$('continue').hidden=!state;
- if(state)$('continue').textContent=t('Continue · ')+t(modes[state.mode][0])+' · '+Math.floor(state.time/60)+' min';
+ if(state)$('continue').textContent=t('Continue · ')+t(modes[state.mode][0])+' · '+Math.floor(state.time/60)+' min · '+difficultyName(state.difficulty);
 }
 function start(){
  report=radio();
  $('news').hidden=true;
  $('pausePage').classList.remove('finished');
  $('start').blur();keys.clear();setView(0);savedAt=0;
- race=new Race(modes[$('mode').value],+$('rider').value,$('assist').checked);
+ race=new Race(modes[$('mode').value],+$('rider').value,$('assist').checked,$('difficulty').value);
+ $('gelGuide').textContent=t('Gels · Press R3 or G. Three per race, 20 s apart. Use at {limit}% blue or less for all {points} sprint points. A custom Sprint binding overrides R3.')
+  .replace('{limit}',100-race.gelPoints).replace('{points}',race.gelPoints);
  race.setup={width:parseInt($('tyres').value),pressure:parseInt($('psi').value),failures:$('failures').checked};
  race.strategy.seed=Math.random()*Math.PI*2;
  graphics(race);race.weather=$('weather').value;
@@ -158,7 +169,7 @@ function pause(){
  $('summary').hidden=!done;
  if(done){audio.finish();results($,race)}else audio.stop();
  $('mute').textContent=t($('sound').checked?'Mute sound':'Enable sound');
- $('tag').textContent=t(race.course.title)+' · '+t(conditions(race.weather,race.time).label);
+ $('tag').textContent=t(race.course.title)+' · '+t(conditions(race.weather,race.time).label)+' · '+difficultyName(race.difficulty);
  $('heading').textContent=done?(race.place===1?t('Victory!'):t('Finished in place ')+race.place):t('Race paused');
  $('detail').textContent=done?p.name+' · '+Math.floor(done/60)+' min '+Math.floor(done%60)+' s · '+(race.place===1?t('First over the line'):decimal(done-race.results[0].done)+t(' s behind ')+race.results[0].name):
  (race.assist?t('Assist on · Your rider pedals and follows wheels automatically. Hold Y or R2 for extra effort.'):t('Assist off · Hold Y or R2 to ride. Release to coast and recover.'))+t(' Sprint uses the blue bar.');
@@ -369,8 +380,11 @@ function loop(t){
  brake:down('KeyS','ArrowDown')||pad.brake,
  sprint:sprintTap||pad.sprint||[...keys].some(sprintKey),
  steer:Number(down('KeyD','ArrowRight'))-Number(down('KeyA','ArrowLeft'))||pad.steer};
+ // The timestamp for this paint can predate the Start event. Do not
+ // publish a HUD or audio frame until the physics clock advances.
+ if(t-last<=.001){frame=requestAnimationFrame(loop);return}
  let dt=Math.min(.25,(t-last)/1000);last=t;
- if(dt>1e-6)sprintTap=false;
+ sprintTap=false;
  while(dt>1e-6){const step=Math.min(dt,.04);race.tick(step,input);dt-=step}
  if((race.course.start===0||event===sanremo)&&race.time-savedAt>=15)checkpoint();
  hud(input);render(race,view);

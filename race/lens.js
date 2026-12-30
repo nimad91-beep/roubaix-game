@@ -1,3 +1,5 @@
+import {photometry,diffusion} from './photometry.js';
+import {scatter} from './scattering.js';
 import * as T from 'three';
 
 // Depth-aware diffusion and short-range contact shading in linear light.
@@ -9,7 +11,10 @@ export function lens(renderer){
   depthTexture:new T.DepthTexture(1,1),samples:4
  });
  const screen=new T.Scene(),eye=new T.OrthographicCamera(-1,1,1,-1,0,2);
- const uniforms={rgb:{value:target.texture},depthMap:{value:target.depthTexture},
+ const measure=photometry(renderer,eye,target.texture,target.texture.type);
+ const uniforms={lightPyramid:{value:null},exposure:{value:null},forest:{value:0},
+  nearLight:{value:new T.Matrix4()},closeDepth:{value:null},solarDepth:{value:null},viewToLight:{value:new T.Matrix4()},tangent:{value:new T.Vector2()},
+  lightView:{value:new T.Vector3()},scattering:{value:new T.Color()},extreme:{value:false},warmth:{value:0},rgb:{value:target.texture},depthMap:{value:target.depthTexture},
   size:{value:size},planes:{value:new T.Vector2()},ultra:{value:false},focus:{value:4},portrait:{value:false}};
  const shader=new T.ShaderMaterial({uniforms,depthTest:false,depthWrite:false,
  vertexShader:`varying vec2 coord;
@@ -27,6 +32,8 @@ export function lens(renderer){
   float z=texture2D(depthMap,p).x;
   return planes.x*planes.y/(planes.y-z*(planes.y-planes.x));
  }
+ ${scatter}
+ ${diffusion}
  float absorb(float delta){
   return smoothstep(.007,.062,delta)*(1.-smoothstep(.10,.39,delta));
  }
@@ -89,6 +96,17 @@ export function lens(renderer){
    c+=clamp(.42*detail,-.17*(c-min(mn,c)),.17*(max(mx,c)-c));
   }
   c*=1.-.047*occlusion*(1.-smoothstep(8.,22.,d));
+  if(extreme){
+   c=develop(atmosphereAt(bounceAt(c,d),d));
+   // Film shoulder with a cooler toe in shadow. Preserve the colour
+   // of a warm solar reflection as the highlights roll off.
+   float luma=dot(c,vec3(.2126,.7152,.0722));
+   c=mix(vec3(luma),c,1.105);
+   c+=vec3(.001,.0035,.006)*warmth*(1.-smoothstep(.04,.31,luma));
+   c=max(c,vec3(0.));
+   float peak=max(c.r,max(c.g,c.b)),over=max(0.,peak-.69);
+   c*=(peak-over+over/(1.+over*1.72))/max(peak,.0001);
+  }
   vec2 v=coord-.5;
   c*=1.15-.47*dot(v,v);
   c=mix(c,vec3(dot(c,vec3(.2126,.7152,.0722))),.085);
@@ -97,11 +115,27 @@ export function lens(renderer){
   #include <colorspace_fragment>
  }`});
  screen.add(new T.Mesh(new T.PlaneGeometry(2,2),shader));
- return (scene,camera,focus,portrait,ultra=false)=>{
+ return (scene,camera,focus,portrait,ultra=false,sun=null,air=null,nearSun=null)=>{
   uniforms.ultra.value=ultra;
   renderer.getDrawingBufferSize(size);target.setSize(size.x,size.y);
   uniforms.planes.value.set(camera.near,camera.far);uniforms.focus.value=focus;uniforms.portrait.value=portrait;
   renderer.setRenderTarget(target);renderer.render(scene,camera);
+  uniforms.extreme.value=!!sun?.shadow.map&&!!nearSun?.shadow.map;
+  if(uniforms.extreme.value){
+   const frame=measure(size,air);
+   uniforms.lightPyramid.value=frame.light;
+   uniforms.exposure.value=frame.exposure;
+   uniforms.forest.value=air.woods.value;
+   uniforms.closeDepth.value=nearSun.shadow.map.texture;
+   uniforms.nearLight.value.multiplyMatrices(nearSun.shadow.matrix,camera.matrixWorld);
+   uniforms.solarDepth.value=sun.shadow.map.texture;
+   uniforms.viewToLight.value.multiplyMatrices(sun.shadow.matrix,camera.matrixWorld);
+   const v=Math.tan(camera.fov*Math.PI/360);
+   uniforms.tangent.value.set(camera.aspect*v,v);
+   uniforms.lightView.value.copy(air.sunRay.value).transformDirection(camera.matrixWorldInverse);
+   uniforms.scattering.value.copy(sun.color).multiplyScalar((1-air.skyMix.value)*sun.intensity*.34);
+   uniforms.warmth.value=air.amber.value;
+  }else uniforms.solarDepth.value=uniforms.closeDepth.value=null;
   renderer.setRenderTarget(null);renderer.render(screen,eye);
  };
 }

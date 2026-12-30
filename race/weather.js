@@ -1,6 +1,8 @@
+import {lockShadow} from './shadows.js';
 import * as T from 'three';
+import {solar} from './day.js';
 import {beads,splash} from './showers.js';
-import {sunlight} from './sunlight.js';
+import {sunlight,cloudProjection} from './sunlight.js';
 const smooth=(x,a,b)=>T.MathUtils.smoothstep(x,a,b);
 // Blend the final sliver of clear-day visibility into the horizon before
 // the far clip. The existing atmospheric fog handles shorter wet views.
@@ -14,20 +16,21 @@ export function conditions(preset,t){
  const cloud=smooth(phase,5,32)*(1-smooth(phase,68,108));
  const rain=smooth(phase,21,41)*(1-smooth(phase,53,71));
  const film=smooth(phase,22,47)*(1-smooth(phase,73,112));
- const w=preset==='gold'?[.18,0,.81]:preset==='morning'?[.09,0,0]:preset==='rain'?[1,.86+.13*Math.cos(t*.17),1]:preset==='cloudy'?[.86,0,0]:
+ const w=preset==='dusk'?[.084,0,0]:preset==='day'?[.12+.09*Math.sin(t*.005),0,0]:preset==='gold'?[.18,0,.81]:preset==='morning'?[.09,0,0]:preset==='rain'?[1,.86+.13*Math.cos(t*.17),1]:preset==='cloudy'?[.86,0,0]:
   preset==='sun'?[.05,0,0]:[cloud,rain,film];
  const light=(1-w[0])*(.94+.06*Math.cos(t*.18));
- return {cloud:w[0],rain:w[1],wet:w[2],light,label:preset==='gold'?'Sun after rain':preset==='morning'?'Morning sun':w[1]>.08?'Rain':w[2]>.14?'Drying road':w[0]>.58?'Overcast':'Sunshine'};
+ return {cloud:w[0],rain:w[1],wet:w[2],light,label:preset==='dusk'?'Golden hour':preset==='day'?'Morning to sunset':preset==='gold'?'Sun after rain':preset==='morning'?'Morning sun':w[1]>.08?'Rain':w[2]>.14?'Drying road':w[0]>.58?'Overcast':'Sunshine'};
 }
 export function climate(){
  const skyMix={value:0},wetness={value:0},elapsed={value:0};
- return {rainRate:{value:0},velocity:{value:new T.Vector3()},woods:{value:0},skyMix,wetness,elapsed,amber:{value:0},
+ return {extreme:{value:0},rainRate:{value:0},velocity:{value:new T.Vector3()},woods:{value:0},skyMix,wetness,elapsed,amber:{value:0},
   reflectionMap:{value:null},reflectionVP:{value:new T.Matrix4()},roadUp:{value:new T.Vector3(0,1,0)},
   compact:{value:0},kitDirt:{value:0}};
 }
 // Shared by the panorama and the coating. Sample a band of the original
 // sky with the photographed sun mapped to the light's current elevation.
 export const daylight=`
+ ${cloudProjection}
  vec3 skyRadiance(vec3 ray,sampler2D clearMap,sampler2D greyMap,float lod){
   float az=atan(ray.z*sunRay.x-ray.x*sunRay.z,dot(ray.xz,sunRay.xz));
   float h=asin(clamp(ray.y,-1.,1.))*.31830989;
@@ -45,12 +48,18 @@ export const daylight=`
   float glow=.16*pow(mu,5.)+.27*pow(mu,48.)+2.6*pow(mu,1550.);
   vec3 horizon=mix(vec3(1.),vec3(1.37,.87,.61),amber*pow(mu,2.));
   day*=horizon*vec3(.82,.93,1.08);
-  if(amber>.1){
+  if(amber>0.){
    float radial=atan(az,elevation-h+.0001);
    float slot=.5+.3*cos(31.*radial+elapsed*.19)+.2*sin(17.*radial-elapsed*.14);
-   day+=vec3(.51,.32,.16)*amber*pow(mu,7.)*smoothstep(.41,.91,slot);
+   day+=vec3(.38,.22,.11)*amber*pow(mu,9.)*smoothstep(.39,.92,slot)*.24;
+   day+=vec3(1.,.51,.155)*amber*(.34*pow(mu,15.)+6.*smoothstep(.99991,.99998,mu)*smoothstep(.12,.38,amber));
   }
   day+=mix(vec3(1.,.88,.75),vec3(1.,.57,.23),amber)*glow;
+  if(cloudDetail>.5&&ray.y>.035){
+   float mass=cloudAt(vec3(0.),ray)*smoothstep(.035,.22,ray.y);
+   vec3 silver=mix(vec3(.74,.82,.95),vec3(1.23,.86,.54),amber)*(.73+.34*mu);
+   day=mix(day,silver,mass*.51);
+  }
   return mix(hazeColor,mix(day,storm,skyMix),smoothstep(.004,.078,h));
  }
 `;
@@ -69,7 +78,7 @@ export function surface(material,images,uniforms,pave,id){
   shader.fragmentShader=`
    varying vec4 filmClip;
    uniform sampler2D overcast,fairDay,dapple,reflectionMap;
-   uniform float wetness,elapsed,skyMix,amber,rainRate;
+   uniform float wetness,elapsed,skyMix,amber,rainRate,extreme;
    ${splash}
    uniform vec3 roadUp,sunRay,hazeColor;
    ${daylight}
@@ -84,6 +93,17 @@ export function surface(material,images,uniforms,pave,id){
     float catchment=texture2D(cloudTexture,lane*vec2(.033,.06)).r;
     float pool=smoothstep(.61,.95,.62*low+.18*abs(rut)+stain*2.36+.19*wetness+.54*(catchment-.45));
     float flood=${pave?'standing':'smoothstep(.66,.93,pool)*wetness'};
+    ${!pave&&!concrete?`
+    if(extreme>.5){
+     // Connected shallow basins at tyre scale. All longitudinal rates
+     // wrap after 200 asphalt tiles. Repairs stand proud of the water.
+     float hollow=texture2D(cloudTexture,lane*vec2(.34,.096)+.037*coarse.rg).r;
+     float heightFilm=.47*hollow+.27*catchment+.21*pool+.12*wheels+.08*edge
+                       -.12*repair+.18*(stain-.09)+.26*wetness;
+     float rim=max(fwidth(heightFilm)*.65,.016);
+     flood=smoothstep(.829-rim,.845+rim,heightFilm)*smoothstep(.21,.98,wetness);
+     pool=mix(pool,smoothstep(.55,.875,heightFilm),.76);
+    }`:''}
     // Ridges dry first. A heavier film lingers in hollows after the shower.
     float lingering=smoothstep(.04,.91,wetness+.41*(catchment-.5)*wetness*(1.-wetness)*4.);
     float water=clamp(max(lingering*(.29+.69*pool),flood),0.,1.);
@@ -131,7 +151,7 @@ export function surface(material,images,uniforms,pave,id){
     float valid=(1.-smoothstep(.46,.5,boundary))*(1.-smoothstep(24.,53.,dEye))*step(.01,filmClip.w);
     // A bias alone leaves the low-resolution mirror sharp when magnified.
     // Sample a true mip level for the spread of reflected light on dry tar.
-    float spread=max(0.,roughnessFactor-.13)*5.35;
+    float spread=max(0.,roughnessFactor-.13)*5.35+extreme*(1.-water)*.72;
     vec4 mirror=textureLod(reflectionMap,uvFilm,spread);
     // A broad glint around the sun is broken by reflected silhouettes.
     float spec=pow(max(0.,dot(sunRay,reflected)),mix(49.,187.,water));
@@ -141,6 +161,16 @@ export function surface(material,images,uniforms,pave,id){
     float fresnel=pow(1.-facing,4.);
     float coatWeight=mix(.095+.32*polish,.85+.14*flood,water);
     float reflection=coatWeight*(.22+.78*fresnel);
+    if(extreme>.5){
+     float schlick=.021+.979*pow(1.-facing,5.);
+     // Water (IOR 1.33) over rough aggregate. Conserve reflected
+     // energy at the grazing angle and subdue the broad dry lobe.
+     float diffuseFilm=.046+.105*water;
+     float film=schlick+(1.-schlick)*diffuseFilm;
+     reflection=mix(reflection*(.57+.32*water),min(.96,film),max(flood,.49*water));
+     sky*=1.-.79*(1.-solarVisibility)*pow(max(0.,dot(reflected,sunRay)),12.);
+     env=sky*(1.-valid*mirror.a)+mirror.rgb*valid;
+    }
     // Suppress highlights inside joints and the mossy verge. The GGX
     // light term still uses the real shadow map outside the sky reflection.
     reflection*=1.-.72*low*(1.-water);
@@ -154,7 +184,7 @@ export function surface(material,images,uniforms,pave,id){
     float alignment=max(0.,dot(reflected,sunRay));
     float exponent=mix(38.,320.,polish)/(1.+min(4.,fwidth(alignment)*420.));
     float sheen=pow(alignment,exponent)*polish*(1.-skyMix)*(1.-valid*mirror.a);
-    env+=vec3(1.,.87,.69)*sheen*1.55;
+    env+=vec3(1.,.87,.69)*sheen*1.55*solarVisibility;
     outgoingLight=mix(outgoingLight,env,reflection);
     outgoingLight+=vec3(.19,.235,.29)*length(ringSlope)*flood;
     // Ground-hugging spray dissolves into the existing long-distance fog.
@@ -162,7 +192,7 @@ export function surface(material,images,uniforms,pave,id){
     outgoingLight=mix(outgoingLight,hazeColor,vapour);
     float luminance=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
     float over=max(0.,luminance-.56);
-    outgoingLight*=(luminance-over+over/(1.+over*2.4))/max(.0001,luminance);
+    outgoingLight*=(luminance-over+over/(1.+over*mix(2.4,.74,extreme)))/max(.0001,luminance);
     #include <opaque_fragment>
    `);
  };
@@ -209,7 +239,7 @@ export function atmosphere(scene,world,hemi,sun){
  // In the source image, the sun is at an elevation of roughly 44 degrees.
  // Rotate its panorama and directional light together over the course of a race.
  const wetGround=new T.Color(0x858688);
- const dir=new T.Vector3(),right=new T.Vector3(),up=new T.Vector3();
+ const dir=world.climate.sunRay?.value||new T.Vector3(),right=new T.Vector3(),up=new T.Vector3();
  world.climate.sunRay={value:dir};
  world.climate.hazeColor={value:scene.fog.color};
  const cards=world.cards.map(m=>[m,m.color.clone()]);
@@ -224,11 +254,11 @@ export function atmosphere(scene,world,hemi,sun){
   u.kitDirt.value=race.weather==='rain'?.19+.81*smooth(t,0,62):
     (!race.weather||race.weather==='dynamic')?smooth(t,27,64):0;
   u.skyMix.value=w.cloud;u.elapsed.value=t;u.wetness.value=w.wet;
-  const evening=race.weather==='gold',morning=race.weather==='morning';
+  u.extreme.value=race.extreme?1:0;
   // A brief warm break in the receding front. The light, panorama and
   // road coating all use the same angle and colour through the transition.
   const clearing=race.weather==='dynamic'?smooth(t%112,64,88)*(1-smooth(t%112,94,112)):0;
-  const low=evening?1:morning?.66:.11+.55*clearing;
+  const {low,az,lift}=solar(race.weather,t,clearing);
   u.amber.value=low*(1.-w.cloud);
   sun.color.copy(noon).lerp(sunset,low).lerp(storm,w.cloud);
   const breakLight=.5+.5*Math.cos(.17*t-.73);
@@ -238,19 +268,22 @@ export function atmosphere(scene,world,hemi,sun){
   hemi.groundColor.set(0xb9a78e).lerp(wetGround,w.wet);
   scene.fog.color.copy(bright).lerp(mist,low*.82).lerp(grey,w.cloud);
   scene.fog.density=.0050+.0033*w.cloud+.0078*w.rain+.0015*woods;
-  const az=(evening?1.123:morning?5.93:2.48)+t*.00007272;
-  dir.set(Math.cos(az),evening?.304:morning?.446:.82-.32*clearing,Math.sin(az)).normalize();
+  if(race.extreme){
+   // Cooler skylight in umbra, warm bounce from the sunlit ground.
+   const clear=1-w.cloud;
+   hemi.color.lerp(new T.Color(0x9ebef6),clear*(.35+.44*low));
+   hemi.groundColor.lerp(new T.Color(0xe4ac76),low*.47*clear*(1-w.wet*.65));
+   sun.intensity*=1+.14*clear;
+   hemi.intensity*=1-.09*clear;
+   scene.fog.color.lerp(new T.Color(0xffbf93),low*clear*.45);
+   scene.fog.density*=.91+.09*w.cloud;
+  }
+  dir.set(Math.cos(az),lift,Math.sin(az)).normalize();
   // Snap the shadow camera to light-space texels. In particular, rail and
   // spoke shadows should stay still while the chase camera moves forward.
   right.set(dir.z,0,-dir.x).normalize();up.crossVectors(dir,right);
-  const target=sun.target.position.copy(shadowFocus);
-  const {camera,mapSize}=sun.shadow;
-  for(const axis of [right,up]){
-   const texel=axis===right?2*camera.right/mapSize.x:2*camera.top/mapSize.y;
-   const x=shadowFocus.dot(axis);
-   target.addScaledVector(axis,Math.round(x/texel)*texel-x);
-  }
-  sun.position.copy(target).addScaledVector(dir,(camera.near+camera.far)/2);
+  lockShadow(sun,shadowFocus,dir,right,up);
+  if(world.nearSun)lockShadow(world.nearSun,focus,dir,right,up);
   for(const [m,c] of cards)m.color.copy(c).multiplyScalar(1.07-.15*w.cloud-.26*w.rain);
   sun.intensity*=1-.96*tunnel;
   hemi.intensity*=1-.41*tunnel;
