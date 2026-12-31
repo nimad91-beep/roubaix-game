@@ -6,7 +6,7 @@ import {sunlight} from './sunlight.js';
 import {convoy} from './convoy.js';
 import {chainBatch} from './links.js';
 import {director} from './director.js';
-import {roadMirror} from './reflections.js';
+import {roadMirror,needsMirror} from './reflections.js';
 import {pelotonAngle,pelotonRadius} from './road-space.js';
 import {peloton} from './peloton.js';
 import {kneeFlex,finish,polish} from './equipment.js';
@@ -69,7 +69,7 @@ function bunch(scene,world,course){
  const skinTones=[0xd89972,0xca8861,0xe6b28b,0xb87755,0xd99872];
  const frames=[0x172333,0xe2e4df,0x263646,0x141518];
  const col=new T.Color(),rotation=new T.Quaternion();
- return function draw(race,preview,photo,wide,eye,reverse){
+ return function draw(race,preview,photo,wide,eye,reverse,mirror){
   for(const inst of meshes.values())inst.count=0;
   for(const p of plates.values())p.visible=false;
   for(const b of shorts.values())b.visible=false;
@@ -108,7 +108,7 @@ function bunch(scene,world,course){
    model.group.rotation.set(-Math.atan(rise),a,roll,'YXZ');
    const contactRoll=-Math.atan(bank)-roll;
    model.group.updateMatrix();
-   if(d<(compact?29:44))pack.reflect(r,model.group.matrix,angle);
+   if(mirror&&d<(compact?29:44))pack.reflect(r,model.group.matrix,angle);
    if(r!==race.player && (wide||(!photo&&!reverse&&gap< -9)||d>(compact?4:photo?11:race.ultra?12:8))){
     pack.add(r,model.group.matrix,angle,d>(compact?15:30),contactRoll);
     continue;
@@ -281,7 +281,9 @@ export function display(canvas,labels){
   // streaming behind the rain so clearing weather reveals prepared assets.
   camera.far=Math.min(312,2.4/scene.fog.density);
   camera.updateProjectionMatrix();
-  race.ringside=world.update(s,camera,wide||!!view.high,sun.castShadow,reverse,race.pack);draw(race,preview,typeof view==='object',wide,camera.position,reverse);
+  race.ringside=world.update(s,camera,wide||!!view.high,sun.castShadow,reverse,race.pack);
+  const mirror=needsMirror(race.compatibility,compact,world.climate.wetness.value);
+  draw(race,preview,typeof view==='object',wide,camera.position,reverse,mirror);
   traffic(race);celebrate(race);
   if(race.compatibility){
    // A previous preset may have left a mirror attached. Use sky only.
@@ -289,7 +291,7 @@ export function display(canvas,labels){
    world.climate.reflectionVP.value.elements.fill(0);
   }else{
    reflect??=roadMirror(renderer);
-   reflect(scene,camera,world,s,compact,race.ultra);
+   reflect(scene,camera,world,s,compact,race.ultra,mirror);
   }
   if(compact)renderer.render(scene,camera);
   else{

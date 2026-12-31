@@ -3,6 +3,9 @@ import * as T from 'three';
 // Only above-ground scenery and the small cycling rigs occupy layer 1.
 // Empty texels carry sky coverage in alpha. The wet film combines this
 // buffer with the same panorama and solar direction as the main camera.
+export function needsMirror(compatibility,compact,wetness){
+ return !compatibility&&(!compact||wetness>.04);
+}
 export function roadMirror(renderer){
  const eye=new T.PerspectiveCamera(),up=new T.Vector3(),forward=new T.Vector3();
  const n=new T.Vector3(),toward=new T.Vector3(),side=new T.Vector3();
@@ -13,11 +16,8 @@ export function roadMirror(renderer){
  eye.layers.set(1);
  const clip=new T.Plane(),v=new T.Vector4(),q=new T.Vector4();
  const clearColor=new T.Color();
- function reflect(scene,camera,world,s,compact,ultra=false){
+ function reflect(scene,camera,world,s,compact,ultra=false,enabled=true){
   const u=world.climate,at=world.at;
-  const w=u.extreme.value?Math.min(2560,renderer.domElement.width):compact?320:ultra?Math.min(1920,Math.max(1024,renderer.domElement.width*.66|0)):576,h=Math.max(96,Math.round(w/camera.aspect));
-  target.setSize(w,h);
-  u.reflectionMap.value=target.texture;
   // Tangent fit centred on the first wheels in the camera's foreground.
   // This follows slope and banking, unlike a fixed horizontal water plane.
   const pivot=at(s+2).pos;
@@ -25,6 +25,14 @@ export function roadMirror(renderer){
   side.subVectors(at(s+2,1).pos,at(s+2,-1).pos);
   n.crossVectors(side,forward).normalize();
   u.roadUp.value.copy(n);
+  if(!enabled){
+   u.reflectionMap.value=null;
+   u.reflectionVP.value.elements.fill(0);
+   return;
+  }
+  const w=u.extreme.value?Math.min(2560,renderer.domElement.width):compact?320:ultra?Math.min(1920,Math.max(1024,renderer.domElement.width*.66|0)):576,h=Math.max(96,Math.round(w/camera.aspect));
+  target.setSize(w,h);
+  u.reflectionMap.value=target.texture;
   eye.position.copy(camera.position).sub(pivot).reflect(n).add(pivot);
   camera.getWorldDirection(toward).reflect(n).add(eye.position);
   up.set(0,1,0).applyQuaternion(camera.quaternion).reflect(n);

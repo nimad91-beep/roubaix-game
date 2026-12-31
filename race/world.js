@@ -1045,7 +1045,7 @@ export function landscape(scene,c,renderer,extreme=false){
     }
     const src=mesh.userData.source;
     if(!src)continue;
-    if(src.userData.architecture)mesh.visible=distance<155;
+    if(src.userData.architecture)mesh.visible=Math.abs(distance)<(air.compact.value?110:155);
     if(src===panel)mesh.geometry=distance>(mesh.geometry===panel?37:30)?distantPanel:panel;
     // Bare branches cast well past the visible crown at low sun.
     if(src===branch)mesh.visible=distance<90||(shadows&&mesh.castShadow);

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import {roadMirror} from '../race/reflections.js';
+import {roadMirror,needsMirror} from '../race/reflections.js';
 import {climate,conditions,surface} from '../race/weather.js';
 import {asphalt,stoneMaterials} from '../race/pavement.js';
 
@@ -87,3 +87,19 @@ for(const [grade,bank] of [[0,0],[.04,0],[-.12,0],[.22,0],[0,.267]]){
  }
 }
 console.log({variants:all.length,calls,projectedPoints:checks,rendererStateRestored:true});
+
+throwNow=false;
+const startCalls=calls;
+const road={climate:uniforms,at:(x,z=0)=>({pos:new T.Vector3(-z,.04*x,x)})};
+for(const [compat,compact,weather,expected] of [
+ [false,true,'rain',true],[false,true,'sun',false],[false,false,'sun',true],
+ [true,true,'rain',false],[false,true,'gold',true]
+]){
+ const enabled=needsMirror(compat,compact,conditions(weather,0).wet);
+ assert.equal(enabled,expected);
+ render({},camera,road,s,compact,false,enabled);
+ assert.equal(!!uniforms.reflectionMap.value,enabled);
+ if(!enabled)assert(uniforms.reflectionVP.value.elements.every(v=>v===0));
+}
+assert.equal(calls-startCalls,3);
+console.log('Five preset transitions, three mirror passes');

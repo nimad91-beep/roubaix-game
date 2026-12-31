@@ -1,4 +1,16 @@
-# Roubaix · v37 Specialists
+# Roubaix · v42 Performance
+
+Choose **Spring Classics** in the Race tab to enter the team championship. Pick one of 21 teams and select a rider for each round. The schedule is the Poggio finale, Flanders full express and Roubaix full express. **Single race** leaves championship progress intact. Return to the championship to continue. Progress is local to this browser and site.
+
+When you finish, the first rider from each eligible team scores in finish order, then current road order for teams still racing. The first ten teams earn 25, 18, 15, 12, 10, 8, 6, 4, 2 and 1 point. Latest round position breaks ties. Choose **Standings** after a round or **New season** after round three.
+
+* **v38** weighs terrain, endurance, remaining energy and recent attacks. Pure sprinters conserve their kick for the finish.
+* **v39** shows daily form (−2 through +2) and longer-term fatigue on pause. Repeated surges slow recovery. Rest in the slipstream or coast to recover.
+* **v40** calls out front groups larger than 12 as splits. Rotating riders in the next group try to bridge gaps up to 65 metres.
+* **v41** introduces Spring Classics with separate saves and standings.
+* **v42** skips the mirror on dry Handheld roads, skips unused reflected riders in Compatibility mode and draws projecting details closer to the camera in both presets. Desktop keeps the full reflections.
+
+## v37 Specialists
 
 Select a team and rider in **Race** to see the rider’s specialty and five ratings out of ten. These are gameplay estimates for the 2024 start lists. The same ratings apply to the player and rivals. Try Jonathan Milan in a flat sprint, Mads Pedersen on the Koppenberg, and Tadej Pogačar on the Cipressa.
 
@@ -10,7 +22,7 @@ Start with one gel. You get an extra gel at each 25 km of route distance ridden 
 
 Easy reduces player energy and sprint losses by 15% relative to Medium, up from 10%. Gels still restore up to 45 sprint points on Easy and 40 on Medium. Recovery rates and rival difficulty modifiers are unchanged.
 
-## Build and test v37
+## Build and test v42
 
 Use Node 22 or newer and the dependencies in [PWA.md](PWA.md). For standalone HTML builds and checks, run
 
@@ -21,7 +33,7 @@ node scripts/hd-test.mjs
 node scripts/gel.mjs
 node scripts/difficulty.mjs
 node scripts/specialties.mjs
-python scripts/difficulty-ui.py builds/Roubaix-37-Portable.html
+python scripts/difficulty-ui.py builds/Roubaix-42-Portable.html
 ```
 
 See [PWA.md](PWA.md) for the installable build, caching and GitHub Pages checks. Earlier versions follow.

@@ -1,4 +1,4 @@
-# Roubaix v37 for GitHub Pages
+# Roubaix v42 for GitHub Pages
 
 Open the published game once while online. Wait for **Ready offline** at the bottom of the race menu. On desktop Chrome or Edge, choose **Install** when offered, or install from the browser menu. Browser support varies. Use a regular profile with hardware acceleration, WebGL 2 and site storage enabled.
 
