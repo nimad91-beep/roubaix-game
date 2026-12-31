@@ -1,1 +1,0 @@
-function o(t,e){return new URLSearchParams(e).get("compat")==="1"||[t.userAgent,t.platform,t.userAgentData?.platform].some(a=>/xbox/i.test(a))}function i(t,e,a){return Math.min(1,1280/t,Math.min(a||720,720)/e)}export{o as a,i as b};

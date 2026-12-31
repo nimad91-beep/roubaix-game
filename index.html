@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Roubaix / The Hell of the North · v42 · Performance</title>
+<title>Roubaix / The Hell of the North · v43 · Graphics Lab</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#111719;color:#fff;font:15px Arial,sans-serif;overflow:hidden;user-select:none;overscroll-behavior:none}
 canvas,#menu,#hud,#overlay{position:fixed;inset:0}canvas{width:100%;height:100%}
@@ -263,6 +263,17 @@ button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3
 #menu .fields p,#menu #note,#menuPad{font-size:13px;color:#b7c8cf;line-height:1.45;margin:8px 0 0}
 #menu .toggle,#menu #assistLabel{display:flex;font-size:15px;letter-spacing:0;text-transform:none;color:#f9f4e3;margin:0;gap:10px}
 #menu #tuning{grid-template-columns:repeat(4,1fr)}
+#displayOptions h3{grid-column:1/-1;color:var(--accent);font:700 13px Arial;text-transform:uppercase;letter-spacing:1.6px;border-top:1px solid var(--line);margin:0;padding-top:14px}
+#displayOptions #budgetNote{align-self:center;white-space:pre-line}
+#performance{position:fixed;right:14px;top:68px;pointer-events:none;background:#081621e8;color:#f7f5eb;border-left:3px solid #ffcb46;border-radius:4px;padding:8px 11px;font:600 clamp(10px,1vw,14px)/1.55 monospace;white-space:pre;z-index:3}
+#performance::first-line{color:#ffcb46}
+@media(min-width:901px){
+ #menu #displayOptions{grid-template-columns:repeat(5,minmax(0,1fr));gap:12px 16px}
+ #menu #displayOptions select{font-size:14px;padding:10px 7px}
+ #menu:has(#displayOptions:not([hidden])) #banner{height:min(24vh,240px)}
+ #menu:has(#displayOptions:not([hidden])) #title{font-size:min(8vh,7vw)}
+ #menu #displayOptions #budgetNote{grid-column:1/-1;margin:0}
+}
 #cup{grid-column:1/-1;display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}
 #cup #cupInfo{margin:0;flex:1 1 400px}
 #cup #cupBoard{flex-basis:100%}
@@ -423,12 +434,21 @@ button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3
 <div class="toggles"><label id="assistLabel"><input type="checkbox" id="assist" checked> Help me pedal and follow wheels</label><label class="toggle"><input id="failures" type="checkbox"> Mechanical failures</label><label class="toggle"><input id="sound" type="checkbox" checked> Race sound</label></div>
 </div>
 <div class="fields" id="displayOptions" hidden>
-<div><label for="quality">Graphics</label><select id="quality"><option value="extreme">Desktop Extreme</option><option value="ultra">Desktop Ultra</option><option value="full">Full detail</option><option value="plus">Handheld + shadows</option><option value="deck">Handheld</option><option value="compat">Compatibility (Xbox)</option></select></div>
+<div><label for="quality">Graphics</label><select id="quality"><option value="extreme">Desktop Extreme</option><option value="ultra">Desktop Ultra</option><option value="full">Full detail</option><option value="plus">Handheld + shadows</option><option value="deck">Handheld</option><option value="battery">Handheld · Battery</option><option value="compat">Compatibility (Xbox)</option></select></div>
 <div><label for="resolution">Resolution</label>
-<select id="resolution"><option value="0">Auto · by preset</option><option value="540">540p</option><option value="720">720p</option><option value="800">800p</option><option value="900">900p</option><option value="1080">1080p</option><option value="1440">1440p</option><option value="2160">2160p</option></select>
+<select id="resolution"><option value="0">Auto · by preset</option><option value="540">540p</option><option value="640">640p</option><option value="720">720p</option><option value="800">800p</option><option value="900">900p</option><option value="1080">1080p</option><option value="1440">1440p</option><option value="2160">2160p</option></select>
 <p id="scaleNote">The picture scales to fit your screen. Menus stay sharp.</p>
 <p id="compatNote" hidden>Up to 720p without shadows or post-processing.</p></div>
 <div id="appMenu"><label for="textures">Textures</label><button id="textures"></button></div>
+<div><label for="targetFPS">Dynamic resolution</label><select id="targetFPS"><option value="0">Fixed resolution</option><option value="30">Target 30 FPS</option><option value="40">Target 40 FPS</option><option value="60">Target 60 FPS</option></select></div>
+<div><label for="monitor">Performance monitor</label><select id="monitor"><option value="off">Off</option><option value="fps">FPS counter</option><option value="full">Dashboard</option></select></div>
+<h3>Scene detail</h3>
+<div><label for="shadowLevel">Shadows</label><select id="shadowLevel"><option value="auto">Use preset</option><option value="off">Off</option><option value="low">Reduced</option><option value="high">Full</option></select></div>
+<div><label for="vegetation">Vegetation</label><select id="vegetation"><option value="auto">Use preset</option><option value="low">Reduced</option><option value="high">Full</option></select></div>
+<div><label for="crowds">Crowds</label><select id="crowds"><option value="auto">Use preset</option><option value="low">Reduced</option><option value="high">Full</option></select></div>
+<div><label for="reflections">Reflections</label><select id="reflections"><option value="auto">Use preset</option><option value="off">Off</option><option value="wet">Wet roads only</option><option value="high">Full</option></select></div>
+<div><label for="riderDetail">Rider detail</label><select id="riderDetail"><option value="auto">Use preset</option><option value="low">Reduced</option><option value="high">Full</option></select></div>
+<p id="budgetNote"></p>
 </div>
 <footer><div><p id="note">Loading the course…</p><div id="menuPad">D-pad ↑ ↓ to move · ← → to change · A to select · Menu to start</div></div>
 <button id="continue" hidden></button>
@@ -436,7 +456,7 @@ button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3
 </div>
 </main><div id="caption" hidden></div></section>
 <div id="loading" role="status" hidden>Loading race…</div>
-<section id="hud" hidden><div id="names" aria-hidden="true"></div>
+<section id="hud" hidden><div id="performance" hidden></div><div id="names" aria-hidden="true"></div>
 <div class="top">
 <div id="raceColumn"><div class="panel" id="road"><small id="distance"><b id="remaining"></b><span id="conditions"></span></small><div id="zone"></div><div class="bar"><i id="progress"></i></div><div id="splits"><span id="gap"></span><span id="sectorLeft"></span><span id="slope"></span></div><div id="relief" hidden><svg viewBox="0 0 465 44" width="100%" aria-label="Milano–Sanremo"><polygon id="area" fill="#56c6b439"/><polyline id="ridge" fill="none" stroke="#81e1cd" stroke-width="2.5"/><circle id="beacon" r="5" fill="#ffdd48" stroke="#091624" stroke-width="1.5"/></svg></div><div id="news" role="status" hidden><b>Race radio</b> <span id="call"></span></div></div>
 <div id="metrics" class="panel">
