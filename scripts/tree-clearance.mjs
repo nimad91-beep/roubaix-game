@@ -13,6 +13,7 @@ const context=new Proxy({
 globalThis.document={createElement:()=>({getContext:()=>context})};
 const from=name=>pathToFileURL(resolve(process.argv[2]||'.','race',name));
 const {landscape}=await import(from('world.js'));
+await (await import(from('art.js'))).loadTextures?.();
 const {Course,modes}=await import(from('sim.js'));
 const {branchwork}=await import(from('roadside.js'));
 const {stations}=await import(from('farms.js'));

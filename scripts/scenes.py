@@ -8,17 +8,17 @@ plan=json.loads(Path(__file__).with_suffix('.json').read_text())
 if sys.argv[3:]:
  plan=[cfg for cfg in plan if cfg['id'] in sys.argv[3:]]
  assert {cfg['id'] for cfg in plan}==set(sys.argv[3:])
-race=re.search(r'new ([\w$]+)\(\["Arenberg"',html)[1]
-render=re.search(r'weather=[\w$]+\("weather"\).value,([\w$]+)\([\w$]+,-1',html)[1]
-modes=re.search(r'([\w$]+)\.map\(\(\[([\w$]+)\],[\w$]+\)=>\[[\w$]+\(\2\)\+"  ',html[-40000:])
-assert modes, 'Check the bundled route selection hook'
-# Skip the initial cosmetic splash only in this test copy.
-html,n=re.subn(r'(document.querySelector\("canvas"\),[\w$]+\([\w$]+\("names"\)\)\)),[\w$]+\(\)\}catch',r'\1}catch',html)
-assert n==1
+# Start the real lazy engine, intercepting the race callback only in this test copy.
+# This runs the shipped texture decoder and WebGL setup before each capture session.
+hook=r'([\w$]+)=([\w$]+)\.display\(document\.querySelector\("canvas"\),[\w$]+\([\w$]+\("names"\)\)\)\),[\w$]+\(\)\}catch'
+tail,n=re.subn(hook,lambda m:m.group(0).rsplit(',',1)[0]+',window.captureEngine('+m[2]+','+m[1]+')}catch',html[-4000:])
+assert n==1, 'Check the bundled engine hook'
+html=html[:-4000]+tail
 js=r"""
+window.captureEngine=({Race:RACE,modes:MODES},RENDER)=>{
 const canvasTest=document.querySelector('canvas'),glTest=canvasTest.getContext('webgl2');
 document.querySelector('#menu').hidden=true;
-window.reportInfo={driver:glTest.getParameter(glTest.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL),
+window.reportInfo={driver:glTest.getParameter(glTest.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL??glTest.RENDERER),
  antialias:glTest.getContextAttributes().antialias,depth:glTest.getParameter(glTest.DEPTH_BITS)};
 let config={},drawCalls=0,drawTris=0;
 for(let key of ['drawElements','drawArrays','drawArraysInstanced','drawElementsInstanced']){
@@ -33,7 +33,7 @@ for(let key of ['drawElements','drawArrays','drawArraysInstanced','drawElementsI
 let currentRace;
 window.startRun=cfg=>{
  config=cfg;
- const r=new RACE(MODES[cfg.stage],cfg.bib||21);
+ const r=new RACE(MODES[cfg.stage],cfg.bib??(MODES[cfg.stage][4]?.italy?111:21));
  r.time=cfg.t??9;r.weather=cfg.w||'sun';r.extreme=cfg.h===0&&EXTREME_MODE;r.ultra=cfg.h===0;r.handheld=cfg.h!==0;r.shadows=cfg.h===2;
  if(cfg.group==='solo')r.pack=[r.player];
  if(cfg.group==='break'){
@@ -69,7 +69,9 @@ window.shoot=cfg=>{
   width:canvasTest.width,height:canvasTest.height,error:glTest.getError(),
  };
 };
-""".replace('RACE',race).replace('RENDER(',render+'(').replace('MODES',modes[1])
+};
+document.querySelector('#start').click();
+"""
 js=js.replace('EXTREME_MODE',str('value="extreme"' in html and os.getenv('ULTRA')!='1').lower())
 html=html.replace('</script></body>',js+'</script></body>')
 with sync_playwright() as pw:
@@ -84,6 +86,7 @@ with sync_playwright() as pw:
  from local_game import load_game
  load_game(p,html)
  p.wait_for_function('!!window.shoot||!document.querySelector("#error").hidden',timeout=300000)
+ assert not errs and p.evaluate('!!window.shoot'),p.inner_text('#error')
  print(p.evaluate('window.reportInfo'),flush=True)
  for cfg in plan:
   name=cfg['id']

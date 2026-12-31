@@ -6,11 +6,14 @@ import {Course,modes} from '../race/sim.js';
 import {pelotonAngle,pelotonRadius} from '../race/road-space.js';
 globalThis.Image=class {width=1536;height=1024;decode(){}};
 const context=new Proxy({
+ measureText(){return {width:500}},
+ createLinearGradient(){return {addColorStop(){}}},
  getImageData(){return {data:new Uint8Array(0)}},
  createRadialGradient(){return {addColorStop(){}}}
 },{get:(o,k)=>o[k]??(()=>{})});
 globalThis.document={createElement:()=>({getContext:()=>context})};
 const {landscape}=await import('../race/world.js');
+await (await import('../race/art.js')).loadTextures();
 const cam=new T.PerspectiveCamera(54,1.6,.09,500),ray=new T.Raycaster(),direction=new T.Vector3();
 const hits={};
 let checks=0;

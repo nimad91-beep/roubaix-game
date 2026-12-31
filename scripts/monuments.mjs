@@ -12,6 +12,7 @@ const context=new Proxy({
 },{get:(o,k)=>o[k]??(()=>{})});
 globalThis.document={createElement:()=>({getContext:()=>context})};
 const {landscape}=await import('../race/world.js');
+await (await import('../race/art.js')).loadTextures();
 const cam=new T.PerspectiveCamera(54,1.6,.09,500);
 // Probe lane and camera heights against actual streamed buildings and signs.
 for(const [index,places] of [[0,[164357,164690]],[2,[244564,258490]],[5,[258493]],[6,[252956,257470]],[7,[225940]],[8,[135556,215356,252956]],[11,[238500,264016,263170,282400,283452,287914]]]){

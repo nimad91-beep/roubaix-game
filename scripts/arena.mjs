@@ -13,6 +13,7 @@ const context=new Proxy({
 },{get:(o,k)=>o[k]??(()=>{})});
 globalThis.document={createElement:()=>({getContext:()=>context})};
 const {landscape}=await import('../race/world.js');
+await (await import('../race/art.js')).loadTextures();
 const cam=new T.PerspectiveCamera(54,1.6,.09,500);
 for(const index of [1,2,4,5]){
  const c=new Course(modes[index]),ring=c.at(c.event.track);

@@ -1,4 +1,7 @@
 [
+ {"id":"via37","stage":9,"m":287914,"v":{"angle":0.75,"radius":6,"eye":0.52,"high":true},"w":"sun","h":1,"group":"solo","center":true,"sequence":[{},{"id":"via37b","v":{"angle":-0.75,"radius":6,"eye":0.52,"high":true}}]},
+ {"id":"village37","stage":5,"m":87135,"v":{"angle":0.75,"radius":6,"eye":0.6,"high":true},"w":"sun","h":1,"group":"solo","center":true},
+ {"id":"kware37","stage":6,"m":252942,"v":{"angle":0.75,"radius":6,"eye":0.52,"high":true},"w":"sun","h":1,"group":"solo","center":true},
  {"id":"sun36","stage":0,"m":164654,"v":0,"w":"morning","h":0,"group":"solo","center":true,"speed":12,"sequence":[{},{"id":"advance36","travel":2}]},
  {"id":"front35","stage":11,"m":238500,"v":{"angle":2.87,"radius":1.8,"eye":1.26},"w":"sun","h":0,"group":"solo","center":true,"speed":14,"sequence":[{},{"id":"race35","v":{"angle":2.95,"radius":3.85,"eye":1.55}}]},
  {"id":"portrait35","stage":11,"m":238500,"v":{"angle":2.87,"radius":1.05,"eye":1.26},"w":"sun","h":0,"group":"solo","center":true,"speed":14,"sequence":[{},{"id":"profile35","v":{"angle":1.88,"radius":1.05,"eye":1.31}}]},

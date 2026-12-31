@@ -7,6 +7,8 @@ import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
 globalThis.Image=class {width=1536;height=1024;decode(){}};
 const context=new Proxy({
+ measureText(){return {width:500}},
+ createLinearGradient(){return {addColorStop(){}}},
  getImageData(){return {data:new Uint8Array(0)}},
  createRadialGradient(){return {addColorStop(){}}}
 },{get:(o,k)=>o[k]??(()=>{})});
@@ -15,6 +17,7 @@ const reference=process.argv[2];
 const path=file=>reference?pathToFileURL(resolve(reference,'race',file)):new URL('../race/'+file,import.meta.url);
 const {Course,modes}=await import(path('sim.js'));
 const {landscape}=await import(path('world.js'));
+await (await import(path('art.js'))).loadTextures?.();
 const c=new Course(modes[0]),scene=new T.Scene(),camera=new T.PerspectiveCamera(47,1.6,.09,500);
 scene.fog=new T.FogExp2(0x99a9b5,.0131);
 const programs=[],textures=new Set();
