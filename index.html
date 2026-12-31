@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Roubaix / The Hell of the North · v40 · Peloton</title>
+<title>Roubaix / The Hell of the North · v41 · Spring Classics</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#111719;color:#fff;font:15px Arial,sans-serif;overflow:hidden;user-select:none;overscroll-behavior:none}
 canvas,#menu,#hud,#overlay{position:fixed;inset:0}canvas{width:100%;height:100%}
@@ -263,6 +263,12 @@ button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3
 #menu .fields p,#menu #note,#menuPad{font-size:13px;color:#b7c8cf;line-height:1.45;margin:8px 0 0}
 #menu .toggle,#menu #assistLabel{display:flex;font-size:15px;letter-spacing:0;text-transform:none;color:#f9f4e3;margin:0;gap:10px}
 #menu #tuning{grid-template-columns:repeat(4,1fr)}
+#cup{grid-column:1/-1;border-top:1px solid var(--line);padding-top:12px}
+#cup button{background:#243845;color:var(--accent);padding:9px 14px;font-size:14px}
+#cupInfo{line-height:1.55;white-space:pre-line}
+#cupBoard{columns:3 210px;font-size:14px;line-height:1.65;padding-left:28px}
+#cupBoard li{break-inside:avoid}
+#cupBoard b{color:var(--accent)}
 #menu #tuning .toggles{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:15px 32px}
 #menu #balance{grid-column:1/-1;margin:0}
 #menu #appMenu{border:0;padding:0;display:block}
@@ -389,6 +395,13 @@ button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3
 <div id="ratings" aria-live="polite" aria-atomic="true">
  <div><strong id="riderType"></strong><span id="strength"></span></div>
  <div id="abilities"></div>
+</div>
+<div id="cup">
+<button id="cupSwitch">Spring Classics</button>
+<button id="cupTable" hidden>Standings</button>
+<button id="cupNew" hidden>New season</button>
+<p id="cupInfo" aria-live="polite" hidden></p>
+<ol id="cupBoard" hidden></ol>
 </div>
 </div>
 <div class="fields" id="tuning" hidden>

@@ -1,3 +1,4 @@
+import {commonTeams,readCup,standings,classify,stages,key as cupKey} from './cup.js';
 import {raceForm} from './form.js';
 import {xboxMode} from './compatibility.js';
 let replay,results;
@@ -31,7 +32,9 @@ const keys=new Set();
 const sprintKey=code=>['ShiftLeft','ShiftRight','Enter','NumpadEnter','Space'].includes(code);
 let sprintTap=false;
 let race,render,playing=false,last=0,view=0,frame=0,savedAt=0;
-const storageKey=()=>event===sanremo?({9:'poggio',10:'cipressa',11:'capi'})[$('mode').value]+'-2024-v1':'pave-full-2024-v1';
+const eligible=commonTeams(data.races);
+let cup=readCup(eligible),series=false,soloMode,volatile=false;
+const storageKey=()=>series?cupKey+'-ride':event===sanremo?({9:'poggio',10:'cipressa',11:'capi'})[$('mode').value]+'-2024-v1':'pave-full-2024-v1';
 function saved(){
  try{return JSON.parse(localStorage.getItem(storageKey()))}catch{return null}
 }
@@ -78,7 +81,7 @@ function modeList(){
  fill('mode',modes.map(([n],i)=>[t(n)+'  ·  '+t(durations[i]),i]));
  $('mode').value=mode;
 }
-languages($('language'),()=>{modeList();choose();instructions();continuation();setView(view)});
+languages($('language'),()=>{modeList();choose();cupMenu();instructions();continuation();setView(view)});
 modeList();
 
 const strengths={
@@ -134,13 +137,50 @@ function choose(){
   $('area').setAttribute('points','0,44 '+points+' 465,44');
   }
  }
+ if(series)teams=teams.filter(team=>cup.team?team.name===cup.team:eligible.includes(team.name));
  fill('team',teams.map((t,i)=>[t.name+(t.world?'':'  ·  ProTeam'),i]));
- const rider=field.find(r=>r.name===previous)||field[0];
+ const rider=field.find(r=>r.name===previous&&teams.includes(r.team))||field.find(r=>teams.includes(r.team));
  $('team').value=teams.indexOf(rider.team);riders();$('rider').value=rider.bib;ratings();
  $('map').setAttribute('viewBox',event===sanremo?'-20 -10 505 200':f?'-40 -40 610 400':'-25 -20 550 1420');
  if(trace)$('trace').setAttribute('points',trace.map(p=>p.join(',')).join(' '));
 }
-choose();
+function cupMenu(){
+ const round=cup.rounds.length,complete=round===stages.length;
+ $('mode').disabled=series;
+ $('cupSwitch').textContent=t(series?'Single race':'Spring Classics');
+ $('cupInfo').hidden=!series;
+ $('cupNew').hidden=!(series&&complete);
+ $('cupTable').hidden=!series||!round;
+ $('start').disabled=series&&complete;
+ if(!series||!round)$('cupBoard').hidden=true;
+ if(!series)return;
+ const rows=standings(cup.rounds,eligible);
+ const position=rows.findIndex(r=>r.name===cup.team);
+ const title=complete?t('Final standings'):t('Round')+' '+(round+1)+'/3';
+ $('cupInfo').textContent='Spring Classics · '+title+' · Sanremo → Flanders → Roubaix'+
+  (volatile?' · '+t('Session only'):'')+'\n'+(round?'#'+(position+1)+' '+cup.team+' · '+rows[position].total+' pts · 1. '+rows[0].name+' ('+rows[0].total+')':
+  t('First rider per team at your finish. Ties use the latest round.')+' 25 / 18 / 15 / 12 / 10 / 8 / 6 / 4 / 2 / 1');
+ $('cupBoard').replaceChildren(...rows.map(row=>{
+  const li=document.createElement('li'),text=document.createElement(row.name===cup.team?'b':'span');
+  text.textContent=row.name+' · '+row.total;
+  li.append(text);return li;
+ }));
+}
+function selectRound(){
+ $('mode').value=series?stages[Math.min(cup.rounds.length,stages.length-1)]:soloMode;
+ choose();cupMenu();continuation();
+}
+$('cupSwitch').onclick=()=>{
+ if(!series)soloMode=$('mode').value;
+ series=!series;selectRound();
+};
+$('cupTable').onclick=()=>{$('cupBoard').hidden=!$('cupBoard').hidden};
+$('cupNew').onclick=()=>{
+ cup={rounds:[]};
+ try{localStorage.removeItem(cupKey)}catch{volatile=true}
+ selectRound();
+};
+choose();cupMenu();
 $('mode').onchange=()=>{choose();continuation()};
 const difficultyName=value=>t(value==='easy'?'Easy':'Medium');
 try{if(localStorage.getItem('roubaix-difficulty')==='easy')$('difficulty').value='easy'}catch{}
@@ -199,12 +239,16 @@ function showMenu(){
  audio.stop();
  playing=false;cancelAnimationFrame(frame);
  $('menu').hidden=false;$('hud').hidden=$('overlay').hidden=true;
+ if(series&&race?.player.done){
+  selectRound();
+  document.querySelector('[aria-controls=entry]').click();
+ }
  instructions();
- $('mode').focus({preventScroll:true});
+ $(series?'rider':'mode').focus({preventScroll:true});
  continuation();
 }
 function continuation(){
- const state=saved();$('continue').hidden=!state;
+ const state=saved();$('continue').hidden=!state||series&&(+state.mode!==stages[cup.rounds.length]||cup.rounds.length===stages.length);
  if(state)$('continue').textContent=t('Continue · ')+t(modes[state.mode][0])+' · '+Math.floor(state.time/60)+' min · '+difficultyName(state.difficulty);
 }
 function start(){
@@ -234,6 +278,13 @@ function pause(){
  $('pausePage').classList.toggle('finished',!!done);
  $('replay').hidden=!done||race.film.length<2;
  $('summary').hidden=!done;
+ $('restart').hidden=series&&!!done;
+ if(done&&series&&!race.scored){
+  race.scored=true;
+  cup.team=p.team.name;
+  cup.rounds.push(classify(race,eligible));
+  try{localStorage.setItem(cupKey,JSON.stringify(cup))}catch{volatile=true}
+ }
  if(done){audio.finish();results($,race)}else audio.stop();
  $('mute').textContent=t($('sound').checked?'Mute sound':'Enable sound');
  $('tag').textContent=t(race.course.title)+' · '+t(conditions(race.weather,race.time).label)+' · '+difficultyName(race.difficulty)
@@ -241,6 +292,10 @@ function pause(){
  $('heading').textContent=done?(race.place===1?t('Victory!'):t('Finished in place ')+race.place):t('Race paused');
  $('detail').textContent=done?p.name+' · '+Math.floor(done/60)+' min '+Math.floor(done%60)+' s · '+(race.place===1?t('First over the line'):decimal(done-race.results[0].done)+t(' s behind ')+race.results[0].name):
  (race.assist?t('Assist on · Your rider pedals and follows wheels automatically. Hold Y or R2 for extra effort.'):t('Assist off · Hold Y or R2 to ride. Release to coast and recover.'))+t(' Sprint uses the blue bar.');
+ if(done&&series){
+  const table=standings(cup.rounds,eligible),rank=table.findIndex(r=>r.name===cup.team);
+  $('detail').textContent+=' · '+t('Team points')+' '+table[rank].total+' · #'+(rank+1)+' / '+table.length;
+ }
  const [x,y]=trace[Math.max(0,Math.min(trace.length-1,event===sanremo?Math.round((p.m-race.course.start)/100):Math.round(p.m/500)))];
  $('dot').setAttribute('cx',x);$('dot').setAttribute('cy',y);
  $('overlay').hidden=false;$('resume').hidden=!!done;

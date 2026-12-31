@@ -34,6 +34,34 @@ with sync_playwright() as pw:
   p.wait_for_function("document.querySelector('#menu').hidden || !document.querySelector('#error').hidden", polling=50)
   assert p.locator('#error').is_hidden(),p.inner_text('#error')
   p.evaluate("step();step()")
+ if '--cup' in sys.argv:
+  for index,mode in enumerate(('9','8','4')):
+   p.evaluate("clickId('cupSwitch')" if not index else 'void 0')
+   assert p.input_value('#mode')==mode and p.is_disabled('#mode')
+   assert p.locator('#team option').count()==(1 if index else 21)
+   p.evaluate("clickId('start')")
+   wait_started()
+   p.evaluate("""() => {
+    const r=testRace;
+    const delta=r.course.goal-.05-r.player.x;
+    for(const rider of r.pack){
+     rider.x+=delta;
+     rider.m=r.course.metres(Math.min(rider.x,r.course.goal));
+    }
+    step();
+   }""")
+   assert not p.evaluate("document.getElementById('overlay').hidden"),(index,errors,p.evaluate('[testRace.player.x,testRace.course.goal,testRace.player.done]'))
+   assert p.evaluate("JSON.parse(localStorage.getItem('roubaix-classics-1')).rounds.length")==index+1
+   p.evaluate("clickId('quit')")
+   assert not errors,errors
+  assert p.is_disabled('#start')
+  p.evaluate("clickId('cupTable')")
+  assert p.locator('#cupBoard li').count()==21
+  p.evaluate("clickId('cupNew');clickId('cupSwitch')")
+  assert not p.is_disabled('#start') and p.input_value('#mode')=='10'
+  print('All three championship rounds, standings and single race return passed')
+  b.close()
+  sys.exit(0)
  for lang in ['da','en']:
   p.evaluate('document.querySelector("[aria-controls=entry]").click()')
   p.select_option('#language',lang)
@@ -61,7 +89,7 @@ with sync_playwright() as pw:
    p.evaluate('tap(11)')
   p.evaluate('step()')
   assert '45' in p.inner_text('#effect') and p.inner_text('#stock')=='0'
-  assert 'v37' in p.title()
+  assert re.search(rb'<title>.*?(v[0-9]+)',html).group(1).decode() in p.title()
   p.evaluate("clickId('pause');clickId('openPhoto')")
   for radius in (2.45,1.8,1.05,4.7):
    assert p.evaluate("()=>{clickId('zoom');return window.testView.radius}")==radius

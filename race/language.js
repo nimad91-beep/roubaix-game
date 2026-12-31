@@ -1,4 +1,8 @@
 const da={
+ 'Spring Classics':'Forårsklassikere','Single race':'Enkeltløb','Standings':'Stilling','New season':'Ny sæson',
+ 'Round':'Afdeling','Final standings':'Slutstilling','Team points':'Holdpoint','Session only':'Kun denne session',
+ 'First rider per team at your finish. Ties use the latest round.':'Første rytter pr. hold ved din målgang. Seneste afdeling afgør pointlighed.',
+
  'Split':'Feltet delt',
  'Form':'Dagsform','Fatigue':'Træthed',
  'Compatibility (Xbox)':'Kompatibilitet (Xbox)',
@@ -101,7 +105,7 @@ export function languages(select,refresh){
  const camera=document.getElementById('camera'),title=camera.title;
  function apply(){
   document.documentElement.lang=language;
-  document.title=t('Roubaix / The Hell of the North')+' · v40 · Peloton';
+  document.title=t('Roubaix / The Hell of the North')+' · v41 · Spring Classics';
   camera.title=t(title);
   for(const [node,key,original] of nodes)node.data=language==='da'?original.replace(original.trim(),t(key)):original;
  }
