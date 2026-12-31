@@ -7,7 +7,7 @@ import {standard,wind,wakeOffset,terrain,fatigue,incident} from './handling.js';
 import {conditions} from './weather.js';
 import {strategy,plan,accelerate} from './tactics.js';
 import {runIn,gateSpeed} from './velodrome.js';
-import {paris,ronde} from './events.js';
+import {paris,ronde,tourmalet} from './events.js';
 const {finish}=paris;
 const gelInterval=25000;
 
@@ -23,7 +23,10 @@ export const modes=[
  ['Flanders · full express',0,270800,38,ronde],
  ['Milano–Sanremo · Poggio',foot,sanremo.finish,1,sanremo],
  ['Milano–Sanremo · Cipressa',cipressa,sanremo.finish,1,sanremo],
- ['Milano–Sanremo · Tre Capi',coast,sanremo.finish,1,sanremo]
+ ['Milano–Sanremo · Tre Capi',coast,sanremo.finish,1,sanremo],
+ ['Tourmalet · full climb',0,17500,1,tourmalet],
+ ['Tourmalet · upper mountain',8000,17500,1,tourmalet],
+ ['Tourmalet · summit finish',15000,19000,1,tourmalet]
 ];
 export const clamp=(v,l,h)=>Math.max(l,Math.min(v,h));
 export class Course {

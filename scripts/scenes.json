@@ -64,5 +64,14 @@
  {"id": "dry", "stage": 0, "m": 164340, "v": 1, "h": 1, "w": "dynamic", "group": "break", "center": true, "sequence": [{"t": 4}, {"id": "showers", "t": 43}, {"id": "drain", "t": 85}, {"id": "sun", "t": 110}]},
  {"id": "track", "stage": 1, "m": 258739, "v": 0, "h": 0, "w": "morning", "group": "break", "center": true, "sequence": [{}, {"id": "gate", "v": 2, "travel": 134}, {"id": "oval", "w": "rain", "v": 0, "travel": 95}]},
  {"id": "north", "stage": 8, "m": 208968, "v": 0, "h": 1, "w": "sun", "group": "break", "center": true, "bib": 131},
- {"id": "bunch", "stage": 0, "m": 164323, "v": 3, "w": "sun", "group": "break", "center": true}
+ {"id": "bunch", "stage": 0, "m": 164323, "v": 3, "w": "sun", "group": "break", "center": true},
+
+ {"id":"tourmalet_base","stage":12,"m":2000,"v":0,"w":"sun","h":0,"group":"break","center":true},
+ {"id":"tourmalet_lower","stage":12,"m":6000,"v":0,"w":"sun","h":0,"group":"break","center":true},
+ {"id":"tourmalet_mid","stage":13,"m":10000,"v":0,"w":"sun","h":0,"group":"break","center":true},
+ {"id":"tourmalet_steep","stage":13,"m":14000,"v":0,"w":"sun","h":0,"group":"break","center":true},
+ {"id":"tourmalet_summit","stage":14,"m":17000,"v":0,"w":"sun","h":0,"group":"break","center":true},
+ {"id":"tourmalet_finish","stage":14,"m":18500,"v":0,"w":"sun","h":0,"group":"break","center":true},
+ {"id":"tourmalet_climb_view","stage":13,"m":12000,"v":{"angle":0.5,"radius":8,"eye":2,"high":true},"w":"sun","h":0,"group":"solo","center":true},
+ {"id":"tourmalet_descent","stage":14,"m":18000,"v":2,"w":"gold","h":0,"group":"break","center":true}
 ]

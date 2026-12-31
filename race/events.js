@@ -3,6 +3,7 @@ import * as france from './profile.js';
 import * as belgium from './belgium.js';
 import {teams as prTeams,field as prField} from './field.js';
 import {SECTORS as pave,roadWidth,finish,track} from './course.js';
+import {tourmalet} from './tourmalet.js';
 
 // Summit distances from the 2024 roadbook. Run-ins and surface lengths
 // are approximations, especially on mixed cobble/asphalt climbs.
@@ -37,6 +38,14 @@ export const paris={...france,teams:prTeams,field:prField,features:pave,finish,t
  slope:m=>m>=track?0:france.slope(m)*Math.min(1,(track-m)/50)
 };
 export const ronde={...belgium,teams:belgianTeams,field:belgianField,features:[...hills,...flats].sort((a,b)=>a.start-b.start),finish:270800,track:Infinity};
+
+// Setup Tourmalet event with required methods
+tourmalet.sector=m=>tourmalet.features.find(s=>m>=s.start&&m<s.end);
+tourmalet.next=m=>tourmalet.features.find(s=>s.start>m);
+tourmalet.width=m=>6.5+1.5*Math.max(0,1-Math.abs(m-17500)/500);
+
+export {tourmalet};
+
 for(const e of [paris,ronde]){
  e.sector=m=>e.features.find(s=>m>=s.start&&m<s.end);
  e.next=m=>e.features.find(s=>s.start>m);
