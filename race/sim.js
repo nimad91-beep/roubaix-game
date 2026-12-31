@@ -1,3 +1,4 @@
+import {ascentRating} from './specialties.js';
 import {cadence} from "./transmission.js";
 import {sanremo,coast,cipressa,foot,bendSpeed} from './poggio.js';
 import {stats,record} from './broadcast.js';
@@ -7,6 +8,7 @@ import {strategy,plan,accelerate} from './tactics.js';
 import {runIn,gateSpeed} from './velodrome.js';
 import {paris,ronde} from './events.js';
 const {finish}=paris;
+const gelInterval=25000;
 
 export const modes=[
  ['Arenberg challenge',164100,167000,1],
@@ -48,6 +50,10 @@ export class Course {
   if(x<=begin)return x;
   const extra=x-begin;
   return extra<runIn/this.scale?begin+extra*this.scale:gate+extra-runIn/this.scale;
+ }
+ // Count route kilometres from this ride's start, even in compressed races.
+ gelStops(m){
+  return Math.max(0,Math.floor((Math.min(m,this.end)-this.start)/gelInterval));
  }
  at(m){const p=this.parts.findLast(p=>p.m<=m)||this.parts[0];return p.x+(m-p.m)/p.k}
  metres(x){const p=this.parts.findLast(p=>p.x<=x)||this.parts[0];return p.m+(x-p.x)*p.k}
@@ -139,7 +145,7 @@ export class Race{
   const c=this.course=new Course(mode);
   this.stats=stats();this.film=[];this.setup=standard();this.strategy=strategy();this.assist=assist;this.time=0;this.results=[];
   const {field}=c.event;
-  const ability=r=>(c.event.italy?r.climb:r.stones)+r.stamina;
+  const ability=r=>r.stamina+(c.event.italy?r.climb:c.start>=c.event.track-runIn?r.kick:r.stones);
   const starters=field.filter(r=>r.bib!==bib).sort((a,b)=>ability(b)-ability(a));
   // Road stages roll off inside the peloton. Reserve the front rows for
   // a sprint in the stadium. Distances are physical, even in express mode.
@@ -159,14 +165,19 @@ export class Race{
    const lane=file*spacing+.06*Math.sin(i*81)+.07*Math.sin(.82*row);
    return {...r,kit:{width:30+2*(r.bib%3),pressure:3.5+.5*(r.bib%3)},strain:0,repair:0,exposure:0,faults:0,x,before:x,m:c.metres(x),lane,v:11.5,energy:100,kickLeft:100,draft:0,wind:0,rough:0,pedalling:false};
   });
-  this.player=this.pack[place];this.player.gels=3;this.player.ready=0;this.place=place+1;
+  this.player=this.pack[place];this.player.gels=1;this.player.ready=0;this.place=place+1;
+ }
+ get nextGel(){
+  const {course:c,player:p}=this;
+  const next=c.start+(c.gelStops(p.m)+1)*gelInterval;
+  return next<=c.end?next-p.m:null;
  }
  get gelPoints(){return this.difficulty==='easy'?45:40}
  useGel(){
   const p=this.player;
   if(p.done||!p.gels||this.time<p.ready||p.kickLeft>=99.5)return 0;
   const gain=Math.min(this.gelPoints,100-p.kickLeft);
-  p.kickLeft+=gain;p.gels--;p.ready=this.time+20;
+  p.kickLeft+=gain;p.gels--;this.stats.gelsUsed++;p.ready=this.time+20;
   return gain;
  }
  tick(dt,input,after=false){
@@ -275,9 +286,19 @@ export class Race{
    const coastRide=c.event.italy&&c.start<foot;
    // Endurance matters more on a climb than on a sheltered flat road.
    const base=13.35-(10-r.stamina)*(coastRide?.11:.22)+(me&&auto?(coastRide?.055:.28):0);
-   let speed=base*effort**.52+draft*.56-stars*(.94-.045*r.stones)-hill*48;
-   speed+=road.gain-.009*cross*cross*(1-draft);
-   if(r.sprint)speed+=.32*(r.kick-7)-2.15*r.strain;
+   const terrainDrag=stars*(.94-.045*r.stones)-road.gain+.009*cross*cross*(1-draft);
+   const gravity=c.event.italy&&hill>0?63:48;
+   let speed=base*effort**.52+draft*.56-terrainDrag-hill*gravity;
+   // High top speed on level roads need not translate to hill attacks.
+   // From 1% to 6% grade, blend the rider's kick into their ascent rating.
+   const ascent=hill>0?ascentRating(r,s,r.m):r.kick;
+   const gradient=clamp((hill-.01)/.05,0,1);
+   const burst=r.kick+(ascent-r.kick)*gradient;
+   if(r.sprint)speed+=.58*(burst-7)-2.15*r.strain;
+   // Scale against available speed so steep cobbled ramps still ride
+   // differently without forcing every non-climber down to minimum pace.
+   const climbFactor=1-(10-ascent)*Math.min(.045,Math.max(0,hill)*.59);
+   speed*=climbFactor;
    if(!pedal)speed=0;
    if(r.energy<20)speed*=.74+.013*r.energy;
    if(pedal)speed=Math.max(2.4,speed);
@@ -289,7 +310,6 @@ export class Race{
     // Gravity keeps a freewheel rolling. Use the same entry-speed
     // envelope for every rider and allow manual riders to brake earlier.
     const wet=weather.wet;
-    if(hill>0&&pedal)speed-=hill*(15+(10-r.climb)*(coastRide?5:7));
     if(hill<0){
      const roll=Math.sqrt(-hill*4250);
      speed=pedal?speed-hill*26:roll;
@@ -306,7 +326,7 @@ export class Race{
    }
    if(service)speed=Math.min(r.v,2);
    if(me&&input.brake)speed=0;
-   r.v+=clamp(speed-r.v,-(service?3.5:me&&input.brake?5:cornerBrake||(pedal?2.3:.85))*dt,(r.sprint?2.3:1.05)*dt);
+   r.v+=clamp(speed-r.v,-(service?3.5:me&&input.brake?5:cornerBrake||(pedal?2.3:.85))*dt,(r.sprint?2.3+.14*(burst-7):1.05)*dt);
    r.v=Math.max(0,r.v);
    // Front wheels cannot pass through a rider occupying the same lane.
    let x=r.x+r.v*dt;
@@ -333,18 +353,37 @@ export class Race{
    r.v=(x-r.x)/dt;
    // Forward wheel travel and pedalling are independent when freewheeling.
    cadence(r,pedal,x-r.x,dt);
-   const cost=(.14+(10-r.stamina)*.018+(stars*.014+road.rough*.10+cross*cross*.0014)+Math.max(0,hill)*4)*(1-draft*.85);
-   const load=r.v/Math.max(1,base-stars*.5+(c.event.italy?Math.max(-3.2,-hill*63):0));
-   const energyRate=!pedal?1.8:r.sprint?-1.25:(coastRide?.14:.12)+draft*.19-Math.max(0,r.drive)*(coastRide?.8:2.1)-cost*load**3*(coastRide?.76:1);
+   // Compare effort to this rider's sustainable pace on this grade.
+   // Gravity is not sheltered by a wheel. Bound short spikes in load on
+   // steep entries, where momentum carries the rider above target speed.
+   const shelterRate=draft*(1-.5*gradient);
+   // Slower progress reduces the metres climbed and cobbles hit each second.
+   const progress=clamp(1-5*Math.max(0,hill-.04),.55,1);
+   const cost=(.14+(10-r.stamina)*.018+(stars*.014+road.rough*.10)*progress+cross*cross*.0014)*(1-draft*.85)
+    +Math.max(0,hill)*progress*(2.85+.06*(10-ascent));
+   const flat=base-stars*.5-(c.event.italy?hill*63:0);
+   const pace=hill>0?Math.max(2.4,(base-terrainDrag-hill*gravity)*climbFactor):flat;
+   const load=hill>0?Math.min(r.v/pace,1.12):r.v/pace;
+   const energyRate=!pedal?1.8:r.sprint?-1.25:(coastRide?.14:.12)+shelterRate*.19-Math.max(0,r.drive)*(coastRide?.8:2.1)-cost*load**3*(coastRide?.76:1);
    const sprintRate=r.sprint?-9.2+(.18*r.kick):sprint?0:(1.6+draft*3)*(1-.64*r.strain);
    // Keep both meters on a 0–100 scale. Ease losses only, so a
    // positive recovery rate, a coast and all rival efforts stay unchanged.
-   const easy=me&&this.difficulty==='easy';
-   r.energy=clamp(r.energy+dt*energyRate*(easy&&energyRate<0?.9:1),0,100);
-   r.kickLeft=clamp(r.kickLeft+dt*sprintRate*(easy&&sprintRate<0?.9:1),0,100);
+   const drainFactor=me&&this.difficulty==='easy' ? .85 : 1;
+   r.energy=clamp(r.energy+dt*energyRate*(energyRate<0?drainFactor:1),0,100);
+   r.kickLeft=clamp(r.kickLeft+dt*sprintRate*(sprintRate<0?drainFactor:1),0,100);
    if(this.setup.failures&&left>160&&r.m<c.event.track-150)
     incident(r,x-r.x,road.risk/Math.max(1,(c.goal-c.at(c.start))/26000),this.strategy.seed,this.time);
-   r.x=x;r.m=c.metres(x);
+   // Crossing a stop is a one-time event. Saves restore both stock and
+   // position, so resuming at or beyond a stop cannot award it again.
+   const metres=c.metres(x);
+   if(me){
+    const gained=c.gelStops(metres)-c.gelStops(r.m);
+    if(gained>0){
+     r.gels+=gained;
+     this.gelPickupUntil=this.time+2;
+    }
+   }
+   r.x=x;r.m=metres;
    if(x>=c.goal){r.done=this.time-(x-c.goal)/Math.max(.1,r.v);this.results.push(r)}
   }
   pack.sort((a,b)=>b.x-a.x);

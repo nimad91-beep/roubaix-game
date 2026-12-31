@@ -6,8 +6,8 @@ from playwright.sync_api import sync_playwright
 from local_game import load_game
 
 html=Path(sys.argv[1]).read_bytes()
-hook=rb'[\w$]+\(document.querySelector\("canvas"\),[\w$]+\([\w$]+\("names"\)\)\)'
-tail,count=re.subn(hook,b'((r,v)=>{window.testView=v})',html[-2000:])
+hook=rb'[\w$]+\.display\(document.querySelector\("canvas"\),[\w$]+\([\w$]+\("names"\)\)\)'
+tail,count=re.subn(hook,b'((r,v)=>{window.testView=v;window.testRace=r})',html[-2000:])
 assert count==1
 html=html[:-2000]+tail
 with sync_playwright() as pw:
@@ -30,20 +30,29 @@ with sync_playwright() as pw:
  load_game(p,html)
  assert not errors,errors
  assert p.input_value('#difficulty')=='medium'
+ def wait_started():
+  p.wait_for_function("document.querySelector('#menu').hidden || !document.querySelector('#error').hidden", polling=50)
+  assert p.locator('#error').is_hidden(),p.inner_text('#error')
+  p.evaluate("step();step()")
  for lang in ['da','en']:
+  p.evaluate('document.querySelector("[aria-controls=entry]").click()')
   p.select_option('#language',lang)
   p.select_option('#mode','9')
+  assert p.inner_text('#riderType') in ['Klassikerspecialist','Classics specialist'],p.inner_text('#riderType')
+  assert len(p.locator('#abilities strong').all_text_contents())==5
+  p.evaluate('document.querySelector("[aria-controls=tuning]").focus();tap(0);tap(13);tap(13)')
   p.select_option('#difficulty','medium')
-  p.evaluate("document.querySelector('#rider').focus();tap(13)")
   assert p.evaluate('document.activeElement.id')=='difficulty'
   p.evaluate('tap(14)')
   assert p.input_value('#difficulty')=='easy'
-  assert '45' in p.inner_text('#balance')
+  assert '45' in p.inner_text('#balance') and '15%' in p.inner_text('#balance').replace(' ','')
   assert p.evaluate("document.querySelector('#start').getBoundingClientRect().bottom")<=800
   p.screenshot(path='/tmp/menu-difficulty-'+lang+'.png')
   p.evaluate("tap(9)")
+  wait_started()
+  assert p.inner_text("#stock")=="1"
   p.keyboard.down('Shift')
-  p.evaluate('for(let i=0;i<30;i++)step()')
+  p.evaluate('for(let i=0;i<34;i++)step()')
   p.keyboard.up('Shift')
   assert int(p.inner_text('#reserve').strip('%'))<55
   if lang=='en':
@@ -51,8 +60,8 @@ with sync_playwright() as pw:
   else:
    p.evaluate('tap(11)')
   p.evaluate('step()')
-  assert '45' in p.inner_text('#effect') and p.inner_text('#stock')=='2'
-  assert 'v36' in p.title()
+  assert '45' in p.inner_text('#effect') and p.inner_text('#stock')=='0'
+  assert 'v37' in p.title()
   p.evaluate("clickId('pause');clickId('openPhoto')")
   for radius in (2.45,1.8,1.05,4.7):
    assert p.evaluate("()=>{clickId('zoom');return window.testView.radius}")==radius
@@ -60,14 +69,17 @@ with sync_playwright() as pw:
   assert '55' in p.inner_text('#gelGuide') and '45' in p.inner_text('#gelGuide')
   p.evaluate("clickId('backHelp');clickId('quit')")
   p.select_option('#difficulty','medium')
-  p.evaluate("clickId('continue');step()")
-  assert p.input_value('#difficulty')=='easy' and p.inner_text('#stock')=='2'
+  p.evaluate("clickId('continue')")
+  wait_started()
+  assert p.input_value('#difficulty')=='easy' and p.inner_text('#stock')=='0'
   p.evaluate("clickId('pause');clickId('restart');step()")
-  assert p.input_value('#difficulty')=='easy' and p.inner_text('#stock')=='3'
+  assert p.input_value('#difficulty')=='easy' and p.inner_text('#stock')=='1'
   p.evaluate("""()=>{clickId('pause');clickId('quit');
    const key='poggio-2024-v1',save=JSON.parse(localStorage.getItem(key));
-   delete save.difficulty;localStorage.setItem(key,JSON.stringify(save));clickId('continue');step();
+   delete save.difficulty;delete save.stats.gelsUsed;save.pack.find(r=>r.bib===save.bib).gels=2;localStorage.setItem(key,JSON.stringify(save));clickId('continue');step();
   }""")
+  wait_started()
+  assert p.inner_text('#stock')=='2' and p.evaluate('testRace.stats.gelsUsed')==1
   assert p.input_value('#difficulty')=='medium'
   p.evaluate("clickId('pause');clickId('help')")
   assert '60' in p.inner_text('#gelGuide') and '40' in p.inner_text('#gelGuide')

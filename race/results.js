@@ -36,7 +36,7 @@ export function results($,race){
  $('numbers').replaceChildren(...[
   ['Top speed',Math.round(s.top*3.6)+' km/h'],['In the draft',clock(s.draft)],
   ['Sprinting',clock(s.sprint)],['In front',clock(s.front)],['On cobbles',clock(s.stones)],
-  ['Repairs',p.faults],['Gels used',3-p.gels],['Attacks',s.attacks]
+  ['Repairs',p.faults],['Gels used',s.gelsUsed],['Attacks',s.attacks]
  ].map(([label,v])=>{const cell=item('','div');cell.append(item(t(label)),item(v,'b'));return cell}));
  const first=Math.max(0,race.place-4);
  $('classification').replaceChildren(...race.results.slice(first,race.place).map((r,i)=>{

@@ -1,4 +1,9 @@
 const da={
+ 'Sprinter':'Sprinter','Climber':'Klatrer','Puncheur':'Puncheur','Classics specialist':'Klassikerspecialist',
+ 'Rouleur':'Temporytter','All-rounder':'Allrounder',
+ 'Flat finishes':'Flade opløb','Long climbs':'Lange stigninger','Short, steep attacks':'Angreb på stejle bakker',
+ 'Cobbles and short climbs':'Brosten og korte bakker','Steady efforts on the flat':'Højt tempo på flad vej','Mixed terrain':'Varieret terræn',
+ 'Short hills':'Korte bakker','Climbing':'Klatring','Cobbles':'Brosten','Endurance':'Udholdenhed',
  'Textures':'Teksturer',
  'Race':'Løb','Setup':'Opsætning','Resolution':'Opløsning','Auto · by preset':'Auto · efter grafikvalg',
  'The picture scales to fit your screen. Menus stay sharp.':'Billedet tilpasses din skærm. Menuerne forbliver skarpe.',
@@ -25,14 +30,14 @@ const da={
  "Blue · Hold A / L1 or Shift to sprint. You need over 4% energy and over 1% sprint. Sprint drains both. Release to recharge blue faster in the slipstream.": "Blå · Hold A / L1 eller Shift for at sprinte. Du skal have over 4 % energi og over 1 % sprint. Begge falder under sprint. Slip knappen. Blå fyldes hurtigere i læ.",
  'Difficulty':'Sværhedsgrad','Easy':'Let','Medium':'Mellem',
  'Standard energy and sprint drain. Gels restore 40 sprint points.':'Normalt energi- og sprintforbrug. En gel giver 40 sprintpoint.',
- 'Energy and sprint drain 10% slower. Gels restore 45 sprint points.':'Energi og sprint falder 10 % langsommere. En gel giver 45 sprintpoint.',
- 'Gels · Press R3 or G. Three per race, 20 s apart. Use at {limit}% blue or less for all {points} sprint points. A custom Sprint binding overrides R3.':'Gel · Tryk på R3 eller G. Tre pr. løb med 20 s mellemrum. Brug ved højst {limit} % blå for alle {points} sprintpoint. Er R3 valgt til sprint, har det forrang.',
+ 'Energy and sprint drain 15% slower. Gels restore 45 sprint points.':'Energi og sprint falder 15 % langsommere. En gel giver 45 sprintpoint.',
+ 'Gels · Press R3 or G. Start with one gel. Get one every 25 km. Wait 20 s between gels. Use at {limit}% blue or less for all {points} sprint points. A custom Sprint binding overrides R3.':'Gel · Tryk på R3 eller G. Start med én gel. Få en ny for hver 25 km. Vent 20 s mellem geler. Brug ved højst {limit} % blå for alle {points} sprintpoint. Er R3 valgt til sprint, har det forrang.',
  'Draft · Follow a wheel slightly toward the wind arrow. Above 15% you see Draft unless sprinting. Shelter improves speed and saves energy. It fades after 3 m and ends at 12 m or 0.82 m from the wake.':'Læ · Følg et hjul lidt i pilens retning. Læ vises over 15 %, undtagen under sprint. Læ øger farten og sparer energi. Effekten aftager efter 3 m og forsvinder ved 12 m eller 0,82 m fra læzonen.',
  'Lines · The crown is steady. Gutters are fast when dry and slippery when wet. Wide, softer tyres suit stones. Narrow, firm tyres favour tarmac. Strain weakens sprints and recovery. Rest in the draft. Optional repairs are automatic.':'Spor · Midten er stabil. Kanten er hurtig i tørvejr og glat i regn. Brede, bløde dæk passer til brosten. Smalle, hårde dæk passer til asfalt. Belastning svækker sprint og restitution. Hvil i læ. Tilvalgte reparationer sker automatisk.',
  'Tyres':'Dæk','Pressure':'Dæktryk','Mechanical failures':'Mekaniske fejl','Puncture':'Punktering','Dropped chain':'Kæden faldt af',
  'Crown':'Midte','Gutter':'Kant','Stones':'Brosten','Tarmac':'Asfalt','Track':'Bane','Strain':'Belastning','Repair':'Reparation',
  "Pass · Move into a clear lane before sprinting. Hold your line until both wheels are clear.": "Overhal · Find fri plads til siden før spurten. Hold din linje, til begge hjul er forbi.",
- "No gels": "Ingen gel",
+ "No gels": "Ingen gel", "Next gel in ": "Næste gel om ", "+1 gel": "+1 gel",
  "Full": "Fuld",
  "Ready": "Klar"
 ,
@@ -92,7 +97,7 @@ export function languages(select,refresh){
  const camera=document.getElementById('camera'),title=camera.title;
  function apply(){
   document.documentElement.lang=language;
-  document.title=t('Roubaix / The Hell of the North')+' · v36 · Grand Finale';
+  document.title=t('Roubaix / The Hell of the North')+' · v37 · Specialists';
   camera.title=t(title);
   for(const [node,key,original] of nodes)node.data=language==='da'?original.replace(original.trim(),t(key)):original;
  }

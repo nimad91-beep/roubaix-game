@@ -14,7 +14,7 @@ for(const race of [medium,easy]){
 for(let i=0;i<90;i++){
  for(const race of [medium,easy])race.tick(.04,{sprint:true});
  for(const key of ['energy','kickLeft']){
-  near(80-easy.player[key],.9*(80-medium.player[key]));
+  near(80-easy.player[key],.85*(80-medium.player[key]));
   for(let j=0;j<medium.pack.length;j++){
    const a=medium.pack[j],b=easy.pack[j];
    assert.equal(a.bib,b.bib);
@@ -30,9 +30,10 @@ for(const key of ['energy','kickLeft'])near(easy.player[key],medium.player[key])
 for(const race of [easy,medium]){
  const p=race.player,points=race===easy?45:40;
  p.kickLeft=100;
- assert.equal(race.useGel(),0);assert.equal(p.gels,3);
+ assert.equal(race.useGel(),0);assert.equal(p.gels,1);
  p.kickLeft=100-points;const old=p.energy;
  assert.equal(race.useGel(),points);assert.equal(p.kickLeft,100);assert.equal(p.energy,old);
+ p.gels=2; // Simulate two feed stops for cooldown and depletion checks.
  p.kickLeft=80;race.time=p.ready-.01;
  assert.equal(race.useGel(),0);assert.equal(p.gels,2);
  race.time=p.ready;assert.equal(race.useGel(),20);assert.equal(p.kickLeft,100);
@@ -46,7 +47,8 @@ for(const level of ['medium','easy']){
  while(race.player.kickLeft>1&&race.time<30)race.tick(.02,{sprint:true});
  durations.push(+race.time.toFixed(2));
 }
-assert(durations[1]/durations[0]>1.1&&durations[1]/durations[0]<1.12);
+// Both sprints end on a 20 ms simulation step.
+assert(Math.abs(durations[1]*.85-durations[0])<=.02);
 console.log({sprintSeconds:durations,playerOnly:true});
 if(process.argv.includes('--compare-v25')){
  const src=execFileSync('git',['show','6d2a02b:race/sim.js'],{encoding:'utf8'})
@@ -60,7 +62,8 @@ if(process.argv.includes('--compare-v25')){
    prev.tick(.04,input);next.tick(.04,input);
    if(i===201)assert.equal(prev.useGel(),next.useGel());
    if(i%20===19)for(const [j,r] of next.pack.entries()){
-    for(const field of ['bib','energy','kickLeft','gels','x','v','lane','draft','strain','sprint'])
+    if(r===next.player)assert.equal(r.gels,prev.player.gels-2);
+    for(const field of ['bib','energy','kickLeft','x','v','lane','draft','strain','sprint'])
      assert.equal(r[field],prev.pack[j][field],field);
    }
   }

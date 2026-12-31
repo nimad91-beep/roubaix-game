@@ -14,8 +14,8 @@ const {foot,cipressa}=data;
 for(const entry of data.races){
  let index=0;
  entry.field=entry.teams.flatMap(team=>team.riders.map(([bib,name])=>{
-  const [stones,climb,stamina,kick]=entry.ratings[index++];
-  return {bib,name,team,stones,climb,stamina,kick};
+  const [stones,climb,stamina,kick,punch,type]=entry.ratings[index++];
+  return {bib,name,team,stones,climb,stamina,kick,punch,type};
  }));
 }
 let [paris,ronde,sanremo]=data.races;
@@ -63,6 +63,8 @@ function continueRide(){
   const x=c.checkpoint(r.x,state.runIn);
   return Object.assign(roster.get(r.bib),r,{x,m:c.metres(x)});
  });
+ // Older saves started with three gels and did not track consumption.
+ if(state.stats?.gelsUsed==null)race.stats.gelsUsed=Math.max(0,3-race.player.gels);
  race.results=race.pack.filter(r=>r.done).sort((a,b)=>a.done-b.done);
 }
 $('continue').onclick=()=>launch(continueRide);
@@ -77,9 +79,27 @@ function modeList(){
 languages($('language'),()=>{modeList();choose();instructions();continuation();setView(view)});
 modeList();
 
+const strengths={
+ Sprinter:'Flat finishes',
+ Climber:'Long climbs',
+ Puncheur:'Short, steep attacks',
+ Classics:'Cobbles and short climbs',
+ Rouleur:'Steady efforts on the flat',
+ 'All-rounder':'Mixed terrain'
+};
 function ratings(){
  const r=field.find(r=>r.bib===+$('rider').value);
- $('ratings').innerHTML=[event===sanremo?t('Climbing ')+r.climb:t('Cobbles ')+r.stones,t('Endurance ')+r.stamina,'Sprint '+r.kick].map(t=>'<span>'+t+'</span>').join('');
+ $('riderType').textContent=t(r.type==='Classics'?'Classics specialist':r.type);
+ $('strength').textContent=t(strengths[r.type]);
+ const stats=[['Sprint',r.kick],['Short hills',r.punch],['Climbing',r.climb],['Cobbles',r.stones],['Endurance',r.stamina]];
+ $('abilities').replaceChildren(...stats.map(([label,value])=>{
+  const item=document.createElement('div'),score=document.createElement('strong');
+  item.textContent=t(label);
+  score.textContent=value;
+  item.append(score);
+  item.style.setProperty('--score',value*10+'%');
+  return item;
+ }));
  $('team').style.borderLeft='6px solid '+r.team.color;
 }
 function riders(){
@@ -127,7 +147,7 @@ $('difficulty').onchange=()=>{
  instructions();
 };
 function instructions(){
- $('balance').textContent=$('difficulty').value==='easy'?t('Energy and sprint drain 10% slower. Gels restore 45 sprint points.'):t('Standard energy and sprint drain. Gels restore 40 sprint points.');
+ $('balance').textContent=$('difficulty').value==='easy'?t('Energy and sprint drain 15% slower. Gels restore 45 sprint points.'):t('Standard energy and sprint drain. Gels restore 40 sprint points.');
  $('note').textContent=$('assist').checked?t('Steer into a gap, then hold Sprint to pass. Follow another rider to save energy.'):t('Hold Y, R2 or W to pedal while steering. Release to coast.');
 }
 $('assist').onchange=instructions;
@@ -174,7 +194,7 @@ function start(){
  $('pausePage').classList.remove('finished');
  $('start').blur();keys.clear();setView(0);savedAt=0;
  race=new Race(modes[$('mode').value],+$('rider').value,$('assist').checked,$('difficulty').value);
- $('gelGuide').textContent=t('Gels · Press R3 or G. Three per race, 20 s apart. Use at {limit}% blue or less for all {points} sprint points. A custom Sprint binding overrides R3.')
+ $('gelGuide').textContent=t('Gels · Press R3 or G. Start with one gel. Get one every 25 km. Wait 20 s between gels. Use at {limit}% blue or less for all {points} sprint points. A custom Sprint binding overrides R3.')
   .replace('{limit}',100-race.gelPoints).replace('{points}',race.gelPoints);
  race.setup={width:parseInt($('tyres').value),pressure:parseInt($('psi').value),failures:$('failures').checked};
  race.strategy.seed=Math.random()*Math.PI*2;
@@ -375,7 +395,11 @@ function hud(input){
  readout('stock',p.gels);
  readout('reserve',Math.round(p.kickLeft)+'%');
  const wait=Math.ceil(p.ready-race.time);
- readout('effect',race.messageUntil>race.time&&race.message?race.message:!p.gels?t('No gels'):wait>0?wait+' s':t('Ready'));
+ const nextGel=p.gels?null:race.nextGel;
+ readout('effect',race.messageUntil>race.time&&race.message?race.message:
+  race.gelPickupUntil>race.time?t('+1 gel'):
+  nextGel!=null?t('Next gel in ')+dist(nextGel):
+  !p.gels?t('No gels'):wait>0?wait+' s':t('Ready'));
  $('energy').style.width=p.energy+'%';$('kick').style.width=p.kickLeft+'%';
  $('progress').style.width=Math.min(100,Math.max(0,100*(m-c.start)/(c.end-c.start)))+'%';
  readout('draft',p.sprint?'Sprint!':p.draft>.15?t('Draft  ')+Math.round(p.draft*100)+'%':race.place===1?t('Leading'):t('In the wind'));

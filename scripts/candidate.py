@@ -57,7 +57,7 @@ with sync_playwright() as pw:
   b.close()
   sys.exit()
  run("step(11);step(9)")
- assert p.inner_text('#stock')=='2'
+ assert p.inner_text('#stock')=='0'
  p.screenshot(path='/tmp/Pause.png')
  run("step();step(13);step();step(0)")
  assert run("!manual.hidden")
@@ -65,7 +65,7 @@ with sync_playwright() as pw:
  run("step();step(1)")
  assert run("manual.hidden&&!overlay.hidden")
  run("""()=>{language.value='da';language.dispatchEvent(new Event('change'));document.querySelector('#start').click();dispatchEvent(new KeyboardEvent('keydown',{code:'KeyT'}));step(4,7,15);dispatchEvent(new KeyboardEvent('keydown',{code:'KeyG'}));step();step(9);help.click()}""")
- assert p.inner_text('#stock')=='2'
+ assert p.inner_text('#stock')=='0'
  assert 'Sådan' in p.inner_text('#manual')
  if p.locator('#command').count():
   assert p.text_content('#command')=='Træk op'

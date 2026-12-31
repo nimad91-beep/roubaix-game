@@ -1,6 +1,6 @@
 import {t,decimal} from './language.js';
 export function stats(){
- return {draft:0,sprint:0,top:0,front:0,stones:0,attacks:0};
+ return {draft:0,sprint:0,top:0,front:0,stones:0,attacks:0,gelsUsed:0};
 }
 // Retain just the last eight seconds near the finish. Record the whole
 // field so passing and overlapping riders survive a change of camera.

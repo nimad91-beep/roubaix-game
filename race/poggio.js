@@ -1,3 +1,4 @@
+import {specialty} from './specialties.js';
 import approach from './coast-data.js';
 import {bearings,roster} from './riviera-data.js';
 import {teams as clubs} from './field.js';
@@ -96,12 +97,9 @@ const teams=roster.map(([name,riders],i)=>({
  ...(clubs[ids[i]]||{name,color:({18:'#df3736',21:'#fff5dc',22:'#272831',24:'#98c947'})[i],accent:'#da3524'}),
  riders:riders.map((n,j)=>[i*10+j+1,n.replace('MAlexander','Alexander').replace('Pogacar','Pogačar').replace('Mohoric','Mohorič')])
 }));
-const field=teams.flatMap(team=>team.riders.map(([bib,name])=>{
- const favourite=/Pogačar|Pidcock|Pedersen|Philipsen|van der Poel|Mohorič|Matthews|Stuyven|Ganna/.test(name);
- const climber=/Pogačar|Pidcock|Hirschi|Wellens|del Toro/.test(name);
- return {team,bib,name,italy:true,climb:climber?10:favourite?9:6+bib%4,
-  stones:6+bib%4,stamina:favourite?10:7+bib%3,kick:/Philipsen|Milan|Pedersen|Matthews/.test(name)?10:climber?7:favourite?9:6+bib%4};
-}));
+const field=teams.flatMap(team=>team.riders.map(([bib,name])=>({
+ team,bib,name,italy:true,...specialty(name)
+})));
 export const features=[
  ['Capo Mele',234100,236400,67],['Capo Cervo',238900,241300,61],
  ['Capo Berta',246700,249100,130],['Cipressa',cipressa,church,239],

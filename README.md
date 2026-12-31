@@ -1,3 +1,31 @@
+# Roubaix · v37 Specialists
+
+Select a team and rider in **Race** to see the rider’s specialty and five ratings out of ten. These are gameplay estimates for the 2024 start lists. The same ratings apply to the player and rivals. Try Jonathan Milan in a flat sprint, Mads Pedersen on the Koppenberg, and Tadej Pogačar on the Cipressa.
+
+- **Sprint** matters most on level roads. As the gradient rises from 1% to 6%, attacking increasingly depends on uphill ability.
+- **Short hills** determines the opening 500 m of a classified climb. **Climbing** gradually takes over until the 2 km mark. Unclassified rises use the short-hill rating.
+- **Cobbles** affects speed on rough sectors. **Endurance** affects sustainable pace and energy consumption.
+
+Start with one gel. You get an extra gel at each 25 km of route distance ridden since the selected start, even in express mode. Unused gels accumulate. The 54.5 km Tre Capi ride gives refills at 25 and 50 km. The Poggio ride is 9.3 km, so plan around one gel. Press G or R3 and allow 20 seconds between uses. The results count actual gels consumed. Continuing an older race retains its existing supply.
+
+Easy reduces player energy and sprint losses by 15% relative to Medium, up from 10%. Gels still restore up to 45 sprint points on Easy and 40 on Medium. Recovery rates and rival difficulty modifiers are unchanged.
+
+## Build and test v37
+
+Use Node 22 or newer and the dependencies in [PWA.md](PWA.md). For standalone HTML builds and checks, run
+
+```sh
+node scripts/offline.mjs
+node scripts/offline.mjs --portable
+node scripts/hd-test.mjs
+node scripts/gel.mjs
+node scripts/difficulty.mjs
+node scripts/specialties.mjs
+python scripts/difficulty-ui.py builds/Roubaix-37-Portable.html
+```
+
+See [PWA.md](PWA.md) for the installable build, caching and GitHub Pages checks. Earlier versions follow.
+
 # Roubaix · v36 Grand Finale
 
 [Play Roubaix](https://nimad91-beep.github.io/roubaix-game/) · [Build and test v36](FINALE.md) · [Visual roadmap](ROADMAP.md)

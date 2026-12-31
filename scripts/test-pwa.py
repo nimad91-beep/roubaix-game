@@ -42,6 +42,36 @@ with sync_playwright() as pw:
     for index in range(12):
         page.select_option('#mode',str(index))
         assert page.input_value('#rider') and page.inner_text('#ratings')
+    # Exercise every entry in the lightweight, pre-engine roster.
+    counts = page.evaluate("""() => {
+        const select = (el, value) => {
+            el.value = value;
+            el.dispatchEvent(new Event('change'));
+        };
+        const mode = document.querySelector('#mode');
+        const team = document.querySelector('#team');
+        const rider = document.querySelector('#rider');
+        return [0,6,9].map(index => {
+            select(mode, index);
+            let count = 0;
+            const types = new Set();
+            for(const club of team.options) {
+                select(team,club.value);
+                for(const option of rider.options) {
+                    select(rider, option.value);
+                    const role = document.querySelector('#riderType').textContent;
+                    const stats = [...document.querySelectorAll('#abilities strong')].map(e=>Number(e.textContent));
+                    if (!role || stats.length!==5 || stats.some(v=>!Number.isInteger(v)||v<1||v>10))
+                        throw Error(option.text);
+                    types.add(role);
+                    count++;
+                }
+            }
+            return [count,types.size];
+        });
+    }""")
+    assert counts == [[172,6],[175,6],[175,6]], counts
+    print('All 522 entries and six rider types passed')
     section('tuning')
     page.select_option('#difficulty','easy')
     page.select_option('#weather','rain')

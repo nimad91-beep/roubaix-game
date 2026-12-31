@@ -9,7 +9,7 @@ export function catalog(){
   foot,cipressa,
   races:races.map(({teams,field})=>({
    teams:teams.map(({name,color,world,riders})=>({name,color,world,riders})),
-   ratings:field.map(({stones,climb,stamina,kick})=>[stones,climb,stamina,kick])
+   ratings:field.map(({stones,climb,stamina,kick,punch,type})=>[stones,climb,stamina,kick,punch,type])
   })),
   modes:modes.map(([name,start,,,event])=>[name,start,races.indexOf(event||paris)])
  };

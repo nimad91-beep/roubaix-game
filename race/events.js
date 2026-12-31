@@ -1,3 +1,4 @@
+import {specialty} from './specialties.js';
 import * as france from './profile.js';
 import * as belgium from './belgium.js';
 import {teams as prTeams,field as prField} from './field.js';
@@ -27,11 +28,9 @@ const belgianTeams=flTeams.map((index,i)=>({
  ...(prTeams[index]||{name:'Tudor Pro Cycling Team',color:'#202122',accent:'#e02929',world:false}),
  riders:belgium.startList.filter(([n])=>Math.floor(n/10)===i)
 }));
-const belgianField=belgianTeams.flatMap(team=>team.riders.map(([bib,name])=>{
- const known=prField.find(r=>r.name===name);
- return {bib,name,team,stamina:known?.stamina??(bib%10===1?10:7+bib%3),
- stones:known?.stones??(bib%10===1?9:6+bib%4),kick:known?.kick??(6+bib%4)};
-}));
+const belgianField=belgianTeams.flatMap(team=>team.riders.map(([bib,name])=>({
+ team,bib,name,...specialty(name)
+})));
 export const paris={...france,teams:prTeams,field:prField,features:pave,finish,track,
  // The track banks across the lane, with no longitudinal elevation gain.
  altitude:m=>france.altitude(Math.min(m,track)),

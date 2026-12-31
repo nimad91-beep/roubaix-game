@@ -1,3 +1,4 @@
+import {specialty} from './specialties.js';
 // Bibs and names from the 2024 start list, DNS removed. Ratings are game attributes.
 export const teams=[
  {
@@ -889,8 +890,6 @@ export const teams=[
   ]
  }
 ];
-export const field=teams.flatMap(team=>team.riders.map(([bib,name])=>{
- const [stones,stamina,kick]=({1:[10,10,9],4:[9,8,10],21:[10,9,10],31:[10,10,7],81:[10,10,8],14:[9,9,9],7:[9,9,8]})[bib]||
- [6+(bib%10===1?3:bib*13%4),7+(bib*5%3),6+(bib*7%4)];
- return {team,bib,name,stones,stamina,kick};
-}));
+export const field=teams.flatMap(team=>team.riders.map(([bib,name])=>({
+ team,bib,name,...specialty(name)
+})));

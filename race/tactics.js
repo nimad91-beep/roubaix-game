@@ -1,3 +1,4 @@
+import {ascentRating} from './specialties.js';
 // Decisions are made from the last sorted field. Orders change effort and
 // desired lines only. The same acceleration, energy and contact rules apply.
 export const orders=['Free ride','Lead out','Chase break','Send ahead'];
@@ -25,7 +26,8 @@ export function plan(race){
  d.count=n;d.gap=gap;
  const represented=new Set(active.slice(0,n).map(r=>r.team));
  const terrain=c.event.sector(front.m);
- const hard=terrain?.stars>=3||c.event.slope(front.m)>.035;
+ const uphill=c.event.slope(front.m)>.035;
+ const hard=terrain?.stars>=3||uphill;
  const ready=r=>available(r)&&r.kickLeft>55&&r.energy>35;
  // Attacks are restricted to riders in striking distance. Strong stone
  // riders favour hard roads, fast finishers tend to save their kick.
@@ -33,7 +35,8 @@ export function plan(race){
  const clearOfGate=front.m<c.event.track-150||front.m>c.event.track+15;
  if(clearOfGate&&left>535&&!n&&!d.move&&t>=d.launch){
   const pool=rivals.filter(r=>front.x-r.x<9&&ready(r));
-  const score=r=>(c.event.italy&&hard?2*(r.climb-8):0)+r.stamina+(.6+(hard?1:0))*(r.climb??r.stones)-.62*r.kick
+  const fit=r=>uphill?ascentRating(r,terrain,front.m):terrain?.stars?r.stones:r.stamina;
+  const score=r=>r.stamina+(.6+(hard?1:0))*fit(r)-.62*r.kick
    +3*Math.sin(r.bib*41+d.attacks*3.7+d.seed)-.45*(front.x-r.x);
   pool.sort((a,b)=>score(b)-score(a));
   const first=pool[0];
