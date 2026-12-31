@@ -1,3 +1,4 @@
+import {makeDoorway} from './doorway.js';
 import {monuments} from './monuments.js';
 import {flandersFlag} from './barrier.js';
 import {festival,chalk,paintCell} from './festa.js';
@@ -263,10 +264,11 @@ export function landscape(scene,c,renderer,extreme=false){
  const curb=mat('edging',0xddd5c5,images.earth,{normalMap:images.farm_soilN,normalScale:new T.Vector2(.22,.22)});
  const walk=mat('promenade',0xa7a6a1,images.italystone,{normalMap:images.italystoneN,normalScale:new T.Vector2(.4,.4)});
  const board=italy&&[0,1,2,3].map(i=>mat('trim'+i,0xffffff,raceCloth(i)));
- const localSites=monuments({c,box,plane,cone,trunk,mat,brick,glass,slate,cream,black,rail,images});
+ const doorway=makeDoorway(box,mat,images);
+ const localSites=monuments({doorway,c,box,plane,cone,trunk,mat,brick,glass,slate,cream,black,rail,images});
  const lion=!italy&&c.event!==paris?flandersFlag(flags):null;
  const villages=lion?SECTORS.filter(f=>f.name==='Oude Kwaremont').map(f=>c.at(f.start+.48*(f.end-f.start))):[];
- const shore=italy&&riviera({grove,at,space,images,mat,box,white,slate,cream,rail,boughs,air});
+ const shore=italy&&riviera({doorway,grove,at,space,images,mat,box,white,slate,cream,rail,boughs,air});
  function* build(key){
   const stadium=key==='oval',n=stadium?7811:key;
   const begin=stadium?ring:n*40,end=stadium?ring:Math.min(begin+40,ring);
@@ -361,61 +363,60 @@ export function landscape(scene,c,renderer,extreme=false){
    obj(branch,people,s,spot.l,spot.y-.28,w*.65,h*.66,w*.65,theta);
   }
   function building(s,k,l,height,style,pub=false){
+   // Keep trim on the wall's local axes through bends and gradients.
+   function put(geo,m,d,off,y,w,h,depth=1,yaw=0,roll=0,pitch=0){
+    obj(geo,m,s,off,y,w,h,depth,yaw,roll,pitch,d);
+   }
    const half=pub?4.65:3.37,front=l-half;
    const face=italy?mat('villa'+style,[0xf1c68e,0xe59873,0xffe6bc][style%3],images.wall):style===0?cream:style===1?mat('red',0xc58a7a,images.wall):brick;
    const cap=italy?mat('terra',0xcf7050,images.roof):style%2?roof:slate;
    if(style===1||pub){
     for(const k2 of [-1,1]){
-     obj(box,brick,s+k2*2.51,k*(front+.94),height+.41,1.92,1.49,1.88);
-     obj(box,cream,s+k2*2.51,k*(front-.06),height+.51,.097,1.24,1.15);
-     obj(box,glass,s+k2*2.51,k*(front-.13),height+.51,.073,1.09,.92);
-     obj(box,slate,s+k2*2.51,k*(front+.89),height+1.23,2.38,.21,2.26);
+     put(box,brick,k2*2.51,k*(front+.94),height+.41,1.92,1.49,1.88);
+     put(box,cream,k2*2.51,k*(front-.06),height+.51,.097,1.24,1.15);
+     put(box,glass,k2*2.51,k*(front-.13),height+.51,.073,1.09,.92);
+     put(box,slate,k2*2.51,k*(front+.89),height+1.23,2.38,.21,2.26);
     }
    }
-   obj(box,face,s,k*l,height*.5-.23,half*2,height+.38,7.94);
-   obj(box,plinth,s,k*front,.29,.15,.65,7.98);
-   obj(box,cream,s,k*front,height-.24,.29,.18,8);
+   put(box,face,0,k*l,height*.5-.23,half*2,height+.38,7.94);
+   put(box,plinth,0,k*front,.29,.15,.65,7.98);
+   put(box,cream,0,k*front,height-.24,.29,.18,8);
    for(const side of [-1,1]){
-    obj(box,cap,s,k*(l+side*half*.5),height+.92,Math.hypot(half,2)+.45,.17,8.14,0,k*side*Math.atan(2/half));
+    put(box,cap,0,k*(l+side*half*.5),height+.92,Math.hypot(half,2)+.45,.17,8.14,0,k*side*Math.atan(2/half));
    }
-   for(let i=0;i<8;i++)obj(box,face,s,k*l,height+i*.245,half*(2-i*.25),.26,7.92);
-   obj(box,face,s-2.7,k*(l+.56),height+1.97,.78,1.71,.78);
-   obj(box,plinth,s-2.7,k*(l+.56),height+2.84,.93,.14,.93);
-   obj(box,slate,s-3.85,k*(front-.1),height/2,.095,height,.1);
+   for(let i=0;i<8;i++)put(box,face,0,k*l,height+i*.245,half*(2-i*.25),.26,7.92);
+   put(box,face,-2.7,k*(l+.56),height+1.97,.78,1.71,.78);
+   put(box,plinth,-2.7,k*(l+.56),height+2.84,.93,.14,.93);
+   put(box,slate,-3.85,k*(front-.1),height/2,.095,height,.1);
    // Eaves, gutter, terra cotta flues, stone courses.
-   obj(box,slate,s,k*(front-.22),height-.14,.13,.14,8.17);
-   obj(box,cap,s,k*l,height+1.94,.27,.15,8.15);
-   for(const z of [-.21,.21])obj(tower,mat('flue',0x90412b),s-2.7+z,k*(l+.56),height+3.06,.124,.41,.124);
+   put(box,slate,0,k*(front-.22),height-.14,.13,.14,8.17);
+   put(box,cap,0,k*l,height+1.94,.27,.15,8.15);
+   for(const z of [-.21,.21])put(tower,mat('flue',0x90412b),-2.7+z,k*(l+.56),height+3.06,.124,.41,.124);
    const shutter=mat('shutter'+style,[0x485749,0x4d635e,0x5c3231,0x344c65][style%4]);
    const count=height>7.5?3:2;
-   for(let j=1;j<count;j++)obj(box,plinth,s,k*(front-.03),.33+j*(height-3.25)/(count-1),.115,.092,7.94);
+   for(let j=1;j<count;j++)put(box,plinth,0,k*(front-.03),.33+j*(height-3.25)/(count-1),.115,.092,7.94);
    for(let j=0;j<count;j++){
     for(let i=-1;i<=1;i++){
-     const d=s+i*2.52,door=i===0&&j===0;
-     const y=door?1.29:1.75+j*(height-3.25)/(count-1),h=door?2.54:1.52;
-     obj(box,cream,d,k*(front-.036),y,.135,h+.23,1.43);
-     obj(box,door?mat('door',0x293f3c):glass,d,k*(front-.114),y,.079,h,1.19);
-     obj(box,cream,d,k*(front-.156),y+.26,.069,.057,1.25);
-     if(door){
-      obj(box,glass,d,k*(front-.16),2.16,.045,.58,.96);
-      for(const z of [-.26,.26])for(const h of [.46,1.22])
-       obj(box,shutter,d+z,k*(front-.16),h,.066,.61,.41);
-      obj(box,cream,d+.46,k*(front-.2),.99,.093,.05,.17);
-      obj(box,slab,d,k*(front-.27),.06,.55,.13,1.59);
-     }else{
-      obj(box,cream,d,k*(front-.154),y,.071,h,.057);
-      obj(box,slab,d,k*(front-.155),y-h/2-.078,.34,.118,1.52);
-      if(style%2===0)for(let sign of [-1,1]){
-       obj(box,shutter,d+sign*.94,k*(front-.15),y,.084,h,.4);
-       for(const dy of [-.51,.51])obj(box,slate,d+sign*.94,k*(front-.205),y+dy,.044,.055,.4);
+     if(i===0&&j===0){doorway(obj,s,k*front);continue}
+     const d=i*2.52,y=1.75+j*(height-3.25)/(count-1),h=1.52;
+     put(box,glass,d,k*(front-.05),y,.128,h,1.23);
+     put(box,cream,d,k*(front-.13),y+.26,.069,.057,1.25);
+     put(box,cream,d,k*(front-.13),y,.071,h,.057);
+     put(box,slab,d,k*(front-.18),y-h/2-.078,.4,.14,1.62);
+     put(box,cream,d,k*(front-.12),y+h/2+.065,.28,.14,1.54);
+     for(const sign of [-1,1]){
+      put(box,cream,d+sign*.661,k*(front-.08),y,.209,h,.109);
+      if(style%2===0){
+       put(box,shutter,d+sign*.94,k*(front-.15),y,.084,h,.4);
+       for(const dy of [-.51,.51])put(box,slate,d+sign*.94,k*(front-.205),y+dy,.044,.055,.4);
       }
      }
     }
    }
    // Keep shop awnings above the spectators and away from the velodrome approach.
    if(!pub&&s<ring-runIn-40&&front>6&&Math.sin(s*.563+1.6*k)>.48)
-    obj(canopies[Math.floor(Math.abs(Math.cos(s*.84))*2.99)],people,s,k*front,0,1,1,1,k>0?0:Math.PI);
-   if(pub)obj(plane,banner("L’ARBRE     •     RESTAURANT"),s,k*(front-.23),3.12,6.5,.78,1,k*Math.PI/2);
+    put(canopies[Math.floor(Math.abs(Math.cos(s*.84))*2.99)],people,0,k*front,0,1,1,1,k>0?0:Math.PI);
+   if(pub)put(plane,banner("L’ARBRE     •     RESTAURANT"),0,k*(front-.23),3.12,6.5,.78,1,k*Math.PI/2);
   }
   group.userData.ends=new Map();
   function mark(data,d,count){
@@ -842,6 +843,12 @@ export function landscape(scene,c,renderer,extreme=false){
          obj(box,slate,s,off+slope*.97,foot+1.69,1.93,3.49,.12,0,0,0,-7.56);
          for(let j=-2;j<=2;j++)obj(box,glass,s,off+slope*5.04,foot+eave-.92,.09,.92,1.62,0,0,0,j*2.68);
         }
+        // The sliding doors sit behind their track and timber bracing.
+        obj(box,wood,s,off,foot+3.54,4.87,.21,.46,0,0,0,-7.68);
+        for(const a of [-1,1]){
+         obj(box,wood,s,off+a*.97,foot+1.69,.13,3.83,.11,0,a*.48,0,-7.65);
+         obj(box,wood,s,off+a*5.12,foot+eave-1.43,.34,.12,13.16);
+        }
         obj(box,cream,s,off,foot+eave+.47,1.02,.66,.08,0,0,0,-7.55);
         const adjacent=off+8.65*k,base=soil(s,adjacent);
         if(style>.34&&base!==null&&space.place(s,adjacent,0,2.55)===adjacent)
@@ -953,12 +960,12 @@ export function landscape(scene,c,renderer,extreme=false){
     mesh.customDepthMaterial=standDepth;
     mesh.userData.ownGeometry=true;
    }
-   mesh.castShadow=!!m.userData.liguria||m===mats.kiln||m===mats.clay||(stadium&&(m===mats.navy||m===mats.canopy))||m===hay||m===zinc||boughs.includes(m)||m===stand||m===brick||m===people||m===wood||m===roof||m===slate||
+   mesh.castShadow=!!geo.userData.architecture||!!m.userData.liguria||m===mats.kiln||m===mats.clay||(stadium&&(m===mats.navy||m===mats.canopy))||m===hay||m===zinc||boughs.includes(m)||m===stand||m===brick||m===people||m===wood||m===roof||m===slate||
      m===black||m===cream||m===mats.red||m===plinth;
    mesh.receiveShadow=m!==blade;
    // Leave the ground, grass blades, fine barrier bars and road itself
    // out of the planar pass. They contribute little at its resolution.
-   if(m.userData.liguria||m===mats.kiln||m===mats.clay||(stadium&&m===mats.navy)||boughs.includes(m)||m===stand||geo===plane||m===brick||m===wood||m===slate||
+   if(geo.userData.architecture||m.userData.liguria||m===mats.kiln||m===mats.clay||(stadium&&m===mats.navy)||boughs.includes(m)||m===stand||geo===plane||m===brick||m===wood||m===slate||
       canopies.includes(geo)||m===glass||m===cream||m===roof||m===black||geo===van||geo===motorbike||geo===supportCar||m===flags.poleCloth||
       geo===party.cloth||geo===party.festoon||m===flags.railCloth)mesh.layers.enable(1);
    mesh.userData.reflect=mesh.layers.isEnabled(1);mesh.userData.source=geo;group.add(mesh);
@@ -1038,6 +1045,7 @@ export function landscape(scene,c,renderer,extreme=false){
     }
     const src=mesh.userData.source;
     if(!src)continue;
+    if(src.userData.architecture)mesh.visible=distance<155;
     if(src===panel)mesh.geometry=distance>(mesh.geometry===panel?37:30)?distantPanel:panel;
     // Bare branches cast well past the visible crown at low sun.
     if(src===branch)mesh.visible=distance<90||(shadows&&mesh.castShadow);

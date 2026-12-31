@@ -41,16 +41,6 @@ function panes(){
  for(let y of [0,114,249]){g.fillStyle='#515552';g.fillRect(0,y,512,7);g.fillStyle='#e2dfd2';g.fillRect(0,y,512,3)}
  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t;
 }
-// Each building is a single instanced volume. Side streets get their
-// own shutter pattern. Inset UVs keep neighbours out of the mip chain.
-function house(i){
- const g=new T.BoxGeometry(),uv=g.attributes.uv;
- for(let j=0;j<uv.count;j++){
-  const cell=(i+(j>=16?1:0))%4;
-  uv.setXY(j,(cell%2+.013+.974*uv.getX(j))/2,(1-(cell>>1)+.007+.986*uv.getY(j))/2);
- }
- return g;
-}
 function crown(i){
  const g=new T.PlaneGeometry(1,1,1,12),uv=g.attributes.uv;
  for(let j=0;j<uv.count;j++){
@@ -67,13 +57,13 @@ function segment(i){
  for(let j=0;j<uv.count;j++)uv.setX(j,(i+uv.getX(j))/4);
  return g;
 }
-export function riviera({grove,at,space,images,mat,box,white,slate,cream,rail,boughs,air}){
+export function riviera({doorway,grove,at,space,images,mat,box,white,slate,cream,rail,boughs,air}){
  const rich=!!air.extreme.value;
- const ledges=rich?[0,1,2].map(balcony):[];
+ const ledges=[0,1,2].map(i=>balcony(i,!rich));
  const balconies=mat('balcony',0xffffff,null,{vertexColors:true});
  balconies.userData.liguria=true;
  const signs=rich?[0,1,2].map(i=>mat('bottega'+i,0xffffff,fascia(i))):[];
- const blocks=[0,1,2,3].map(rich?palazzo:house),trees=[0,1,2].map(crown),letters=[0,1,2,3].map(segment);
+ const blocks=[0,1,2,3].map(palazzo),trees=[0,1,2].map(crown),letters=[0,1,2,3].map(segment);
  const storefront=new T.PlaneGeometry();
  const cafe=mat('cafe',0xffffff,images.cafe,{roughness:.48});
 
@@ -113,7 +103,7 @@ export function riviera({grove,at,space,images,mat,box,white,slate,cream,rail,bo
  const stripes=[0x157455,0xa53421,0xf2eed9].map((c,i)=>mat('awning'+i,c));
  const dark=mat('castIron',0x314240),lamp=mat('light',0xffecbc,null,{emissive:0xff9f40,emissiveIntensity:2});
  for(const m of [faces,stone,rock,terra,greenhouse,mural,cliff,zinc,cafe]){m.userData.liguria=true;sunlight(m,air,images)}
- const details=primavera({space,box,mat,stone,cream,white,dark,greenhouse,terra,rail,stud,lamp,cap,faces,blocks,cafe,stripes});
+ const details=primavera({doorway,space,box,mat,stone,cream,white,dark,greenhouse,terra,rail,stud,lamp,cap,faces,blocks,cafe,stripes});
  return function scenery(obj,fansAt,s,k,edge,fans){
   const r=rng((s*236563+k*10947)>>>0),a=at(s).a,city=town(s);
   const coastal=s<cipressa||s>=269600&&s<foot;
@@ -213,9 +203,10 @@ export function riviera({grove,at,space,images,mat,box,white,slate,cream,rail,bo
    obj(box,slate,s,front,h-.44,.17,.13,9.73);
    for(const step of [.421,.742])for(const dz of [-3.02,0,3.02])
     obj(box,cream,s,front,h*step-.18,.29,.135,1.66,0,0,0,dz);
+   const type=Math.abs(s/12+7*k)%3;
+   // Local +X must point towards the road on both pavements.
+   obj(ledges[type],balconies,s,lot-k*depth*.5,h*.741-.2,1,1,1,k>0?0:Math.PI);
    if(rich){
-    const type=Math.abs(s/12+7*k)%3;
-    obj(ledges[type],balconies,s,front,h*.741-.2,1,1,1,k>0?Math.PI:0);
     for(const z of [-4.62,4.62]){
      obj(box,dark,s,front,h*.46,.102,h,.104,0,0,0,z);
      for(const y of [.28,.58,.86])obj(box,brass,s,front,h*y,.14,.055,.14,0,0,0,z);
@@ -232,29 +223,51 @@ export function riviera({grove,at,space,images,mat,box,white,slate,cream,rail,bo
     const high=h*.345-.13;
     obj(storefront,cafe,s,front,high*.5-.08,9.63,high,1,k*Math.PI/2);
     obj(box,brass,s,front-k*.13,high-.12,.31,.09,9.72);
+    doorway(obj,s,front,0,(high-.87)/2.69);
     if(rich){
-     const type=Math.abs(s/12+7*k)%3;
      obj(storefront,signs[type],s,front-k*.115,high-.49,5.25,.65,1,k*Math.PI/2);
     }
     for(const dz of [-4.62,-1.14,1.14,4.62])
      obj(box,dark,s,front-k*.078,high*.4,.142,.76*high,.14,0,0,0,dz);
-   }else if(city&&s%36===0){
+   }else{
+    doorway(obj,s,lot-k*depth*.5,0,Math.min(1.13,(h*.336-.31)/2.69));
+    for(const z of [-2.92,2.92]){
+     obj(box,cream,s,front,h*.075-.23,.41,.13,1.66,0,0,0,z);
+     obj(box,cream,s,front,h*.274-.23,.32,.16,1.56,0,0,0,z);
+    }
+   }
+   if(!shop&&city&&s%36===0){
     for(let i=-5;i<=5;i++){
      const fabric=stripes[i%2?2:s%72===0?0:1];
-     obj(box,fabric,s,lot-k*5,2.69,2,.084,.625,0,.24*k,0,.62*i);
+     obj(box,fabric,s,lot-k*5,2.69,2,.084,.625,0,-.24*k,0,.62*i);
      obj(box,fabric,s,lot-k*5.96,2.31,.064,.31,.627,0,0,0,.62*i);
     }
-   }else if((city||s%24===0)&&r()<.72){
+    for(const z of [-3.23,3.23])
+     obj(box,dark,s,lot-k*4.97,2.19,1.98,.064,.067,0,.26*k,0,z);
+   }else if(!shop&&(city||s%24===0)&&r()<.72){
     const y=h*.336-.18,l=lot-k*4.86;
     obj(box,cream,s,l,y,1.76,.21,5.42);
     fansAt(s,l,k,y+.1,true);
     for(let i=-6;i<=6;i++)obj(box,dark,s,l-k*.81,y+.54,.046,1.02,.049,0,0,0,i*.42);
     obj(box,dark,s,l-k*.81,y+1.03,.09,.08,5.39);
+    for(const z of [-2.52,2.52]){
+     obj(box,dark,s,l,y+1.03,1.69,.08,.08,0,0,0,z);
+     obj(box,cream,s,l+k*.35,y-.32,1.04,.52,.24,0,0,0,z);
+     for(const x of [-.4,0,.4])obj(box,dark,s,l+x,y+.54,.046,1.02,.049,0,0,0,z);
+    }
    }
   }else if(!built&&inland&&s>=foot&&s<285700&&s%12===0&&space.place(s,lot,0,4,5,Math.PI/2)===lot){
    obj(box,stone,s,lot,-.23,7.42,4.83,10.32);
    obj(box,greenhouse,s,lot,3.54,7.38,2.72,10.25);
-   for(const side of [-1,1])obj(box,greenhouse,s,lot+side*1.83,5.42,3.91,.12,10.26,0,-side*.31);
+   for(const side of [-1,1]){
+    obj(box,greenhouse,s,lot+side*1.83,5.42,3.91,.12,10.26,0,side*.31);
+    obj(box,white,s,lot+side*3.71,4.87,.17,.13,10.4);
+    for(const z of [-5,-2.5,0,2.5,5]){
+     obj(box,white,s,lot+side*3.7,3.52,.118,2.79,.084,0,0,0,z);
+     obj(box,white,s,lot+side*1.83,5.49,3.98,.11,.08,0,side*.31,0,z);
+    }
+   }
+   obj(box,white,s,lot,6.04,.21,.16,10.4);
   }else if(city){
    if(plaza){
     obj(box,stone,s,k*(edge+6),-3.63,6.65,7,9.76);

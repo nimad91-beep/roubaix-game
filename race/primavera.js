@@ -22,7 +22,7 @@ function border(seed,petals){
  g.setAttribute('position',new T.Float32BufferAttribute(p,3));
  g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.computeVertexNormals();return g;
 }
-export function primavera({space,box,mat,stone,cream,white,dark,greenhouse,terra,rail,stud,lamp,cap,faces,blocks,cafe,stripes}){
+export function primavera({doorway,space,box,mat,stone,cream,white,dark,greenhouse,terra,rail,stud,lamp,cap,faces,blocks,cafe,stripes}){
  const pane=new T.PlaneGeometry();
  const gable=new T.BufferGeometry();
  gable.setAttribute('position',new T.Float32BufferAttribute([-.5,0,0,.5,0,0,0,1,0],3));
@@ -103,6 +103,7 @@ export function primavera({space,box,mat,stone,cream,white,dark,greenhouse,terra
     put(stone,10,-1,0,9,5.5,12);
     put(faces,10,5.92,0,8.96,8.34,11.9,0,0,blocks[1]);
     put(terra,10,11.04,0,9.37,2.14,12.34,0,0,cap);
+    doorway(obj,s,front(5.52),1.75,.78);
     put(cream,5.31,4.52,0,.54,.23,12);
     put(cream,5.21,3.98,0,1.16,.13,7.44,0,-.24);
     board(sign('BAR  •  POGGIO','#274332','#fffbe1'),4.98,4.52,0,5.2,.72,k*Math.PI/2);
@@ -136,6 +137,7 @@ export function primavera({space,box,mat,stone,cream,white,dark,greenhouse,terra
     put(stone,x,-1.52,0,8.48,5.78,11.4);
     put(faces,x,1.28+h/2,0,7.89,h,10.15,0,0,blocks[(s/12)%4]);
     put(terra,x,h+2.42,0,8.69,2.36,11.17,0,0,cap);
+    doorway(obj,s,front(x-3.945),1.38,.88);
     put(cream,x-4.38,3.92,0,1.34,.23,8.79);
     for(let i=-9;i<=9;i++)put(dark,x-5,4.48,i*.47,.055,1.08,.055);
     put(dark,x-5,5.05,0,.095,.08,8.55);
@@ -156,6 +158,7 @@ export function primavera({space,box,mat,stone,cream,white,dark,greenhouse,terra
    put(cream,3.57,4.17,0,.86,.27,12);
    // Three glazed bays with transoms, awning braces and occasional
    // hanging baskets. Shop fronts face inwards from both pavements.
+   doorway(obj,s,front(3.58),0,.907);
    board(cafe,3.58,1.89,0,11.82,3.78,k*Math.PI/2);
    const fabric=stripes[Math.abs(s/12+k)%2];
    if((s/12+k)%3!==0){
@@ -175,6 +178,11 @@ export function primavera({space,box,mat,stone,cream,white,dark,greenhouse,terra
      put(stems,2.91,h*.68+.8,z,.29,.45,1.62,0,0,flowers[Math.abs(z+k)%4]);
     }
     put(cream,3.42,h*.68,z,.92,.16,3.38);
+    for(const side of [-1,1]){
+     put(dark,3.39,h*.68+1,z+side*1.56,.86,.08,.07);
+     put(dark,3.39,h*.68+.51,z+side*1.56,.055,.99,.055);
+     put(cream,3.54,h*.68-.25,z+side*1.21,.59,.37,.22);
+    }
     for(let i=-4;i<=4;i++)put(dark,2.99,h*.68+.51,z+i*.39,.062,1,.05);
     put(dark,2.99,h*.68+1,z,.082,.08,3.41);
    }

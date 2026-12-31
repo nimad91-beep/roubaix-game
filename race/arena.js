@@ -65,6 +65,11 @@ export function arena({ring,at,obj,strip,box,plane,trunk,mat,flags,trackMat,imag
   local(brick,z,101,4.2,13,9.3,8.1);
   local(cream,z,94,5.3,1.34,.58,8.06);
   local(slate,z,101,9.1,14,.62,8.19);
+  for(const y of [2.67,7.03]){
+   local(glass,z,94.41,y,.21,2.08,6.97);
+   local(cream,z,94.21,y-1.11,.64,.17,7.32);
+   for(let j=-2;j<=2;j++)local(cream,z+j*1.73,94.31,y,.44,2.11,.14);
+  }
  }
 
  // Looking down the avenue, the first turn has a clear backdrop.
@@ -81,6 +86,7 @@ export function arena({ring,at,obj,strip,box,plane,trunk,mat,flags,trackMat,imag
    const x=l+j*2.39;
    local(cream,-43.45,x,y,1.59,2.25,.18);
    local(glass,-43.31,x,y,1.37,2.07,.15);
+   local(cream,-43.29,x,y-1.12,1.81,.16,.51);
    local(cream,-43.20,x,y,.054,2.08,.054);
    local(cream,-43.20,x,y+.31,1.38,.065,.054);
   }

@@ -20,11 +20,12 @@ export function palazzo(style){
    for(const p of [a,b,c,d])point(...p,pane);
    index.push(n,n+1,n+2,n,n+2,n+3);
   }
-  const X=[0],Y=[0,.417,.609,.741,.935,1];
+  const X=[0],Y=[0,.075,.274,.417,.609,.741,.935,1];
   for(const u of [.199,.5,.801])X.push(u-.127,u-.062,u+.062,u+.127);
   X.push(1);
   function offset(i,j){
-   if(j!==1&&j!==3)return 0;
+   if(j===1)return i===2||i===10?-.026:0;
+   if(j!==3&&j!==5)return 0;
    return [0,.013,-.024,.013][i%4];
   }
   for(let i=0;i<X.length-1;i++)for(let j=0;j<Y.length-1;j++){
@@ -65,7 +66,7 @@ export function glazing(material,air,images){
 
 // Bake the balcony and geraniums into a small set of reusable meshes.
 // Local +X faces the street. Attachments are scaled in metres.
-export function balcony(style){
+export function balcony(style,compact=false){
  const p=[],col=[],indices=[],random=rng(619+style*89);
  const block=new T.BoxGeometry(),bud=new T.IcosahedronGeometry(1,0);
  function add(g,x,y,z,w,h,d,c){
@@ -80,16 +81,16 @@ export function balcony(style){
  add(block,.43,0,0,.98,.14,2.38,0xe6cfab);
  for(const side of [-1,1]){
   add(block,.42,.99,side*1.14,.91,.05,.05,iron);
-  for(let i=1;i<5;i++)add(block,i*.176,.51,side*1.14,.023,.95,.023,iron);
+  for(let i=1;i<5;i+=compact?2:1)add(block,i*.176,.51,side*1.14,.023,.95,.023,iron);
   add(block,.24,-.19,side*.84,.51,.29,.15,0xc2b295);
  }
- for(let i=-8;i<=8;i++)add(block,.88,.51,i*.141,.026,.97,.026,iron);
+ for(let i=-8;i<=8;i+=compact?2:1)add(block,.88,.51,i*.141,.026,.97,.026,iron);
  for(const y of [.22,.88,1])add(block,.88,y,0,.064,.046,2.35,iron);
  const petal=[0xd81c47,0xff658a,0xf5ebca][style];
  for(const z of [-.61,.61]){
   add(block,.98,.91,z,.25,.23,.87,0x964626);
   add(block,.98,1.016,z,.29,.043,.93,0xd78b56);
-  for(let i=0;i<16;i++){
+  for(let i=0;i<(compact?4:16);i++){
    const u=z+(random()-.5)*.88,y=1.1-.48*random()**3,x=1.11+random()*.11;
    add(bud,x,y,u,.119,.13,.106,i%2?0x386832:0x507025);
    add(bud,x+.069,y+.084,u,.073,.075,.082,petal);
@@ -97,6 +98,7 @@ export function balcony(style){
  }
  const g=new T.BufferGeometry();
  g.setAttribute('position',new T.Float32BufferAttribute(p,3));
+ g.userData.architecture=true;
  g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.setIndex(indices);g.computeVertexNormals();
  return g;
 }

@@ -3,7 +3,7 @@ import {label} from './art.js';
 
 // A site's local coordinates are frontage, height and setback. Keep every
 // wall and window in one tangent frame even when the route turns beside it.
-export function monuments({c,box,plane,cone,trunk,mat,brick,glass,slate,cream,black,rail,images}){
+export function monuments({doorway,c,box,plane,cone,trunk,mat,brick,glass,slate,cream,black,rail,images}){
  const red=mat('kiln',0xc37d64,images.wall),tile=mat('clay',0xbd6042,images.roof);
 
  const ivy=mat('ivy',0x446132,images.turf),wine=mat('wine',0x871f24);
@@ -31,7 +31,9 @@ export function monuments({c,box,plane,cone,trunk,mat,brick,glass,slate,cream,bl
    put(glass,z,y,x-.1,w,h,.073);
    put(rail,z,y,x-.15,.058,h,.067);
    put(cream,z,y+.2*h,x-.15,w,.065,.057);
-   put(cream,z,y-h*.53,x-.105,w+.43,.13,.31);
+   put(cream,z,y-h*.5-.07,x-.139,w+.43,.14,.41);
+   put(cream,z,y+h*.5+.06,x-.11,w+.35,.12,.33);
+   for(const a of [-1,1])put(cream,z+a*(w+.111)*.5,y,x-.13,.11,h,.19);
   }
   // Window perpendicular to the street, on a gable end.
   function endWindow(z,y,x,w=1.16,h=1.87){
@@ -40,7 +42,9 @@ export function monuments({c,box,plane,cone,trunk,mat,brick,glass,slate,cream,bl
    put(glass,z+out*.12,y,x,.067,h,w);
    put(cream,z+out*.161,y,x,.06,h,.065);
    put(cream,z+out*.161,y+h*.17,x,.06,.073,w);
-   put(cream,z+out*.139,y-h*.53,x,.26,.146,w+.44);
+   put(cream,z+out*.139,y-h*.5-.07,x,.39,.146,w+.44);
+   put(cream,z+out*.12,y+h*.5+.06,x,.32,.12,w+.31);
+   for(const a of [-1,1])put(cream,z+out*.15,y,x+a*(w+.11)*.5,.16,h,.109);
   }
   function gable(z,y,x,w,depth,h){
    for(let j=0;j<12;j++)put(red,z,y+(j+.5)*h/12,x,w*(1-j/12),h/12+.002,depth);
@@ -71,6 +75,7 @@ export function monuments({c,box,plane,cone,trunk,mat,brick,glass,slate,cream,bl
    windowAt(z,5.02,-.39,1.47,1.46);
    for(let j=0;j<2;j++)windowAt(a*(3.28+j*2.83),1.81,0,1.37,1.88);
   }
+  doorway(obj,d,7.12);
   put(glass,0,1.58,-.16,2.4,3.21,.13);
   for(const a of [-1,1])put(cream,1.3*a,1.13,-.29,.27,2.34,.31);
   for(let i=0;i<13;i++){
@@ -140,7 +145,8 @@ export function monuments({c,box,plane,cone,trunk,mat,brick,glass,slate,cream,bl
   put(cream,0,-.29,-1.92,12.2,.83,4.23);
   for(let i=-2;i<=2;i++){
    windowAt(i*2.34,5.06,0,1.21,1.64);
-   windowAt(i*2.34,1.62,0,1.83,2.63);
+   if(!i)doorway(obj,d,k*8,.125);
+   else windowAt(i*2.34,1.62,0,1.83,2.63);
   }
   text(lettering(name,color),0,3.64,-.25,10.89,.84);
   for(let j=-11;j<=11;j++)put(j%2?wine:cream,j*.49,2.97,-.96,.49,.11,1.82,0,-k*.21);
@@ -183,7 +189,8 @@ export function monuments({c,box,plane,cone,trunk,mat,brick,glass,slate,cream,bl
      for(const a of [-1,1])put(slate,0,8.15,3.56+a*1.78,16,.18,4.54,0,a*.52);
      for(let i=-3;i<=3;i++){
       windowAt(i*2.19,5.44,0,1.07,1.88);
-      windowAt(i*2.19,1.62,0,1.42,2.36);
+      if(!i)doorway(o,s,6.7);
+      else windowAt(i*2.19,1.62,0,1.42,2.36);
      }
      put(cream,0,4.1,-.09,16,.16,.23);
      put(red,-5,9.14,3.62,.65,1.82,.66);
