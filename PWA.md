@@ -20,6 +20,8 @@ On Steam Deck, open Chrome in Desktop Mode, visit the site, and select Handheld 
 
 Use the same Chrome profile for setup and Gaming Mode. Choose a gamepad layout with trackpad mouse support. If Chrome cannot see the controller, grant the Flatpak read access to the Steam virtual controller or map the game's keyboard controls through Steam Input. Verify offline launch before travelling.
 
+To check steering, pause and move the left stick horizontally. The controller number should stay steady and X should move from negative on the left to positive on the right. Small movements inside the 18% dead zone show up in the percentages but do not steer. If buttons register and X stays at zero, check the shortcut’s Steam Input layout under Joysticks. Set Left Joystick Behavior to Joystick and its output to Left Joystick. The D-pad also steers.
+
 ## Build and publish
 
 From the source root with Node 22 or newer, run

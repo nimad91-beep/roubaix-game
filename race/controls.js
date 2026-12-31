@@ -14,7 +14,7 @@ export function read(pad,extra=-1){
 }
 
 export function controller($,screen,disconnect){
- let prev=new Set(),active=null,previousDir='',next=0;
+ let previous=[],prev=new Set(),active=null,previousDir='',next=0;
  let binding=false,extra=-1;
  const key='roubaix-sprint-button';
  try{const saved=localStorage.getItem(key);if(saved!==null)extra=Number(saved)}catch{}
@@ -33,8 +33,25 @@ export function controller($,screen,disconnect){
   const inputs=pads.map(p=>({p,...read(p,extra)}));
   const last=inputs.find(o=>o.p.index===active?.p.index);
   if(active&&!last&&screen()==='race')disconnect();
-  const nextPad=inputs.find(o=>o.sprint&&!last?.sprint)||inputs.find(o=>(o.held.size||o.x||o.y)&&o!==last&&!last?.held.size)||last||inputs[0];
-  if(nextPad?.p.index!==active?.p.index)prev=new Set();
+  // Compare sampled values, since browsers can mutate Gamepad objects in place.
+  // Only new input can take over. Ignore small drift for handoff, while
+  // preserving the full steering range on the active controller.
+  const before=o=>previous.find(old=>old.p.index===o.p.index);
+  const moved=o=>{
+   const old=before(o);
+   return ['x','y'].some(k=>Math.abs(o[k])>=.25&&(!old||Math.abs(old[k])<.25||o[k]*old[k]<0));
+  };
+  const pressed=o=>{
+   const old=before(o);
+   for(const button of o.held)if(!old?.held.has(button))return true;
+   return false;
+  };
+  const nextPad=inputs.length<2?inputs[0]:inputs.find(moved)||inputs.find(pressed)||last||inputs[0];
+  if(nextPad?.p.index!==active?.p.index){
+   prev=nextPad&&before(nextPad)?.held||new Set();
+   previousDir='';
+  }
+  previous=inputs;
   active=nextPad;
   const mode=screen();
   if(mode!=='pause'&&binding)bind(false);
@@ -84,7 +101,8 @@ export function controller($,screen,disconnect){
   }else{
    if(mode==='pause'){
     const status=[...held,x?t('Stick ')+(x<0?'←':'→'):'',y?t('Stick ')+(y<0?'↑':'↓'):''].filter(Boolean).join(' + ');
-    set('padStatus',(p.mapping==='standard'?t('Gamepad connected'):t('Non-standard layout'))+' · '+(status||t('Press a button to test')));
+    const axes=[0,1].map(i=>p.axes[i]==null?'–':Math.round(p.axes[i]*100)+'%');
+    set('padStatus',(p.mapping==='standard'?t('Gamepad connected'):t('Non-standard layout'))+' #'+(p.index+1)+' · X '+axes[0]+' Y '+axes[1]+' · '+(status||t('Press a button to test')));
    }
    const items=Array.from($(mode==='pause'?'overlay':'menu').querySelectorAll('select,input,button')).filter(b=>b.getClientRects().length&&!b.disabled);
    let i=items.indexOf(document.activeElement);

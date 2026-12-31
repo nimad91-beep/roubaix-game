@@ -34,6 +34,35 @@ with sync_playwright() as pw:
   p.wait_for_function("document.querySelector('#menu').hidden || !document.querySelector('#error').hidden", polling=50)
   assert p.locator('#error').is_hidden(),p.inner_text('#error')
   p.evaluate("step();step()")
+ if '--stick' in sys.argv:
+  p.focus('#mode')
+  mode=p.input_value('#mode')
+  p.evaluate('window.deck=navigator.getGamepads()[0];deck.axes[0]=1;step();deck.axes[0]=0;step()')
+  assert p.input_value('#mode')!=mode
+  p.evaluate('deck.axes[1]=1;step();deck.axes[1]=0;step()')
+  assert not p.evaluate("document.activeElement.id==='mode'")
+  p.select_option('#mode','9')
+  p.evaluate("clickId('start')")
+  wait_started()
+  lanes=p.evaluate('''() => {
+   const r=testRace;
+   r.pack=[r.player];r.player.lane=0;
+   deck.buttons[7].pressed=true;
+   function drive(x){deck.axes[0]=x;step();step();return r.player.lane}
+   const right=drive(.8),left=drive(-.8),neutral=drive(0);
+   deck.buttons[15].pressed=true;
+   const digital=drive(0);
+   deck.buttons[15].pressed=false;
+   tap(9);deck.axes[0]=-.8;step();
+   return [right,left,neutral,digital];
+  }''')
+  right,left,neutral,digital=lanes
+  assert right>0 and left<right and abs(left-neutral)<.001 and digital>neutral,(lanes,errors)
+  assert 'X -80%' in p.inner_text('#padStatus'),p.inner_text('#padStatus')
+  assert not errors,errors
+  print('Stick menu navigation, race steering, centering, D-pad and pause diagnostics passed',lanes)
+  b.close()
+  sys.exit(0)
  if '--cup' in sys.argv:
   for index,mode in enumerate(('9','8','4')):
    p.evaluate("clickId('cupSwitch')" if not index else 'void 0')
