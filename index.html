@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Roubaix / The Hell of the North · v36 · Grand Finale</title>
+<title>Roubaix / The Hell of the North · v37 · Specialists</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#111719;color:#fff;font:15px Arial,sans-serif;overflow:hidden;user-select:none;overscroll-behavior:none}
 canvas,#menu,#hud,#overlay{position:fixed;inset:0}canvas{width:100%;height:100%}
@@ -19,7 +19,7 @@ button,select{font:bold 16px Arial;color:white;cursor:pointer;border:none;border
 select{display:block;width:100%;border:1px solid #ffffff36;margin:6px 0 14px}
 option{background:#161c23}button:active,.on{transform:scale(.97);background:#ffdb45;color:#111}
 .primary{width:100%;background:#ffdb45;color:#101619;font-weight:900;padding:16px;display:flex;justify-content:space-between;font-size:18px}
-#ratings{display:flex;gap:14px;font-size:13px;font-weight:600}
+
 #assistLabel{display:flex;align-items:center;gap:9px;text-transform:none;font-size:14px;letter-spacing:0;margin:16px 0;color:white}
 input{width:19px;height:19px;accent-color:#ffdc48;margin:0}
 #caption{position:fixed;bottom:5vh;right:4vw;text-align:right;text-shadow:0 1px 7px black;font-weight:bold}
@@ -241,7 +241,25 @@ button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3
 #menu select:hover{border-color:#9bb0ba}
 #menu .fields{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:16px 22px;align-items:start}
 #menu .fields>div{min-width:0}
-#menu #ratings{font-size:13px;color:#eddfbd;flex-wrap:wrap;gap:4px 14px;margin-top:12px}
+#menu #ratings{grid-column:1/-1;display:grid;align-items:center;grid-template-columns:1fr 3.5fr;gap:22px}
+#riderType{color:var(--accent);font-size:18px;font-weight:800}
+#strength{display:block;color:#b5c8d3;margin-top:3px;font-size:13px}
+#abilities{display:grid;grid-template-columns:repeat(5,1fr);gap:clamp(12px,2vw,34px);color:#e2ecf0;font-size:14px}
+#abilities strong{float:right;color:var(--accent);font-variant-numeric:tabular-nums}
+#abilities>div:after{content:"";display:block;height:6px;margin-top:8px;transform:skewX(-12deg);
+ background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 2px),#101e29 calc(10% - 2px) 10%),linear-gradient(90deg,#ffcb46 var(--score),#395263 var(--score))}
+@media(max-width:1040px){
+ #menu #ratings{grid-template-columns:1fr;gap:10px}
+ #strength{display:inline;margin-left:12px}
+ #abilities{font-size:13px}
+}
+@media(max-width:720px){
+ #menu #ratings{gap:12px}
+ #abilities{grid-template-columns:repeat(3,minmax(0,1fr));font-size:12px}
+ #strength{margin-left:8px;font-size:12px}
+ #riderType{font-size:16px}
+}
+@media(max-width:420px){#abilities{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #menu .fields p,#menu #note,#menuPad{font-size:13px;color:#b7c8cf;line-height:1.45;margin:8px 0 0}
 #menu .toggle,#menu #assistLabel{display:flex;font-size:15px;letter-spacing:0;text-transform:none;color:#f9f4e3;margin:0;gap:10px}
 #menu #tuning{grid-template-columns:repeat(4,1fr)}
@@ -277,7 +295,7 @@ button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3
  #menu .fields,#menu #tuning{grid-template-columns:repeat(2,minmax(0,1fr))}
  #entry>div:first-child,#displayOptions>div:last-child{grid-column:1/-1}
  #menu footer{gap:12px}#menu footer>div{max-width:none;order:3}#menu #start,#menu #continue{width:100%}
- #menu #ratings{font-size:11px;gap:4px 8px}
+
  #menu #menuPad{display:none}
 }
 </style>
@@ -371,7 +389,11 @@ button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3
 <button aria-controls="displayOptions" aria-pressed="false">Graphics</button>
 </nav>
 <div class="fields" id="entry">
-<div><label for="mode">Choose your race</label><select id="mode"></select></div><div><label for="team">Team</label><select id="team"></select></div><div><label for="rider">Rider</label><select id="rider"></select><div id="ratings"></div></div>
+<div><label for="mode">Choose your race</label><select id="mode"></select></div><div><label for="team">Team</label><select id="team"></select></div><div><label for="rider">Rider</label><select id="rider"></select></div>
+<div id="ratings" aria-live="polite" aria-atomic="true">
+ <div><strong id="riderType"></strong><span id="strength"></span></div>
+ <div id="abilities"></div>
+</div>
 </div>
 <div class="fields" id="tuning" hidden>
 <div><label for="difficulty">Difficulty</label>
@@ -381,10 +403,11 @@ button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3
 <div class="toggles"><label id="assistLabel"><input type="checkbox" id="assist" checked> Help me pedal and follow wheels</label><label class="toggle"><input id="failures" type="checkbox"> Mechanical failures</label><label class="toggle"><input id="sound" type="checkbox" checked> Race sound</label></div>
 </div>
 <div class="fields" id="displayOptions" hidden>
-<div><label for="quality">Graphics</label><select id="quality"><option value="extreme">Desktop Extreme</option><option value="ultra">Desktop Ultra</option><option value="full">Full detail</option><option value="plus">Handheld + shadows</option><option value="deck">Handheld</option></select></div>
+<div><label for="quality">Graphics</label><select id="quality"><option value="extreme">Desktop Extreme</option><option value="ultra">Desktop Ultra</option><option value="full">Full detail</option><option value="plus">Handheld + shadows</option><option value="deck">Handheld</option><option value="compat">Compatibility (Xbox)</option></select></div>
 <div><label for="resolution">Resolution</label>
 <select id="resolution"><option value="0">Auto · by preset</option><option value="540">540p</option><option value="720">720p</option><option value="800">800p</option><option value="900">900p</option><option value="1080">1080p</option><option value="1440">1440p</option><option value="2160">2160p</option></select>
-<p>The picture scales to fit your screen. Menus stay sharp.</p></div>
+<p id="scaleNote">The picture scales to fit your screen. Menus stay sharp.</p>
+<p id="compatNote" hidden>Up to 720p without shadows or post-processing.</p></div>
 <div id="appMenu"><label for="textures">Textures</label><button id="textures"></button></div>
 </div>
 <footer><div><p id="note">Loading the course…</p><div id="menuPad">D-pad ↑ ↓ to move · ← → to change · A to select · Menu to start</div></div>
@@ -470,13 +493,14 @@ async function setupRoubaix(pack, size) {
 
   let prompt, hd = false, downloading = false, failed = false, ready = false, update = false;
   function refresh() {
+    const direct = quality.value === 'compat';
     const t = (en, da) => document.querySelector('#language').value === 'da' ? da : en;
     status.textContent = update ? t('Update ready · close all Roubaix windows','Opdatering klar · luk alle Roubaix-vinduer')
       : failed ? t('Download failed · retry online','Download mislykkedes · prøv igen online')
-      : (hd ? 'HD' : 'Portable') + '  ·  ' + (ready ? t('Ready offline','Klar offline') : t('Online play','Onlinespil'));
-    textures.textContent = downloading ? t('Downloading…','Henter…') :
+      : (hd && !direct ? 'HD' : 'Portable') + '  ·  ' + (ready ? t('Ready offline','Klar offline') : t('Online play','Onlinespil'));
+    textures.textContent = direct ? 'Portable' : downloading ? t('Downloading…','Henter…') :
       hd ? t('Use Portable','Brug Portable') : t('Use HD','Brug HD') + ' · ' + size + ' MB';
-    textures.disabled = downloading;
+    textures.disabled = direct || downloading;
     install.textContent = t('Install','Installer');
     install.hidden = !prompt;
   }
@@ -490,6 +514,8 @@ async function setupRoubaix(pack, size) {
     prompt = null;
     refresh();
   };
+  quality.addEventListener('input', refresh);
+  quality.addEventListener('change', refresh);
   document.querySelector('#language').addEventListener('change', refresh);
   refresh();
   if (!('serviceWorker' in navigator) || !('caches' in window)) {
