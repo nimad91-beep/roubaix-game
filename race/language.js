@@ -99,7 +99,7 @@ export function languages(select,refresh){
  const camera=document.getElementById('camera'),title=camera.title;
  function apply(){
   document.documentElement.lang=language;
-  document.title=t('Roubaix / The Hell of the North')+' · v37 · Specialists';
+  document.title=t('Roubaix / The Hell of the North')+' · v38 · Race Intelligence';
   camera.title=t(title);
   for(const [node,key,original] of nodes)node.data=language==='da'?original.replace(original.trim(),t(key)):original;
  }

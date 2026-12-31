@@ -11,6 +11,15 @@ export function order(race){
  d.helper=null;d.next=0;
 }
 const available=r=>!r.done&&r.energy>22&&r.kickLeft>14;
+// Evaluate the opportunity at the front. A late solo move is especially
+// valuable for a classics rider facing a faster finisher.
+export function opportunity(r,sector,m,uphill,left){
+ const cobbled=sector?.stars>=3;
+ const fit=uphill?ascentRating(r,sector,m):cobbled?r.stones:r.stamina;
+ const bonus=uphill?(r.type==='Puncheur'&&m-sector?.start<900?3:r.type==='Climber'?2:0)
+  :cobbled&&r.type==='Classics'?4:left<3500&&r.type==='Classics'?3:r.type==='Rouleur'?2:0;
+ return fit*(uphill||cobbled?2:1)+r.stamina+bonus-.45*r.kick+.035*(r.energy+r.kickLeft);
+}
 export function plan(race){
  const {strategy:d,time:t,pack,course:c,player:p}=race;
  if(t<d.next)return;
@@ -34,16 +43,16 @@ export function plan(race){
  if(d.move&&(d.move.until<t||left<320||!rivals.some(r=>r.bib===d.move.bib)))d.move=null;
  const clearOfGate=front.m<c.event.track-150||front.m>c.event.track+15;
  if(clearOfGate&&left>535&&!n&&!d.move&&t>=d.launch){
-  const pool=rivals.filter(r=>front.x-r.x<9&&ready(r));
-  const fit=r=>uphill?ascentRating(r,terrain,front.m):terrain?.stars?r.stones:r.stamina;
-  const score=r=>r.stamina+(.6+(hard?1:0))*fit(r)-.62*r.kick
-   +3*Math.sin(r.bib*41+d.attacks*3.7+d.seed)-.45*(front.x-r.x);
+  const pool=rivals.filter(r=>front.x-r.x<9&&ready(r)&&r.type!=='Sprinter');
+  const score=r=>opportunity(r,terrain,front.m,uphill,left)
+   +2*Math.sin(r.bib*41+d.attacks*3.7+d.seed)-.45*(front.x-r.x)
+   -(d.lastAttacker===r.bib?5:0);
   pool.sort((a,b)=>score(b)-score(a));
   const first=pool[0];
   if(first){
    const mark=pool.find(r=>r.team!==first.team&&Math.abs(r.x-first.x)<6);
    d.move={bib:first.bib,mark:mark?.bib,start:t,until:t+(c.event.italy&&hard&&first.climb>=9?10:7.5)};
-   d.attacks++;d.launch=t+(hard?32:47)+first.bib%11;
+   d.lastAttacker=first.bib;d.attacks++;d.launch=t+(hard?32:47)+first.bib%11;
   }else d.launch=t+3;
  }
  if(d.move){
@@ -73,7 +82,7 @@ export function plan(race){
    pull.job='pull';pull.drive=long?(n===1?.018:.043):.084;
    for(const r of escape)if(r!==pull&&r.x>pull.x)r.drive=-.034;
   }
-  const chasers=active.slice(n,n+22).filter(r=>r.team!==p.team&&!represented.has(r.team)&&available(r)&&!r.job);
+  const chasers=active.slice(n,n+22).filter(r=>r.team!==p.team&&!represented.has(r.team)&&r.type!=='Sprinter'&&r.repair<=t&&available(r)&&!r.job);
   chasers.sort((a,b)=>(c.event.italy?2*(a.kick-b.kick):0)+(b.x-a.x)+2*(b.stamina-a.stamina)+(a.kick-b.kick));
   for(const r of chasers.slice(0,gap>16?4:2)){
    r.job='chase';r.drive=Math.min(.158,.048+gap*.003+(left<900?.04:0));
@@ -123,6 +132,9 @@ export function plan(race){
  }
 }
 export function accelerate(r,left){
+ // Pure sprinters delay their launch when boxed into a sheltered bunch.
+ if(r.type==='Sprinter'&&r.job!=='send'&&r.job!=='lead'&&r.job!=='pilot')
+  return left<(r.sprint?235:175+(r.kick-8)*9+(r.bib%5)*3);
  if(left<128+r.kick*8+(r.bib%7-3)*6&&r.job!=='lead')return true;
  if(r.job==='send')return r.kickLeft>(r.sprint?24:80);
  return (r.job==='attack'||r.job==='cover')&&r.kickLeft>12;

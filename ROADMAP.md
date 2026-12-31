@@ -1,3 +1,15 @@
+# Spring Classics development plan
+
+Each release builds on its predecessor. Keep a playable Portable HTML per version and package Desktop and Pages at the end. Keep the published game on v37 during playtesting.
+
+| Version | Change | Acceptance check |
+| --- | --- | --- |
+| 38 Race Intelligence | Select attacks by specialty, terrain and energy. Keep finishers fresh. | Compare attack choices on hills, cobbles and flat run-ins. Exercise team orders. |
+| 39 Race Day | Vary daily form and accumulate fatigue under heavy efforts. | Check equal treatment, limits, recovery and save continuity. |
+| 40 Peloton | Distinguish splits from small breaks and organise bridging. | Force a split, close the gap and check for stale orders. |
+| 41 Spring Classics | Score Sanremo, Flanders and Roubaix in order, with persistent standings. | Complete a series, reload between races and check single races stay independent. |
+| 42 Performance | Reduce unnecessary work on handheld and compatibility presets. | Count skipped work and verify the packaged menu, race startup and offline assets. Measure hardware frame rates separately. |
+
 # Roubaix • The road from v30
 
 The aim is cinematic light, convincing materials and a living roadside. Keep the race readable at speed. The v31–36 releases are covered in [Peloton](PELOTON.md), [Faces](FACES.md) and [Grand Finale](FINALE.md).

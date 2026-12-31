@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {opportunity,accelerate} from '../race/tactics.js';
+import {specialty} from '../race/specialties.js';
+const rider=name=>({...specialty(name),energy:90,kickLeft:90,bib:1});
+const [climber,classics,sprinter]=['Tadej Pogačar','Mads Pedersen','Jasper Philipsen'].map(rider);
+const climb=r=>opportunity(r,{hill:true,start:0},2500,true,5000);
+const pave=r=>opportunity(r,{stars:5},0,false,3000);
+assert(climb(climber)>climb(classics)&&climb(classics)>climb(sprinter));
+assert(pave(classics)>pave(climber));
+assert(!accelerate(sprinter,220)&&accelerate(sprinter,160));
+assert(climb({...climber,energy:40})<climb(climber));
