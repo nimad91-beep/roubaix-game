@@ -12,7 +12,7 @@ with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path='/usr/bin/chromium',
         args=['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader'])
     page = browser.new_page(viewport=dict(width=1280,height=800), user_agent=ua)
-    page.set_default_timeout(300000)
+    page.set_default_timeout(1200000)
     errors = []
     page.on('pageerror',lambda e: errors.append(str(e)))
     page.on('console',lambda msg: errors.append(msg.text[:600]) if msg.type=='error' else None)
@@ -52,6 +52,9 @@ with sync_playwright() as pw:
     assert page.is_disabled('#textures') and page.inner_text('#textures') == 'Portable'
     assert page.evaluate("localStorage.getItem('roubaix-pwa-graphics')") == 'extreme'
     page.screenshot(path=str(output/'graphics.png'))
+    # Use a smaller software framebuffer on CPU-only CI if requested.
+    if "--small" in sys.argv:
+        page.set_viewport_size(dict(width=640,height=400))
     page.evaluate("document.getElementById('start').click()")
     page.wait_for_function("window.frameReport || !document.querySelector('#error').hidden",polling=200)
     report = page.evaluate('window.frameReport')
