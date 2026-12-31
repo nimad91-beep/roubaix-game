@@ -1,3 +1,4 @@
+import {dayLoad} from './form.js';
 import {ascentRating} from './specialties.js';
 import {cadence} from "./transmission.js";
 import {sanremo,coast,cipressa,foot,bendSpeed} from './poggio.js';
@@ -163,7 +164,7 @@ export class Race{
    // gradually when the start is already on a narrow sector.
    const spacing=Math.min(sprint?1.24:1.32,(c.event.width(c.metres(x))-.88)/(lanes-1));
    const lane=file*spacing+.06*Math.sin(i*81)+.07*Math.sin(.82*row);
-   return {...r,kit:{width:30+2*(r.bib%3),pressure:3.5+.5*(r.bib%3)},strain:0,repair:0,exposure:0,faults:0,x,before:x,m:c.metres(x),lane,v:11.5,energy:100,kickLeft:100,draft:0,wind:0,rough:0,pedalling:false};
+   return {...r,kit:{width:30+2*(r.bib%3),pressure:3.5+.5*(r.bib%3)},form:0,load:0,strain:0,repair:0,exposure:0,faults:0,x,before:x,m:c.metres(x),lane,v:11.5,energy:100,kickLeft:100,draft:0,wind:0,rough:0,pedalling:false};
   });
   this.player=this.pack[place];this.player.gels=1;this.player.ready=0;this.place=place+1;
  }
@@ -285,7 +286,8 @@ export class Race{
    r.strain=fatigue(r.strain,dt,r.sprint,effort,draft,road.rough,r.stamina);
    const coastRide=c.event.italy&&c.start<foot;
    // Endurance matters more on a climb than on a sheltered flat road.
-   const base=13.35-(10-r.stamina)*(coastRide?.11:.22)+(me&&auto?(coastRide?.055:.28):0);
+   r.load=dayLoad(r,dt,effort,draft);
+   const base=13.35+.065*r.form-.33*r.load-(10-r.stamina)*(coastRide?.11:.22)+(me&&auto?(coastRide?.055:.28):0);
    const terrainDrag=stars*(.94-.045*r.stones)-road.gain+.009*cross*cross*(1-draft);
    const gravity=c.event.italy&&hill>0?63:48;
    let speed=base*effort**.52+draft*.56-terrainDrag-hill*gravity;
@@ -365,7 +367,7 @@ export class Race{
    const pace=hill>0?Math.max(2.4,(base-terrainDrag-hill*gravity)*climbFactor):flat;
    const load=hill>0?Math.min(r.v/pace,1.12):r.v/pace;
    const energyRate=!pedal?1.8:r.sprint?-1.25:(coastRide?.14:.12)+shelterRate*.19-Math.max(0,r.drive)*(coastRide?.8:2.1)-cost*load**3*(coastRide?.76:1);
-   const sprintRate=r.sprint?-9.2+(.18*r.kick):sprint?0:(1.6+draft*3)*(1-.64*r.strain);
+   const sprintRate=r.sprint?-9.2+(.18*r.kick):sprint?0:(1.6+draft*3)*(1-.64*r.strain)*(1-.18*r.load);
    // Keep both meters on a 0–100 scale. Ease losses only, so a
    // positive recovery rate, a coast and all rival efforts stay unchanged.
    const drainFactor=me&&this.difficulty==='easy' ? .85 : 1;

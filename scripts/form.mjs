@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {raceForm,dayLoad} from '../race/form.js';
+const values=Array.from({length:175},(_,i)=>raceForm(2,i));
+assert.equal(new Set(values).size,5);
+assert.equal(values[123],raceForm(2,123));
+assert.notEqual(values[123],raceForm(5,123));
+const r={load:0,sprint:true};
+r.load=dayLoad(r,10,1.7,0);
+assert(r.load>0&&dayLoad(r,300,1.7,0)===1);
+r.sprint=false;
+assert(dayLoad(r,20,1,.8)<r.load);
+assert.equal(dayLoad(r,100,0,0),0);
