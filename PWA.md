@@ -1,4 +1,4 @@
-# Roubaix v42 for GitHub Pages
+# Roubaix v43 for GitHub Pages
 
 Open the published game once while online. Wait for **Ready offline** at the bottom of the race menu. On desktop Chrome or Edge, choose **Install** when offered, or install from the browser menu. Browser support varies. Use a regular profile with hardware acceleration, WebGL 2 and site storage enabled.
 
@@ -41,3 +41,9 @@ python scripts/xbox-ui.py http://127.0.0.1:8111/pages/ builds/xbox
 For release, copy the contents of builds/pages/ (including .nojekyll and desktop/) to the root of the gh-pages branch. Keep index.html, sw.js and the assets together in one commit. Use the existing GitHub Pages branch deployment. The standalone HTML build commands in FINALE.md still work. The PWA replaces the older Pages packaging step. Opening index.html via file URLs cannot install the app.
 
 Each build pins the HTML, JavaScript modules, manifest and icons by digest. An update waits for all game windows to close. When the menu announces an update, save your race, close all tabs and installed app windows, then reopen. A missing or changed HD pack falls back to Portable. Select Use HD to fetch missing maps. The worker only serves this app's named files within its directory.
+
+## Graphics Lab
+
+In Graphics, choose a resolution ceiling and a target of 30, 40 or 60 FPS. Fixed resolution is the default. Dynamic resolution scales the scene down to 60% per axis and recovers slowly when frame times settle. The dashboard shows recent FPS, frame time, P95, scene submissions, textures and approximate streamed geometry memory. These soft budgets exclude shared assets, textures and driver memory. Xbox keeps shadows and reflections off.
+
+Run `node scripts/graphics.mjs` for controller and visibility checks and `node scripts/benchmark.mjs deck` for the six CPU scenery samples. Actual frame rates must be measured on the device.

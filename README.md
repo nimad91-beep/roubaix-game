@@ -1,4 +1,4 @@
-# Roubaix · v42 Performance
+# Roubaix · v43 Graphics Lab
 
 Choose **Spring Classics** in the Race tab to enter the team championship. Pick one of 21 teams and select a rider for each round. The schedule is the Poggio finale, Flanders full express and Roubaix full express. **Single race** leaves championship progress intact. Return to the championship to continue. Progress is local to this browser and site.
 
@@ -22,7 +22,7 @@ Start with one gel. You get an extra gel at each 25 km of route distance ridden 
 
 Easy reduces player energy and sprint losses by 15% relative to Medium, up from 10%. Gels still restore up to 45 sprint points on Easy and 40 on Medium. Recovery rates and rival difficulty modifiers are unchanged.
 
-## Build and test v42
+## Build and test v43
 
 Use Node 22 or newer and the dependencies in [PWA.md](PWA.md). For standalone HTML builds and checks, run
 
@@ -33,7 +33,7 @@ node scripts/hd-test.mjs
 node scripts/gel.mjs
 node scripts/difficulty.mjs
 node scripts/specialties.mjs
-python scripts/difficulty-ui.py builds/Roubaix-42-Portable.html
+python scripts/difficulty-ui.py builds/Roubaix-43-Portable.html
 ```
 
 See [PWA.md](PWA.md) for the installable build, caching and GitHub Pages checks. Earlier versions follow.

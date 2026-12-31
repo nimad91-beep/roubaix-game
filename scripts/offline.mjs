@@ -6,7 +6,7 @@ import {basename,dirname} from 'node:path';
 const portable=process.argv.includes('--portable'),variant=portable?'Portable':'Desktop';
 const pages=process.argv.includes('--pages');
 if(pages&&(portable||!process.argv.slice(2).some(a=>!a.startsWith('--'))))throw Error('Use --pages with a dedicated output path');
-const destination=process.argv.slice(2).find(a=>!a.startsWith('--'))||'builds/Roubaix-42-'+variant+'.html';
+const destination=process.argv.slice(2).find(a=>!a.startsWith('--'))||'builds/Roubaix-43-'+variant+'.html';
 const [html,license]=await Promise.all(['index.html','node_modules/three/LICENSE'].map(f=>readFile(f,'utf8')));
 const folder='race/desktop/';
 const assets=new Set((await readdir(folder)).filter(f=>f.endsWith('.webp')).map(f=>basename(f,'.webp')));

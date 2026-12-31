@@ -1,3 +1,5 @@
+import {wall,visibility} from './visibility.js';
+import {streamPlan,sectionBytes} from './performance.js';
 import {makeDoorway} from './doorway.js';
 import {monuments} from './monuments.js';
 import {flandersFlag} from './barrier.js';
@@ -273,11 +275,15 @@ export function landscape(scene,c,renderer,extreme=false){
   const stadium=key==='oval',n=stadium?7811:key;
   const begin=stadium?ring:n*40,end=stadium?ring:Math.min(begin+40,ring);
   const r=rng(n+895),group=new T.Group(),batches=new Map(),ribbons=new Map();
+  group.userData.walls=[];
   function obj(geo,m,s,l,h,w,height,depth=1,angle=0,tilt=0,pitch=0,along=0){
    const {pos,a}=at(s,l,h),key=geo.id+'_'+m.id;
    if(along){pos.x+=along*Math.sin(a);pos.z+=along*Math.cos(a)}
    if(!batches.has(key))batches.set(key,{geo,m,ms:[]});
-   batches.get(key).ms.push(new T.Matrix4().compose(pos,new T.Quaternion().setFromEuler(new T.Euler(pitch,a+angle,tilt,'YXZ')),new V(w,height,depth)));
+   const rotation=new T.Quaternion().setFromEuler(new T.Euler(pitch,a+angle,tilt,'YXZ'));
+   if(geo.userData.solidBlock||geo===box&&w>=6&&height>4&&depth===7.94)
+    group.userData.walls.push(wall(pos,rotation,height,depth));
+   batches.get(key).ms.push(new T.Matrix4().compose(pos,rotation,new V(w,height,depth)));
   }
   const plants=rng(113*n+251),flora=plant(n,site),habitat=rng(n*709+815);
   const variants=rng(n*3187+9819);
@@ -445,7 +451,7 @@ export function landscape(scene,c,renderer,extreme=false){
   }
   function paving(s,t,a,b,stone){
    if(!ribbons.has(stone))ribbons.set(stone,{vertices:0,triangles:0,bands:[],edges:[]});
-   reliefBand(ribbons.get(stone),at((s+t)*.5).pos,s,t,a,b);
+   reliefBand(ribbons.get(stone),at((s+t)*.5).pos,s,t,a,b,rowsPerMetre);
   }
   function arch(s,title,w){
    // In express races the final cobbled sector may flare from 4.5 to
@@ -975,14 +981,47 @@ export function landscape(scene,c,renderer,extreme=false){
  // Construct the next 40 m while it is still outside the visible range.
  // A restart, jump or orbit can still request a section synchronously.
  // Never display half a road, and do not depend on idle callbacks firing.
- const ahead=8,materials=new Set();
- let pending;
+ const materials=new Set(),sight=visibility(),stats={bytes:0,ahead:8,hidden:0};
+ let rowsPerMetre=22,ahead=8,slice=1.4,pending,details={},station,scheduled,closed=false,range;
+ function stream(budget,pressure,speed,fog,options,s,time){
+  details=options;rowsPerMetre=budget.rows;
+  const n=Math.floor(s/40);
+  const plan=streamPlan(budget,stats.bytes+(pending?.bytes||0),pressure,speed,fog,station==null?0:ahead);
+  slice=plan.slice;
+  // Fade the horizon before retiring a section. Only grow when the
+  // next one has finished building, avoiding a double build at a boundary.
+  const limit=k=>k===8?312:k*40-24;
+  if(station==null)ahead=plan.ahead;
+  const dt=Math.max(0,Math.min(.25,time-(stats.time??time)));
+  stats.time=time;
+  if(plan.ahead>ahead&&pending?.key===n+ahead+1&&pending.result?.done&&!pending.warm?.length
+    &&range>=limit(ahead))ahead++;
+  const target=limit(Math.min(ahead,plan.ahead));
+  range=range==null?target:range+Math.max(-dt*30,Math.min(dt*26,target-range));
+  if(plan.ahead<ahead&&range<=target&&station!==n)ahead--;
+  station=n;stats.ahead=ahead;
+  return range;
+ }
+ function close(){
+  closed=true;
+  if(scheduled!=null)globalThis.cancelIdleCallback?.(scheduled);
+ }
+ function warm(job){
+  if(!job.warm?.length||scheduled!=null)return;
+  if(!globalThis.requestIdleCallback){job.warm.shift()();return}
+  scheduled=requestIdleCallback(()=>{
+   scheduled=null;
+   if(!closed&&pending===job)job.warm.shift()?.();
+  },{timeout:120});
+ }
  function make(key){
   const job=pending?.key===key?pending:{iterator:build(key)};
   if(job===pending)pending=null;
   while(!job.result?.done)job.result=job.iterator.next();
   const group=job.result.value;
   for(const mesh of group.children)materials.add(mesh.material);
+  group.userData.bytes=sectionBytes(group);
+  stats.bytes+=group.userData.bytes;
   scene.add(group);chunks.set(key,group);
  }
  function prepare(key,cam){
@@ -991,13 +1030,14 @@ export function landscape(scene,c,renderer,extreme=false){
   if(pending.result?.done){
    // The decoded maps are shared. Upload one new map or compile one
    // new material at a time before its section joins the live scene.
-   pending.warm?.shift()?.();
+   warm(pending);
    return;
   }
   const start=performance.now();
   do{
    pending.result=pending.iterator.next();
-  }while(!pending.result.done&&performance.now()-start<1.4);
+  }while(!pending.result.done&&performance.now()-start<slice);
+  if(pending.result.done)pending.bytes=sectionBytes(pending.result.value);
   if(pending.result.done&&renderer){
    const queue=pending.warm=[];
    for(const mesh of pending.result.value.children){
@@ -1007,14 +1047,20 @@ export function landscape(scene,c,renderer,extreme=false){
     for(const map of [material.map,material.normalMap,material.displacementMap]){
      if(map)queue.push(()=>renderer.initTexture(map));
     }
-    queue.push(()=>renderer.compile(mesh,cam,scene));
+    queue.push(()=>{
+     // Three uses KHR_parallel_shader_compile when present. Do not
+     // await completion on the render path. Normal rendering is the fallback.
+     if(renderer.compileAsync&&renderer.extensions?.has('KHR_parallel_shader_compile'))
+      renderer.compileAsync(mesh,cam,scene).catch(()=>materials.delete(material));
+     else renderer.compile(mesh,cam,scene);
+    });
    }
   }
  }
- const frustum=new T.Frustum(),vp=new T.Matrix4();
+
  function update(s,cam,aerial=false,shadows=true,reverse=false,pack){
   cam.updateMatrixWorld();
-  frustum.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
+
   sky.position.copy(cam.position);if(tiles){boats(cam.position);tiles(cam.position);air.landAxis.value.copy(inlandAxis(at,s))}
   const n=Math.floor(s/40);
   // Keep the low sun's up-light casters even after the rider has passed.
@@ -1028,12 +1074,14 @@ export function landscape(scene,c,renderer,extreme=false){
   }
   for(let j=first;j<=n+ahead&&j*40<ring;j++)if(!chunks.has(j))make(j);
   prepare(n+ahead+1,cam);
+  const frustum=sight.begin(cam,chunks);
+  const sparse=details.vegetation==='low'||(details.battery&&details.vegetation==='auto');
   for(const [j,g] of chunks){
    if(j==='oval')continue;
    const distance=j*40-s;
    for(const mesh of g.children){
     if(mesh.userData.grass){
-     mesh.userData.grass(cam.position,frustum);
+     mesh.userData.grass(cam.position,frustum,sparse,sight);
      continue;
     }
     if(mesh.userData.relief){
@@ -1048,14 +1096,15 @@ export function landscape(scene,c,renderer,extreme=false){
     if(src.userData.architecture)mesh.visible=Math.abs(distance)<(air.compact.value?110:155);
     if(src===panel)mesh.geometry=distance>(mesh.geometry===panel?37:30)?distantPanel:panel;
     // Bare branches cast well past the visible crown at low sun.
-    if(src===branch)mesh.visible=distance<90||(shadows&&mesh.castShadow);
-    if(src===rubble||src===rape)mesh.visible=distance<90;
+    if(src===branch)mesh.visible=distance<(sparse?45:90)||(shadows&&mesh.castShadow);
+    if(src===rubble||src===rape)mesh.visible=distance<(sparse?54:90);
    }
   }
   flags.position.value.copy(at(s).pos);
-  const audience=animateFans(chunks,s,cam,pack);
+  const audience=animateFans(chunks,s,cam,pack,details,sight,shadows);
+  stats.hidden=sight.hidden;stats.staged=pending?.bytes||0;
   for(const [j,g] of chunks)if(j!=='oval'&&!(venue&&j*40>=ring-120)&&(j<first||j>n+ahead)){
-   scene.remove(g);
+   stats.bytes-=g.userData.bytes;scene.remove(g);
    for(const o of g.children){
     if(o.isInstancedMesh)o.dispose();
     if(!o.isInstancedMesh||o.userData.ownGeometry)o.geometry.dispose();
@@ -1064,5 +1113,5 @@ export function landscape(scene,c,renderer,extreme=false){
   }
   return audience;
  }
- return {update,at,highEye,images,materials,climate:air,cards:[stand,...boughs,blade,grass]};
+ return {update,stream,close,stats,at,highEye,images,materials,climate:air,cards:[stand,...boughs,blade,grass]};
 }

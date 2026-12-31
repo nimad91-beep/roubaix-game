@@ -1,3 +1,5 @@
+import {frameController,profile} from './performance.js';
+import {t} from './language.js';
 import {compatibilityScale} from './compatibility.js';
 import {upload} from './uploads.js';
 import {expression} from './portraits.js';
@@ -75,6 +77,8 @@ function bunch(scene,world,course){
   for(const b of shorts.values())b.visible=false;
   chains.reset();dust.reset();pack.reset();
   const compact=race.compatibility||(race.handheld&&!photo);
+  const detail=race.graphics?.riderDetail;
+  const reduced=detail==='low'||(detail!=='high'&&compact);
   let wakes=0;
   for(const r of race.pack){
    const gap=r.x-race.player.x,d=Math.abs(gap);
@@ -109,13 +113,13 @@ function bunch(scene,world,course){
    const contactRoll=-Math.atan(bank)-roll;
    model.group.updateMatrix();
    if(mirror&&d<(compact?29:44))pack.reflect(r,model.group.matrix,angle);
-   if(r!==race.player && (wide||(!photo&&!reverse&&gap< -9)||d>(compact?4:photo?11:race.ultra?12:8))){
-    pack.add(r,model.group.matrix,angle,d>(compact?15:30),contactRoll);
+   if(r!==race.player && (wide||(!photo&&!reverse&&gap< -9)||d>(reduced?4:photo?11:race.ultra?12:8))){
+    pack.add(r,model.group.matrix,angle,d>(reduced?15:30),contactRoll);
     continue;
    }
    for(const footprint of footprints)footprint.rotation.set(-Math.PI/2,0,contactRoll,'ZXY');
    model.update(angle,r.v,r.x,r.sprint,r.bib%13,r.stand,r.fatigue,r.gear,r.hub,race.time,turn,salute(race,r),r.pedalling);
-   if(r===race.player||!compact)chains.add(model.group.matrix,angle,r.gear);
+   if(r===race.player||!reduced)chains.add(model.group.matrix,angle,r.gear);
    model.group.updateMatrixWorld(true);
    {
     const plate=number(r,r===race.player,race.ultra);plate.visible=true;
@@ -164,6 +168,9 @@ export function display(canvas,labels){
  const renderer=new T.WebGLRenderer({canvas,antialias:!direct,powerPreference:'high-performance'});
  if(!direct)renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.55));
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+ renderer.info.autoReset=false;
+ const panel=document.getElementById('performance');
+ let timing=frameController();
  let expose,reflect;
  let lastRace,lastView;
  const follow=director();
@@ -178,9 +185,10 @@ export function display(canvas,labels){
  resize();addEventListener('resize',resize);
  let scene,world,draw,traffic,celebrate,sun,course,light;
  let extreme=false;
- function setup(c,quality){
+ function setup(c,quality,shadows){
   extreme=!!quality;
   if(scene){
+   world.close();
    const garbage=new Set(Object.values(world.images));
    function retire(material){
     if(garbage.has(material))return;
@@ -203,26 +211,36 @@ export function display(canvas,labels){
   for(const light of scene.children)if(light.isLight)light.layers.enable(1);
   shadowVolume(sun);
   world=landscape(scene,c,renderer,extreme);
-  if(extreme)world.nearSun=cascades(scene,sun,renderer.capabilities.maxTextureSize);
+  if(extreme&&shadows!=='off'&&shadows!=='low')world.nearSun=cascades(scene,sun,renderer.capabilities.maxTextureSize);
   light=atmosphere(scene,world,hemi,sun);draw=bunch(scene,world,c);traffic=convoy(scene,world.at,c);celebrate=celebration(scene,world,c);
   if(extreme)scene.traverse(o=>{
    if(o.material?.isMeshStandardMaterial)sunlight(o.material,world.climate,world.images);
   });
  }
  function render(race,view=0){
+  renderer.info.reset();
+  const options=race.graphics||{};
+  const budget=options.profile||profile(race.compatibility?'compat':race.handheld?'deck':'desktop');
+  const photo=typeof view==='object',target=+options.targetFPS||budget.fps;
+  if(course!==race.course)timing=frameController();
+  const sample=!photo&&view!==-1?timing.sample(performance.now(),target,+options.targetFPS>0):null;
   lastRace=race;lastView=view;
   const compact=race.compatibility||(race.handheld&&typeof view!=='object');
   // Render desktop pixels at native resolution, including 4K on high-DPI displays.
   // Set the internal buffer height, keeping the browser's aspect and native HUD.
   const limit=renderer.capabilities.maxTextureSize/Math.max(innerWidth,innerHeight);
-  const ratio=race.compatibility?Math.min(limit,compatibilityScale(innerWidth,innerHeight,race.resolution)):
-   race.resolution?Math.min(limit,race.resolution/innerHeight):compact?Math.min(.83,1080/innerWidth):race.ultra?
+  const ceiling=race.compatibility?Math.min(limit,compatibilityScale(innerWidth,innerHeight,race.resolution)):
+   race.resolution?Math.min(limit,race.resolution/innerHeight):options.battery?Math.min(1,640/innerHeight):compact?Math.min(.83,1080/innerWidth):race.ultra?
    Math.min(window.devicePixelRatio,Math.max(1,4096/Math.max(innerWidth,innerHeight))):Math.min(window.devicePixelRatio,1.55);
+  const ratio=Math.min(ceiling,Math.sqrt(budget.pixels/(innerWidth*innerHeight)),limit)*(photo?1:timing.scale);
   if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);
-  if(course!==race.course||extreme!==!!race.extreme)setup(race.course,race.extreme);
+  if(course!==race.course||extreme!==!!race.extreme)setup(race.course,race.extreme,options.shadowLevel);
   sun.shadow.radius=extreme?2.1:1;
-  if(extreme)renderer.shadowMap.enabled=sun.castShadow=true;
-  else shadowQuality(renderer,sun,!compact||!!race.shadows,compact,race.ultra);
+  const shadows=options.shadowLevel;
+  if(world.nearSun)renderer.shadowMap.enabled=sun.castShadow=true;
+  else shadowQuality(renderer,sun,!race.compatibility&&shadows!=='off'&&
+   (shadows==='high'||shadows==='low'||!compact||!!race.shadows),
+   shadows==='low'||(compact&&shadows!=='high'),race.ultra);
   world.climate.compact.value=compact?1:0;
   const underpass=course.event.italy&&race.player.m>275996&&race.player.m<276178;
   const wide=(view===3||!!view.peloton)&&!underpass;
@@ -279,10 +297,16 @@ export function display(canvas,labels){
   light(race,focus,world.at(s+(extreme?42:shadowLead)).pos);
   // At 2.4 fog lengths, direct light has fallen to ~0.3%. Keep
   // streaming behind the rain so clearing weather reveals prepared assets.
-  camera.far=Math.min(312,2.4/scene.fog.density);
+  const horizon=world.stream(budget,timing.pressure,p.v,scene.fog.density,options,s,race.time);
+  // Blend toward the shorter streaming horizon without a fog step at 312 m.
+  const fade=T.MathUtils.smoothstep(312-horizon,0,85);
+  scene.fog.density+=fade*Math.max(0,2.4/horizon-scene.fog.density);
+  camera.far=Math.min(horizon,2.4/scene.fog.density);
   camera.updateProjectionMatrix();
+  const mode=options.reflections;
+  const mirror=mode!=='off'&&needsMirror(race.compatibility,mode==='wet'||(mode!=='high'&&compact),world.climate.wetness.value);
+  world.climate.mirror=mirror;
   race.ringside=world.update(s,camera,wide||!!view.high,sun.castShadow,reverse,race.pack);
-  const mirror=needsMirror(race.compatibility,compact,world.climate.wetness.value);
   draw(race,preview,typeof view==='object',wide,camera.position,reverse,mirror);
   traffic(race);celebrate(race);
   if(race.compatibility){
@@ -297,6 +321,18 @@ export function display(canvas,labels){
   else{
    expose??=lens(renderer);
    expose(scene,camera,distance,portrait,race.ultra,extreme?sun:null,world.climate,world.nearSun);
+  }
+  if(panel&&(sample||panel.textContent==='FPS …')&&options.monitor&&options.monitor!=='off'){
+   const info=renderer.info,stats=world.stats;
+   const lines=[sample?Math.round(sample.fps)+' FPS  ·  '+sample.mean.toFixed(1)+' ms':'FPS …'];
+   if(options.monitor==='full')lines.push(
+    canvas.width+' × '+canvas.height+'  ·  '+(+options.targetFPS?t('Target')+' '+target:t('Fixed resolution')),
+    sample?'P95 '+sample.p95.toFixed(1)+' ms':'P95 …',
+    t('Draw calls')+' '+info.render.calls+'  ·  '+t('Triangles')+' '+Math.round(info.render.triangles/1000)+'k',
+    t('GPU textures')+' '+info.memory.textures+'  ·  '+budget.name,
+    t('Scenery')+' '+((stats.bytes+stats.staged)/1048576).toFixed(1)+' / '+budget.mib+' MiB',
+    stats.ahead*40+' m  ·  '+t('Occluded')+' '+stats.hidden);
+   panel.textContent=lines.join('\n');
   }
   if(!preview&&!race.player.done&&typeof view!=='object')labels?.(race,camera,world.at);
  }

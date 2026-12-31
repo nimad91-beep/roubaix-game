@@ -236,11 +236,12 @@ export function grassPatch(geometry,material,matrices){
  const bounds=matrices.map(m=>new T.Sphere(new V().setFromMatrixPosition(m),2.85));
  const active=[],limit=geometry.userData.end**2;
  mesh.name='Verge grass';
- mesh.userData.grass=(eye,frustum)=>{
+ mesh.userData.grass=(eye,frustum,sparse=false,sight)=>{
   let count=0,dirty=false;
   for(let i=0;i<bounds.length;i++){
    const b=bounds[i];
-   if(b.center.distanceToSquared(eye)>=limit||!frustum.intersectsSphere(b))continue;
+   if(sparse&&i%2||b.center.distanceToSquared(eye)>=limit*(sparse?.5:1)||
+      !frustum.intersectsSphere(b)||sight?.blocked(b.center,b.radius))continue;
    if(active[count]!==i){
     active[count]=i;mesh.setMatrixAt(count,matrices[i]);dirty=true;
    }

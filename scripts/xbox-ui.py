@@ -51,6 +51,8 @@ with sync_playwright() as pw:
     assert page.input_value('#quality') == 'compat' and page.input_value('#resolution') == '720'
     assert page.is_disabled('#textures') and page.inner_text('#textures') == 'Portable'
     assert page.evaluate("localStorage.getItem('roubaix-pwa-graphics')") == 'extreme'
+    page.select_option('#monitor','full')
+    page.select_option('#targetFPS','30')
     page.screenshot(path=str(output/'graphics.png'))
     # Use a smaller software framebuffer on CPU-only CI if requested.
     if "--small" in sys.argv:
@@ -63,5 +65,6 @@ with sync_playwright() as pw:
     assert not errors and not report['error']
     assert report['height'] <= 720 and report['width'] <= 1280
     assert report['colors'] > 64 and report['dark'] > 20 and report['light'] > 20
+    assert 'Draw calls' in page.inner_text('#performance')
     page.screenshot(path=str(output/'race.png'))
     browser.close()

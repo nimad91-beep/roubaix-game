@@ -76,7 +76,14 @@ with sync_playwright() as pw:
     page.select_option('#difficulty','easy')
     page.select_option('#weather','rain')
     section('displayOptions')
-    for option in ['extreme','ultra','full','plus','deck']:
+    choices={'targetFPS':'40','monitor':'full','shadowLevel':'low','vegetation':'low',
+             'crowds':'low','reflections':'wet','riderDetail':'high'}
+    for key,value in choices.items():
+        page.select_option('#'+key,value)
+    page.select_option('#quality','compat')
+    for key in ['shadowLevel','reflections']:
+        assert page.is_disabled('#'+key) and page.input_value('#'+key)=='off'
+    for option in ['extreme','ultra','full','plus','battery','deck']:
         page.select_option('#quality',option)
     page.select_option('#resolution','800')
     page.click('#textures')
@@ -92,6 +99,9 @@ with sync_playwright() as pw:
     check('HD')
     assert page.input_value('#resolution') == '800'
     section('displayOptions')
+    for key,value in choices.items():
+        assert page.input_value('#'+key)==value,key
+    assert '32 MiB' in page.inner_text('#budgetNote')
     page.click('#textures')
     check('Portable')
     page.click('#textures')

@@ -253,6 +253,8 @@ export function atmosphere(scene,world,hemi,sun){
  // In the source image, the sun is at an elevation of roughly 44 degrees.
  // Rotate its panorama and directional light together over the course of a race.
  const wetGround=new T.Color(0x858688);
+ const coolSky=new T.Color(0x9ebef6),warmGround=new T.Color(0xe4ac76),warmMist=new T.Color(0xffbf93);
+ const sunlit=new T.Color(0xffd69a);
  const dir=world.climate.sunRay?.value||new T.Vector3(),right=new T.Vector3(),up=new T.Vector3();
  world.climate.sunRay={value:dir};
  world.climate.hazeColor={value:scene.fog.color};
@@ -290,16 +292,27 @@ export function atmosphere(scene,world,hemi,sun){
   hemi.groundColor.set(0xb9a78e).lerp(wetGround,w.wet);
   scene.fog.color.copy(bright).lerp(mist,low*.82).lerp(grey,w.cloud);
   scene.fog.density=.0050+.0033*w.cloud+.0078*w.rain+.0015*woods;
+  u.palette=race.course.event.italy?coast:race.course.event.finish===270800?spring:north;
+  // Diffuse overcast light fills the shadow side of riders. Use the same
+  // sky/ground split on direct renderers, without another screen pass.
+  const diffuse=smooth(w.cloud,.45,1);
+  sun.intensity*=1-.32*diffuse;
+  hemi.intensity+=.19*diffuse;
+  sun.color.lerp(sunlit,.14*(1-w.cloud)*(1-low));
+  if(!race.extreme){
+   hemi.color.lerp(coolSky,.27*(1-w.cloud));
+   hemi.groundColor.lerp(warmGround,.29*low*(1-w.wet));
+   scene.fog.color.lerp(u.palette.mist,.32*(1-w.cloud)).lerp(warmMist,.22*low*(1-w.cloud));
+  }
   if(race.extreme){
-   u.palette=race.course.event.italy?coast:race.course.event.finish===270800?spring:north;
    scene.fog.color.lerp(u.palette.mist,(.42+.2*woods)*(1-w.cloud)*(1-low));
    // Cooler skylight in umbra, warm bounce from the sunlit ground.
    const clear=1-w.cloud;
-   hemi.color.lerp(new T.Color(0x9ebef6),clear*(.35+.44*low));
-   hemi.groundColor.lerp(new T.Color(0xe4ac76),low*.47*clear*(1-w.wet*.65));
+   hemi.color.lerp(coolSky,clear*(.35+.44*low));
+   hemi.groundColor.lerp(warmGround,low*.47*clear*(1-w.wet*.65));
    sun.intensity*=1+(.22+.12*woods)*clear;
    hemi.intensity*=1-(.15+.09*woods)*clear;
-   scene.fog.color.lerp(new T.Color(0xffbf93),low*clear*.45);
+   scene.fog.color.lerp(warmMist,low*clear*.45);
    scene.fog.density*=.91+.09*w.cloud;
   }
   dir.set(Math.cos(az),lift,Math.sin(az)).normalize();
@@ -310,7 +323,10 @@ export function atmosphere(scene,world,hemi,sun){
   if(world.nearSun)lockShadow(world.nearSun,focus,dir,right,up);
   for(const [m,c] of cards)m.color.copy(c).multiplyScalar(1.07-.15*w.cloud-.26*w.rain);
   sun.intensity*=1-.96*tunnel;
-  hemi.intensity*=1-.41*tunnel;
+  // Adapt over the first metres in shade and ease out at the exit.
+  // Route-space envelopes keep stills and replays deterministic.
+  const adapt=race.course.event.italy?smooth(m,276008,276039)*(1-smooth(m,276131,276170)):0;
+  hemi.intensity*=1-.41*tunnel+.14*adapt+.055*woods*(1-w.cloud);
   hemi.color.lerp(sunset,.69*tunnel);
   streaks(t,w.rain*(1-tunnel),focus.y);
  };

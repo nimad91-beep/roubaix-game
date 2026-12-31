@@ -1,4 +1,13 @@
 const da={
+ 'Occluded':'Skjult',
+ 'Handheld · Battery':'Håndholdt · Batteri','Dynamic resolution':'Dynamisk opløsning','Fixed resolution':'Fast opløsning',
+ 'Target 30 FPS':'Mål 30 FPS','Target 40 FPS':'Mål 40 FPS','Target 60 FPS':'Mål 60 FPS',
+ 'Performance monitor':'Ydelsesmåling','FPS counter':'FPS-tæller','Dashboard':'Oversigt','Off':'Fra',
+ 'Scene detail':'Detaljer','Shadows':'Skygger','Vegetation':'Beplantning','Crowds':'Tilskuere','Reflections':'Refleksioner',
+ 'Rider detail':'Rytterdetaljer','Use preset':'Følg profil','Wet roads only':'Kun våde veje','Reduced':'Reduceret',
+ 'Scenery budget':'Budget for omgivelser','Chosen resolution is the ceiling.':'Den valgte opløsning er maksimum.',
+ 'Draw calls':'Tegnekald','Triangles':'Trekanter','Scenery':'Omgivelser','Target':'Mål','GPU textures':'GPU-teksturer',
+
  'Spring Classics':'Forårsklassikere','Single race':'Enkeltløb','Standings':'Stilling','New season':'Ny sæson',
  'Round':'Afdeling','Final standings':'Slutstilling','Team points':'Holdpoint','Session only':'Kun denne session',
  'First rider per team at your finish. Ties use the latest round.':'Første rytter pr. hold ved din målgang. Seneste afdeling afgør pointlighed.',
@@ -105,7 +114,7 @@ export function languages(select,refresh){
  const camera=document.getElementById('camera'),title=camera.title;
  function apply(){
   document.documentElement.lang=language;
-  document.title=t('Roubaix / The Hell of the North')+' · v42 · Performance';
+  document.title=t('Roubaix / The Hell of the North')+' · v43 · Graphics Lab';
   camera.title=t(title);
   for(const [node,key,original] of nodes)node.data=language==='da'?original.replace(original.trim(),t(key)):original;
  }

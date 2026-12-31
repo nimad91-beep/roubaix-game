@@ -1,3 +1,4 @@
+import {profile} from './performance.js';
 import {commonTeams,readCup,standings,classify,stages,key as cupKey} from './cup.js';
 import {raceForm} from './form.js';
 import {xboxMode} from './compatibility.js';
@@ -81,7 +82,7 @@ function modeList(){
  fill('mode',modes.map(([n],i)=>[t(n)+'  ·  '+t(durations[i]),i]));
  $('mode').value=mode;
 }
-languages($('language'),()=>{modeList();choose();cupMenu();instructions();continuation();setView(view)});
+languages($('language'),()=>{modeList();choose();cupMenu();syncQuality();instructions();continuation();setView(view)});
 modeList();
 
 const strengths={
@@ -213,11 +214,32 @@ for(const id of ['quality','resolution']){
 }
 // Override even a saved Extreme/4K selection on Xbox, without overwriting it.
 if(xboxMode(navigator,location.search))quality.value='compat';
+const detail=['shadowLevel','reflections','vegetation','crowds','riderDetail'];
+const tuning=['targetFPS','monitor',...detail];
+const choices={};
+for(const id of tuning){
+ const el=$(id);
+ try{
+  const v=localStorage.getItem('roubaix-graphics-'+id);
+  if([...el.options].some(o=>o.value===v))el.value=v;
+ }catch{}
+ choices[id]=el.value;
+ el.addEventListener('change',()=>{
+  choices[id]=el.value;
+  try{localStorage.setItem('roubaix-graphics-'+id,el.value)}catch{}
+ });
+}
 const sizes=[...resolution.options];
 let preferredSize=resolution.value;
 resolution.addEventListener('change',()=>{preferredSize=resolution.value});
 function syncQuality(){
  const direct=quality.value==='compat';
+ const limit=profile(quality.value);
+ for(const id of ['shadowLevel','reflections']){
+  $(id).disabled=direct;
+  $(id).value=direct?'off':choices[id];
+ }
+ $('budgetNote').textContent=t('Scenery budget')+' · '+limit.mib+' MiB   /   '+t('Chosen resolution is the ceiling.');
  $('scaleNote').hidden=direct;
  $('compatNote').hidden=!direct;
  resolution.replaceChildren(...sizes.filter(o=>!direct||Number(o.value)<=720));
@@ -232,8 +254,11 @@ function graphics(r){
  r.extreme=value==='extreme';
  r.ultra=r.extreme||value==='ultra';
  r.compatibility=value==='compat';
- r.handheld=r.compatibility||value==='deck'||value==='plus';
+ r.handheld=r.compatibility||value==='battery'||value==='deck'||value==='plus';
  r.shadows=value==='plus';
+ r.graphics={...Object.fromEntries(tuning.map(id=>[id,$(id).value])),profile:profile(value),battery:value==='battery'};
+ $('performance').hidden=r.graphics.monitor==='off';
+ $('performance').textContent='FPS …';
 }
 function showMenu(){
  audio.stop();

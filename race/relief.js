@@ -39,8 +39,8 @@ export function grid(rows,step){
  return array;
 }
 
-export function reliefBand(data,centre,s,t,a,b){
- const rows=Math.ceil((t-s)*22);
+export function reliefBand(data,centre,s,t,a,b,samples=22){
+ const rows=Math.ceil((t-s)*samples);
  const bounds=new T.Sphere(centre,Math.hypot((t-s)*.5,Math.max(a,b))+.4);
  data.bands.push({first:data.vertices,rows,bounds,s,t,a,b});
  data.vertices+=(columns+1)*(rows+1);

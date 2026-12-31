@@ -402,9 +402,10 @@ export function supporters(scene,images,air){
    }
   }
  }
- return function update(chunks,s,cam,pack=[]){
+ return function update(chunks,s,cam,pack=[],options={},sight,shadows=true){
   const heads=raceWaves(pack);show.reset(air.elapsed.value);
-  const compact=air.compact?.value,now=air.elapsed.value;
+  const sparse=options.crowds==='low'||(options.crowds==='auto'&&options.battery);
+  const compact=sparse||(options.crowds!=='high'&&air.compact?.value),now=air.elapsed.value;
   for(const batch of parts)batch.count=0;
   const forward=cam.getWorldDirection(new V()),relative=new V();
   // Test the footprint of a two-metre caster as well as its head.
@@ -413,7 +414,9 @@ export function supporters(scene,images,air){
   if(sun)shadow.copy(sun).multiplyScalar(-2/Math.max(.115,sun.y));
   const cone=Math.cos(Math.atan(Math.tan(cam.fov*PI/360)*Math.hypot(cam.aspect,1)));
   for(const group of chunks.values()){
+   let index=0;
    for(const f of group.userData.fans){
+    if(sparse&&index++%2)continue;
     const dist=f.pos.distanceToSquared(cam.position);
     if(dist>(crowdReach+2)**2)continue;
     relative.subVectors(f.pos,cam.position);relative.y+=1.07;
@@ -426,7 +429,11 @@ export function supporters(scene,images,air){
      margin=Math.min(margin,tip.length()*cone-tip.dot(forward));
     }
     if(margin>11)continue;
-    if(outside<3&&dist<84**2&&mirror.count+3<=mirror.instanceMatrix.count)silhouette(f,mirror);
+    if(!shadows&&!air.mirror&&sight){
+     centre.copy(f.pos);centre.y+=1.3;
+     if(!sight.visible(centre,3))continue;
+    }
+    if(air.mirror!==false&&outside<3&&dist<84**2&&mirror.count+3<=mirror.instanceMatrix.count)silhouette(f,mirror);
     // Stagger both transitions. Animated figures share the same arm
     // targets, leaning torso and head pose at both mesh resolutions.
     f.animated=margin<3&&dist<((compact?61:81)+f.phase+(f.animated?6:0))**2;

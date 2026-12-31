@@ -40,7 +40,7 @@ export function palazzo(style){
  const g=new T.BufferGeometry();
  for(const [key,data,size] of [['position',positions,3],['uv',uv,2],['pane',glass,1]])
   g.setAttribute(key,new T.Float32BufferAttribute(data,size));
- g.setIndex(index);g.computeVertexNormals();return g;
+ g.setIndex(index);g.computeVertexNormals();g.userData.solidBlock=true;return g;
 }
 export function glazing(material,air,images){
  material.customProgramCacheKey=()=>'arched-window';
