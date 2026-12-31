@@ -1,3 +1,4 @@
+import {xboxMode} from './compatibility.js';
 let replay,results;
 import {radio} from './broadcast.js';
 import {soundtrack} from './sound.js';
@@ -160,6 +161,7 @@ for(const tab of document.querySelectorAll('#sections button')){
   }
  };
 }
+const quality=$('quality'),resolution=$('resolution');
 for(const id of ['quality','resolution']){
  const key='roubaix-pwa-'+(id==='quality'?'graphics':id);
  try{
@@ -168,12 +170,28 @@ for(const id of ['quality','resolution']){
  }catch{}
  $(id).addEventListener('change',()=>{try{localStorage.setItem(key,$(id).value)}catch{}});
 }
+// Override even a saved Extreme/4K selection on Xbox, without overwriting it.
+if(xboxMode(navigator,location.search))quality.value='compat';
+const sizes=[...resolution.options];
+let preferredSize=resolution.value;
+resolution.addEventListener('change',()=>{preferredSize=resolution.value});
+function syncQuality(){
+ const direct=quality.value==='compat';
+ $('scaleNote').hidden=direct;
+ $('compatNote').hidden=!direct;
+ resolution.replaceChildren(...sizes.filter(o=>!direct||Number(o.value)<=720));
+ resolution.value=direct&&Number(preferredSize)>720?'720':preferredSize;
+}
+quality.addEventListener('change',syncQuality);
+syncQuality();
+quality.dispatchEvent(new Event('input'));
 function graphics(r){
  const value=$('quality').value;
  r.resolution=+$('resolution').value;
  r.extreme=value==='extreme';
  r.ultra=r.extreme||value==='ultra';
- r.handheld=value==='deck'||value==='plus';
+ r.compatibility=value==='compat';
+ r.handheld=r.compatibility||value==='deck'||value==='plus';
  r.shadows=value==='plus';
 }
 function showMenu(){
@@ -456,7 +474,7 @@ async function launch(begin){
  $('loading').hidden=false;
  $('error').hidden=true;
  try{
-  const [engine,pack]=await Promise.all([import('./engine.js'),window.roubaixPack?.()]);
+  const [engine,pack]=await Promise.all([import('./engine.js'),quality.value==='compat'?null:window.roubaixPack?.()]);
   await engine.loadTextures(pack);
   if(!Race){
    ({results,replay,chart,church,summit,aurelia,warning,conditions,Race,paris,ronde,sanremo,modes}=engine);

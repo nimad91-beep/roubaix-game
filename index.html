@@ -399,10 +399,11 @@ button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3
 <div class="toggles"><label id="assistLabel"><input type="checkbox" id="assist" checked> Help me pedal and follow wheels</label><label class="toggle"><input id="failures" type="checkbox"> Mechanical failures</label><label class="toggle"><input id="sound" type="checkbox" checked> Race sound</label></div>
 </div>
 <div class="fields" id="displayOptions" hidden>
-<div><label for="quality">Graphics</label><select id="quality"><option value="extreme">Desktop Extreme</option><option value="ultra">Desktop Ultra</option><option value="full">Full detail</option><option value="plus">Handheld + shadows</option><option value="deck">Handheld</option></select></div>
+<div><label for="quality">Graphics</label><select id="quality"><option value="extreme">Desktop Extreme</option><option value="ultra">Desktop Ultra</option><option value="full">Full detail</option><option value="plus">Handheld + shadows</option><option value="deck">Handheld</option><option value="compat">Compatibility (Xbox)</option></select></div>
 <div><label for="resolution">Resolution</label>
 <select id="resolution"><option value="0">Auto · by preset</option><option value="540">540p</option><option value="720">720p</option><option value="800">800p</option><option value="900">900p</option><option value="1080">1080p</option><option value="1440">1440p</option><option value="2160">2160p</option></select>
-<p>The picture scales to fit your screen. Menus stay sharp.</p></div>
+<p id="scaleNote">The picture scales to fit your screen. Menus stay sharp.</p>
+<p id="compatNote" hidden>Up to 720p without shadows or post-processing.</p></div>
 <!-- storage -->
 </div>
 <footer><div><p id="note">Loading the course…</p><div id="menuPad">D-pad ↑ ↓ to move · ← → to change · A to select · Menu to start</div></div>

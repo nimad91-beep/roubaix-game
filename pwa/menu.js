@@ -13,13 +13,14 @@ async function setupRoubaix(pack, size) {
 
   let prompt, hd = false, downloading = false, failed = false, ready = false, update = false;
   function refresh() {
+    const direct = quality.value === 'compat';
     const t = (en, da) => document.querySelector('#language').value === 'da' ? da : en;
     status.textContent = update ? t('Update ready · close all Roubaix windows','Opdatering klar · luk alle Roubaix-vinduer')
       : failed ? t('Download failed · retry online','Download mislykkedes · prøv igen online')
-      : (hd ? 'HD' : 'Portable') + '  ·  ' + (ready ? t('Ready offline','Klar offline') : t('Online play','Onlinespil'));
-    textures.textContent = downloading ? t('Downloading…','Henter…') :
+      : (hd && !direct ? 'HD' : 'Portable') + '  ·  ' + (ready ? t('Ready offline','Klar offline') : t('Online play','Onlinespil'));
+    textures.textContent = direct ? 'Portable' : downloading ? t('Downloading…','Henter…') :
       hd ? t('Use Portable','Brug Portable') : t('Use HD','Brug HD') + ' · ' + size + ' MB';
-    textures.disabled = downloading;
+    textures.disabled = direct || downloading;
     install.textContent = t('Install','Installer');
     install.hidden = !prompt;
   }
@@ -33,6 +34,8 @@ async function setupRoubaix(pack, size) {
     prompt = null;
     refresh();
   };
+  quality.addEventListener('input', refresh);
+  quality.addEventListener('change', refresh);
   document.querySelector('#language').addEventListener('change', refresh);
   refresh();
   if (!('serviceWorker' in navigator) || !('caches' in window)) {

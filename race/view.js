@@ -1,3 +1,4 @@
+import {compatibilityScale} from './compatibility.js';
 import {upload} from './uploads.js';
 import {expression} from './portraits.js';
 import {celebration,salute} from './festa.js';
@@ -73,7 +74,7 @@ function bunch(scene,world,course){
   for(const p of plates.values())p.visible=false;
   for(const b of shorts.values())b.visible=false;
   chains.reset();dust.reset();pack.reset();
-  const compact=race.handheld&&!photo;
+  const compact=race.compatibility||(race.handheld&&!photo);
   let wakes=0;
   for(const r of race.pack){
    const gap=r.x-race.player.x,d=Math.abs(gap);
@@ -159,15 +160,19 @@ function bunch(scene,world,course){
  };
 }
 export function display(canvas,labels){
- const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
- renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.55));
+ const direct=document.getElementById('quality')?.value==='compat';
+ const renderer=new T.WebGLRenderer({canvas,antialias:!direct,powerPreference:'high-performance'});
+ if(!direct)renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.55));
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
- const expose=lens(renderer),reflect=roadMirror(renderer);
+ let expose,reflect;
  let lastRace,lastView;
  const follow=director();
  const camera=new T.PerspectiveCamera(54,1,.09,500);
  function resize(){
-  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);
+  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+  if(lastRace?.compatibility??direct){
+   renderer.setDrawingBufferSize(innerWidth,innerHeight,compatibilityScale(innerWidth,innerHeight,lastRace?.resolution));
+  }else renderer.setSize(innerWidth,innerHeight,false);
   if(lastRace&&document.getElementById('menu')?.hidden!==false)render(lastRace,lastView);
  }
  resize();addEventListener('resize',resize);
@@ -206,11 +211,12 @@ export function display(canvas,labels){
  }
  function render(race,view=0){
   lastRace=race;lastView=view;
-  const compact=race.handheld&&typeof view!=='object';
+  const compact=race.compatibility||(race.handheld&&typeof view!=='object');
   // Render desktop pixels at native resolution, including 4K on high-DPI displays.
   // Set the internal buffer height, keeping the browser's aspect and native HUD.
   const limit=renderer.capabilities.maxTextureSize/Math.max(innerWidth,innerHeight);
-  const ratio=race.resolution?Math.min(limit,race.resolution/innerHeight):compact?Math.min(.83,1080/innerWidth):race.ultra?
+  const ratio=race.compatibility?Math.min(limit,compatibilityScale(innerWidth,innerHeight,race.resolution)):
+   race.resolution?Math.min(limit,race.resolution/innerHeight):compact?Math.min(.83,1080/innerWidth):race.ultra?
    Math.min(window.devicePixelRatio,Math.max(1,4096/Math.max(innerWidth,innerHeight))):Math.min(window.devicePixelRatio,1.55);
   if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);
   if(course!==race.course||extreme!==!!race.extreme)setup(race.course,race.extreme);
@@ -277,8 +283,19 @@ export function display(canvas,labels){
   camera.updateProjectionMatrix();
   race.ringside=world.update(s,camera,wide||!!view.high,sun.castShadow,reverse,race.pack);draw(race,preview,typeof view==='object',wide,camera.position,reverse);
   traffic(race);celebrate(race);
-  reflect(scene,camera,world,s,compact,race.ultra);
-  if(compact)renderer.render(scene,camera);else expose(scene,camera,distance,portrait,race.ultra,extreme?sun:null,world.climate,world.nearSun);
+  if(race.compatibility){
+   // A previous preset may have left a mirror attached. Use sky only.
+   world.climate.reflectionMap.value=null;
+   world.climate.reflectionVP.value.elements.fill(0);
+  }else{
+   reflect??=roadMirror(renderer);
+   reflect(scene,camera,world,s,compact,race.ultra);
+  }
+  if(compact)renderer.render(scene,camera);
+  else{
+   expose??=lens(renderer);
+   expose(scene,camera,distance,portrait,race.ultra,extreme?sun:null,world.climate,world.nearSun);
+  }
   if(!preview&&!race.player.done&&typeof view!=='object')labels?.(race,camera,world.at);
  }
  return render;

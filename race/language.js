@@ -1,4 +1,6 @@
 const da={
+ 'Compatibility (Xbox)':'Kompatibilitet (Xbox)',
+ 'Up to 720p without shadows or post-processing.':'Op til 720p uden skygger eller efterbehandling.',
  'Sprinter':'Sprinter','Climber':'Klatrer','Puncheur':'Puncheur','Classics specialist':'Klassikerspecialist',
  'Rouleur':'Temporytter','All-rounder':'Allrounder',
  'Flat finishes':'Flade opløb','Long climbs':'Lange stigninger','Short, steep attacks':'Angreb på stejle bakker',
