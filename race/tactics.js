@@ -29,7 +29,10 @@ export function plan(race){
  if(!active.length)return;
  const front=active[0],left=c.goal-front.x;
  const rivals=active.filter(r=>r.team!==p.team&&r.repair<=t);
- const split=active.findIndex((r,i)=>i>0&&active[i-1].x-r.x>6);
+ // Keep a split until the wheels are back within drafting range.
+ const split=active.findIndex((r,i)=>i>0&&active[i-1].x-r.x>(i===d.splitSize?4:6));
+ d.splitSize=split>12?split:0;
+ d.splitGap=d.splitSize?active[split-1].x-active[split].x:0;
  const n=split>0&&split<=12?split:0;
  const gap=n?active[n-1].x-active[n].x:0;
  d.count=n;d.gap=gap;
@@ -59,6 +62,18 @@ export function plan(race){
   for(const r of rivals){
    if(r.bib===d.move.bib)r.job='attack';
    if(r.bib===d.move.mark&&t>d.move.start+1.4)r.job='cover';
+  }
+ }
+ // A large front group is a selection, not a breakaway. A small rotating
+ // group works at the head of the second bunch while the others shelter.
+ if(d.splitSize&&left>300&&d.splitGap<65){
+  const workers=active.slice(split,split+12).filter(r=>r!==p&&r.repair<=t&&!r.job&&
+   r.type!=='Sprinter'&&available(r)&&r.energy>30&&!(r.team===p.team&&d.order));
+  const size=Math.min(workers.length,d.splitGap>15?3:2);
+  for(let i=0;i<size;i++){
+   const r=workers[(i+Math.floor(t/9))%workers.length];
+   r.job='bridge';
+   r.drive=Math.min(.14,.055+d.splitGap*.003);
   }
  }
  // Form a sheltered pair on the exposed SS1. A team still missing the

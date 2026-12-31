@@ -1,4 +1,5 @@
 const da={
+ 'Split':'Feltet delt',
  'Form':'Dagsform','Fatigue':'Træthed',
  'Compatibility (Xbox)':'Kompatibilitet (Xbox)',
  'Up to 720p without shadows or post-processing.':'Op til 720p uden skygger eller efterbehandling.',
@@ -100,7 +101,7 @@ export function languages(select,refresh){
  const camera=document.getElementById('camera'),title=camera.title;
  function apply(){
   document.documentElement.lang=language;
-  document.title=t('Roubaix / The Hell of the North')+' · v39 · Race Day';
+  document.title=t('Roubaix / The Hell of the North')+' · v40 · Peloton';
   camera.title=t(title);
   for(const [node,key,original] of nodes)node.data=language==='da'?original.replace(original.trim(),t(key)):original;
  }

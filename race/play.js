@@ -393,6 +393,7 @@ function tactics(){
  const attacker=d.move&&race.pack.find(r=>r.bib===d.move.bib);
  readout('command',t(orders[d.order]));
  readout('mate',!d.order?'':!helper?t('No fresh teammate'):helper.name+'  '+(helper.x>=race.player.x?'+':'−')+Math.round(Math.abs(helper.x-race.player.x))+' m');
+ if(d.splitSize)return t('Split')+' · '+d.splitSize+'  /  '+Math.round(d.splitGap)+' m';
  return d.count?t('Breakaway')+' · '+d.count+'  /  '+Math.round(d.gap)+' m':attacker?t('Attack')+' · '+attacker.name:t('Peloton');
 }
 function hud(input){
