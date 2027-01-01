@@ -267,7 +267,7 @@ export function atmosphere(scene,world,hemi,sun){
  const spring=palette(0xcfdccb,[-.075,.045,.085],[.085,.046,-.105]);
  const coast=palette(0x98d6e4,[-.14,.045,.15],[.14,.025,-.105]);
  const cards=world.cards.map(m=>[m,m.color.clone()]);
- return (race,focus,shadowFocus=focus)=>{
+ return (race,focus,shadowFocus=focus,updateBroad=true)=>{
   const t=race.time,w=conditions(race.weather||'dynamic',t);
   const u=world.climate;
   const m=race.player.m;
@@ -319,7 +319,7 @@ export function atmosphere(scene,world,hemi,sun){
   // Snap the shadow camera to light-space texels. In particular, rail and
   // spoke shadows should stay still while the chase camera moves forward.
   right.set(dir.z,0,-dir.x).normalize();up.crossVectors(dir,right);
-  lockShadow(sun,shadowFocus,dir,right,up);
+  if(updateBroad)lockShadow(sun,shadowFocus,dir,right,up);
   if(world.nearSun)lockShadow(world.nearSun,focus,dir,right,up);
   for(const [m,c] of cards)m.color.copy(c).multiplyScalar(1.07-.15*w.cloud-.26*w.rain);
   sun.intensity*=1-.96*tunnel;

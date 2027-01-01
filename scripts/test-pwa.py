@@ -32,7 +32,7 @@ with sync_playwright() as pw:
     check('Portable')
     cdp = ctx.new_cdp_session(page)
     assert not cdp.send('Page.getInstallabilityErrors')['installabilityErrors']
-    assert page.locator('#quality').input_value() == 'extreme'
+    assert page.locator('#quality').input_value() == 'deck'
     ctx.set_offline(True)
     assert page.reload().from_service_worker
     check('Portable')
@@ -83,7 +83,7 @@ with sync_playwright() as pw:
     page.select_option('#quality','compat')
     for key in ['shadowLevel','reflections']:
         assert page.is_disabled('#'+key) and page.input_value('#'+key)=='off'
-    for option in ['extreme','ultra','full','plus','battery','deck']:
+    for option in ['desktop','deck']:
         page.select_option('#quality',option)
     page.select_option('#resolution','800')
     page.click('#textures')
@@ -101,7 +101,7 @@ with sync_playwright() as pw:
     section('displayOptions')
     for key,value in choices.items():
         assert page.input_value('#'+key)==value,key
-    assert '32 MiB' in page.inner_text('#budgetNote')
+    assert '44 MiB' in page.inner_text('#budgetNote')
     page.click('#textures')
     check('Portable')
     page.click('#textures')

@@ -205,15 +205,18 @@ for(const tab of document.querySelectorAll('#sections button')){
  };
 }
 const quality=$('quality'),resolution=$('resolution');
+const migrateQuality=v=>v==='compat'?'compat':(v==='deck'||v==='extreme'||v==='plus'||v==='battery')?'deck':(v==='desktop'||v==='ultra'||v==='full')?'desktop':null;
 for(const id of ['quality','resolution']){
  const key='roubaix-pwa-'+(id==='quality'?'graphics':id);
  try{
-  const value=localStorage.getItem(key);
-  if([...$(id).options].some(o=>o.value===value))$(id).value=value;
+  const raw=localStorage.getItem(key);
+  const value=id==='quality'?migrateQuality(raw):raw;
+  if(value&&[...$(id).options].some(o=>o.value===value))$(id).value=value;
+  else if(id==='quality'&&!raw)quality.value=screen.width<=1280?'deck':'desktop';
  }catch{}
  $(id).addEventListener('change',()=>{try{localStorage.setItem(key,$(id).value)}catch{}});
 }
-// Override even a saved Extreme/4K selection on Xbox, without overwriting it.
+// Override even a saved Desktop/1440p selection on Xbox, without overwriting it.
 if(xboxMode(navigator,location.search))quality.value='compat';
 const detail=['shadowLevel','reflections','vegetation','crowds','riderDetail'];
 const tuning=['targetFPS','monitor',...detail];
@@ -235,12 +238,14 @@ let preferredSize=resolution.value;
 resolution.addEventListener('change',()=>{preferredSize=resolution.value});
 function syncQuality(){
  const direct=quality.value==='compat';
+ const deck=quality.value==='deck';
  const limit=profile(quality.value);
  for(const id of ['shadowLevel','reflections']){
   $(id).disabled=direct;
   $(id).value=direct?'off':choices[id];
  }
- $('budgetNote').textContent=t('Scenery budget')+' · '+limit.mib+' MiB   /   '+t('Chosen resolution is the ceiling.');
+ $('budgetNote').textContent=t('Scenery budget')+' · '+limit.mib+' MiB   /   '+t('Chosen resolution is the ceiling.')+
+  (deck?'\n'+t('Steam Deck: set refresh rate to 40 Hz in Game Mode for even frame pacing.'):'');
  $('scaleNote').hidden=direct;
  $('compatNote').hidden=!direct;
  resolution.replaceChildren(...sizes.filter(o=>!direct||Number(o.value)<=720));
@@ -252,12 +257,13 @@ quality.dispatchEvent(new Event('input'));
 function graphics(r){
  const value=$('quality').value;
  r.resolution=+$('resolution').value;
- r.extreme=value==='extreme';
- r.ultra=r.extreme||value==='ultra';
  r.compatibility=value==='compat';
- r.handheld=r.compatibility||value==='battery'||value==='deck'||value==='plus';
- r.shadows=value==='plus';
- r.graphics={...Object.fromEntries(tuning.map(id=>[id,$(id).value])),profile:profile(value),battery:value==='battery'};
+ r.deck=value==='deck';
+ r.extreme=!r.compatibility;
+ r.ultra=r.extreme;
+ r.handheld=r.compatibility;
+ r.shadows=false;
+ r.graphics={...Object.fromEntries(tuning.map(id=>[id,$(id).value])),profile:profile(value),battery:false};
  $('performance').hidden=r.graphics.monitor==='off';
  $('performance').textContent='FPS …';
 }

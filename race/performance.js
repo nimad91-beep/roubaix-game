@@ -1,14 +1,14 @@
 // Stream budgets cover section-owned buffers only. Fixed assets, shared
 // geometry and driver overhead are deliberately excluded from the counter.
 export const profiles={
- compat:{name:'Xbox',mib:22,rows:12,ahead:6,pixels:1280*720,fps:30},
- battery:{name:'Battery',mib:26,rows:14,ahead:6,pixels:1280*800,fps:40},
- deck:{name:'Handheld',mib:32,rows:16,ahead:7,pixels:1280*800,fps:40},
- extreme:{name:'Extreme · Deck',mib:44,rows:18,ahead:7,pixels:1920*1080,fps:40},
+ compat:{name:'Compatibility',mib:22,rows:12,ahead:6,pixels:1280*720,fps:30},
+ deck:{name:'Steam Deck',mib:44,rows:18,ahead:7,pixels:1280*800,fps:40},
  desktop:{name:'Desktop',mib:64,rows:22,ahead:8,pixels:1920*1080,fps:60}
 };
 export function profile(key){
- return profiles[key==='plus'?'deck':key]||profiles.desktop;
+ if(key==='compat')return profiles.compat;
+ if(key==='deck'||key==='extreme'||key==='plus'||key==='battery')return profiles.deck;
+ return profiles.desktop;
 }
 export function frameController(){
  let previous,elapsed=0,frames=0,fast=0,scale=1,pressure=0,history=[];

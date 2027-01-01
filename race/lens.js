@@ -23,6 +23,7 @@ export function lens(renderer){
   nearLight:{value:new T.Matrix4()},closeDepth:{value:null},solarDepth:{value:null},viewToLight:{value:new T.Matrix4()},tangent:{value:new T.Vector2()},
   lightView:{value:new T.Vector3()},scattering:{value:new T.Color()},extreme:{value:false},warmth:{value:0},rgb:{value:target.texture},depthMap:{value:target.depthTexture},
   shaftsMap:{value:shaftsTarget.texture},useShaftsMap:{value:true},
+  currToPrev:{value:new T.Matrix4()},motionScale:{value:0},sharpen:{value:.42},
   size:{value:size},planes:{value:new T.Vector2()},ultra:{value:false},focus:{value:4},portrait:{value:false}};
  const shaftsShader=new T.ShaderMaterial({uniforms,depthTest:false,depthWrite:false,
  vertexShader:`varying vec2 coord;
@@ -51,7 +52,8 @@ export function lens(renderer){
  // At 6 m, a 1/2048 depth step already spans about 19 cm.
  uniform highp sampler2D depthMap;
  uniform vec2 size,planes;
- uniform float focus;
+ uniform mat4 currToPrev;
+ uniform float focus,motionScale,sharpen;
  uniform bool portrait,ultra;
  varying vec2 coord;
  float metres(vec2 p){
@@ -64,7 +66,8 @@ export function lens(renderer){
   return smoothstep(.007,.062,delta)*(1.-smoothstep(.10,.39,delta));
  }
  void main(){
-  float d=metres(coord);
+  float rawZ=texture2D(depthMap,coord).x;
+  float d=planes.x*planes.y/(planes.y-rawZ*(planes.y-planes.x));
   vec2 stepUV=vec2(size.y/size.x,1.)/900.;
   float blur=clamp(abs(1.-focus/d)-.36,0.,.75)*(focus<3. ? 4.1 : 2.45);
   // Thin-lens defocus falls with focus distance. Leave room for the
@@ -113,7 +116,35 @@ export function lens(renderer){
    }
   }
   c/=wt;
-  if(ultra&&!portrait){
+  // Camera motion blur in linear light. Reproject each pixel through the
+  // relative inter-frame camera transform, masking out the player's rider
+  // and very close foreground geometry so the bike stays sharp.
+  if(motionScale>0.&&!portrait){
+   float nearFocus=1.-smoothstep(1.1,2.2,abs(d-focus));
+   float centerCol=1.-smoothstep(.09,.19,abs(coord.x-.5));
+   float riderMask=nearFocus*centerCol*(1.-smoothstep(.55,.75,coord.y));
+   float depthRamp=smoothstep(1.8,4.0,d)*(1.-riderMask);
+   if(depthRamp>.01){
+    vec4 prevClip=currToPrev*vec4(coord*2.-1.,rawZ*2.-1.,1.);
+    vec2 vel=(coord-(prevClip.xy/max(.0001,prevClip.w)*.5+.5))*motionScale*depthRamp;
+    float speed=length(vel);
+    if(speed>1./max(size.x,size.y)){
+     vel*=min(speed,.032)/speed;
+     vec3 acc=c;
+     float total=1.;
+     for(int i=0;i<6;i++){
+      float t=(float(i)+.5)/6.-.5;
+      vec2 p=clamp(coord+vel*t,vec2(.001),vec2(.999));
+      float td=metres(p);
+      float w=smoothstep(d-1.5,d-.2,td);
+      acc+=texture2D(rgb,p).rgb*w;
+      total+=w;
+     }
+     c=acc/total;
+    }
+   }
+  }
+  if(ultra&&!portrait&&sharpen>0.){
    // A bounded local contrast pass after multisample resolve. Never
    // introduce a bright halo along a spoke or sky silhouette.
    vec2 px=1./size;
@@ -123,7 +154,7 @@ export function lens(renderer){
    vec3 b=texture2D(rgb,coord-vec2(0.,px.y)).rgb;
    vec3 mn=min(min(l,r),min(t,b)),mx=max(max(l,r),max(t,b));
    vec3 detail=c-(l+r+t+b)*.25;
-   c+=clamp(.42*detail,-.17*(c-min(mn,c)),.17*(max(mx,c)-c));
+   c+=clamp(sharpen*detail,-.17*(c-min(mn,c)),.17*(max(mx,c)-c));
   }
   if(!extreme)c*=1.-.047*occlusion*(1.-smoothstep(8.,22.,d));
   if(extreme){
@@ -145,10 +176,35 @@ export function lens(renderer){
   #include <colorspace_fragment>
  }`});
  screen.add(new T.Mesh(new T.PlaneGeometry(2,2),shader));
- return (scene,camera,focus,portrait,ultra=false,sun=null,air=null,nearSun=null,timer=null)=>{
+ const prevProj=new T.Matrix4(),prevWorldInv=new T.Matrix4(),relView=new T.Matrix4(),currProjInv=new T.Matrix4();
+ const prevPos=new T.Vector3();
+ let hasPrev=false,prevFov=0,prevTime=-1,prevAir=null;
+ const maxSamples=Math.min(4,renderer.capabilities.maxSamples||4);
+ return (scene,camera,focus,portrait,ultra=false,sun=null,air=null,nearSun=null,timer=null,options=null)=>{
   uniforms.ultra.value=ultra;
-  renderer.getDrawingBufferSize(size);target.setSize(size.x,size.y);
+  renderer.getDrawingBufferSize(size);
+  const lowRes=size.x*size.y<=1200000;
+  const wantSamples=lowRes?maxSamples:Math.min(2,maxSamples);
+  if(target.samples!==wantSamples){
+   target.samples=wantSamples;
+   target.dispose();
+  }
+  target.setSize(size.x,size.y);
+  uniforms.sharpen.value=(options?.deck||lowRes)?0:.42;
   uniforms.planes.value.set(camera.near,camera.far);uniforms.focus.value=focus;uniforms.portrait.value=portrait;
+  camera.updateMatrixWorld();
+  const simTime=air?.elapsed?.value??-1;
+  const dt=simTime-prevTime;
+  const motionOn=!!options?.motion&&!portrait&&hasPrev&&air===prevAir&&dt>0&&dt<.12&&
+   Math.abs(camera.fov-prevFov)<4&&camera.position.distanceToSquared(prevPos)<9;
+  if(motionOn){
+   // Cancel large world coordinates in 64-bit JS before building the
+   // clip-space reprojection matrix for the 32-bit fragment shader.
+   relView.multiplyMatrices(prevWorldInv,camera.matrixWorld);
+   currProjInv.copy(camera.projectionMatrix).invert();
+   uniforms.currToPrev.value.copy(prevProj).multiply(relView).multiply(currProjInv);
+   uniforms.motionScale.value=.5;
+  }else uniforms.motionScale.value=0;
   timer?.begin('Scene');
   renderer.setRenderTarget(target);renderer.render(scene,camera);
   timer?.end();
@@ -178,5 +234,12 @@ export function lens(renderer){
   }else uniforms.solarDepth.value=uniforms.closeDepth.value=null;
   renderer.setRenderTarget(null);renderer.render(screen,eye);
   timer?.end();
+  prevProj.copy(camera.projectionMatrix);
+  prevWorldInv.copy(camera.matrixWorldInverse);
+  prevPos.copy(camera.position);
+  prevFov=camera.fov;
+  prevTime=simTime;
+  prevAir=air;
+  hasPrev=true;
  };
 }

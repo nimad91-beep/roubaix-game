@@ -13,6 +13,8 @@ const da={
  'Scenery budget':'Budget for omgivelser','Chosen resolution is the ceiling.':'Den valgte opløsning er maksimum.',
  'Draw calls':'Tegnekald','Triangles':'Trekanter','Scenery':'Omgivelser','Target':'Mål','GPU textures':'GPU-teksturer',
  'Extreme · Steam Deck':'Ekstrem · Steam Deck','Auto · 1080p':'Auto · 1080p','800p · Steam Deck':'800p · Steam Deck',
+ 'Auto':'Auto','Compatibility':'Kompatibilitet',
+ 'Steam Deck: set refresh rate to 40 Hz in Game Mode for even frame pacing.':'Steam Deck: sæt skærmen til 40 Hz i Game Mode for jævn billedrytme.',
  'GPU':'GPU','Mirror':'Spejling','Post':'Efterbehandling',
 
  'Spring Classics':'Forårsklassikere','Single race':'Enkeltløb','Standings':'Stilling','New season':'Ny sæson',
