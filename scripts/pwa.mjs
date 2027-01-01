@@ -47,6 +47,8 @@ window.roubaixPack=async()=> (await textureSetup)?.();
 </script><script type="module" src="./play.js"></script></body></html>`;
 await writeFile(dest('index.html'),html);
 await writeFile(dest('.nojekyll'),'');
+// Standalone graphics probe stays outside the game cache.
+await copyFile('pwa/xbox-check.html',dest('xbox-check.html'));
 const assets = [['index.html',digest(html)],...modules];
 for (const file of ['manifest.webmanifest','icon-192.png','icon-512.png']) {
   await copyFile('pwa/' + file,dest(file));

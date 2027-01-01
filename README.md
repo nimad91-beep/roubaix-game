@@ -18,7 +18,7 @@ Select a team and rider in **Race** to see the rider’s specialty and five rati
 - **Short hills** determines the opening 500 m of a classified climb. **Climbing** gradually takes over until the 2 km mark. Unclassified rises use the short-hill rating.
 - **Cobbles** affects speed on rough sectors. **Endurance** affects sustainable pace and energy consumption.
 
-Start with one gel. You get an extra gel at each 25 km of route distance ridden since the selected start, even in express mode. Unused gels accumulate. The 54.5 km Tre Capi ride gives refills at 25 and 50 km. The Poggio ride is 9.3 km, so plan around one gel. Press G or R3 and allow 20 seconds between uses. The results count actual gels consumed. Continuing an older race retains its existing supply.
+Start with one gel. You get an extra gel at each 25 km of route distance ridden since the selected start, even in express mode. Unused gels accumulate. The 54.5 km Tre Capi ride gives refills at 25 and 50 km. The Poggio ride is 9.3 km, so plan around one gel. Press G or RB and allow 20 seconds between uses. The results count actual gels consumed. Continuing an older race retains its existing supply.
 
 Easy reduces player energy and sprint losses by 15% relative to Medium, up from 10%. Gels still restore up to 45 sprint points on Easy and 40 on Medium. Recovery rates and rival difficulty modifiers are unchanged.
 
