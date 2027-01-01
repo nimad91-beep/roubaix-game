@@ -1,10 +1,10 @@
 # Roubaix · Start here
 
-**Published baseline** — v43 Graphics Lab with merged **Extreme · Steam Deck** preset (1080p Auto / 800p Deck), half-res shafts, merged AO, capped reflections/cascades, zero-alloc `world.at`, GPU pass timer, dual energy+sprint gels, stronger energy constraint (30% slowdown, 8% sprint floor) and stronger drafting. Check `git status -sb` and `git log -3 --oneline` for newer work. [Play](https://nimad91-beep.github.io/roubaix-game/) · [Xbox 2D](https://nimad91-beep.github.io/roubaix-game/?canvas=1)
+**Published baseline** — v43 Graphics Lab with merged **Extreme · Steam Deck** preset (1080p Auto / 800p Deck), half-res shafts, merged AO, capped reflections/cascades, zero-alloc `world.at`, GPU pass timer, dual energy+sprint gels, stronger energy constraint (30% slowdown, 8% sprint floor), stronger drafting, bunch yielding & multi-channel passing, and an isolated `--test` PWA channel (`node scripts/pwa.mjs --test`). Check `git status -sb` and `git log -3 --oneline` for newer work. [Play](https://nimad91-beep.github.io/roubaix-game/) · [Test Track](https://nimad91-beep.github.io/roubaix-game/test/) · [Xbox 2D](https://nimad91-beep.github.io/roubaix-game/?canvas=1)
 
 **Xbox check** — Compatibility opens lightweight WebGL 2 before engine import and reuses it for the full race. Pause shows the profile, first frame dimensions and sampled color count, context loss or Canvas 2D with any browser failure reason. See [XBOX.md](XBOX.md).
 
-**Verification** — All Node unit/simulation checks, Chrome WebGL 2 shader compilation, 800p/1080p/1440p buffer scaling, and PWA offline service worker + 27 HD texture pack checks passed. Physical Xbox remains unverified ([Xbox check](https://nimad91-beep.github.io/roubaix-game/xbox-check.html)).
+**Verification** — All Node unit/simulation checks (including 16-run 96 cm gap yielding and tight Flanders pack sprinting), Chrome WebGL 2 shader compilation, 800p/1080p/1440p buffer scaling, and official + `/test/` PWA offline service worker & save-isolation checks passed. Physical Xbox remains unverified ([Xbox check](https://nimad91-beep.github.io/roubaix-game/xbox-check.html)).
 
 **Controls** — LB team orders, RB gel (restores both energy and sprint), A sprint, X camera, R2 pedal. Pause → Calibrate steering saves a horizontal axis. Preserve English and Danish, existing saves, controller navigation and offline startup.
 

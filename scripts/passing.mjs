@@ -45,3 +45,34 @@ for(const sign of [-1,1]){
  assert(p.lane*sign>.56&&p.x>other.x);
 }
 console.log('Continuous pedalling through left and right passes verified.');
+
+// A 96 cm gap (< 2 * 56 cm) between two riders must open as they ease outward
+// across left/right passes, assist on/off, and four simulation rates, without
+// ever violating wheel or handlebar clearance.
+for(const assist of [true,false])for(const dir of [-1,1])for(const hz of [20,25,30,60]){
+ const race=new Race(modes[6],11,assist),p=race.player;
+ const a=race.pack[0],b=race.pack[1];
+ Object.assign(p,{lane:dir*.02,v:11});
+ Object.assign(a,{x:p.x+2.5,before:p.x+2.5,m:race.course.metres(p.x+2.5),lane:-.48,v:10.5});
+ Object.assign(b,{x:p.x+2.5,before:p.x+2.5,m:race.course.metres(p.x+2.5),lane:.48,v:10.5});
+ race.pack=[a,b,p];
+ for(let i=0;i<4*hz;i++){
+  race.tick(1/hz,{sprint:true,pedal:true,steer:0});
+  for(let u=0;u<race.pack.length;u++)for(let v=u+1;v<race.pack.length;v++){
+   const r1=race.pack[u],r2=race.pack[v];
+   assert(r1.x-r2.x+1e-5>=separation(Math.abs(r1.lane-r2.lane)));
+  }
+ }
+ assert(p.x>Math.max(a.x,b.x),`96 cm gap blocked (${assist},${dir},${hz})`);
+}
+console.log('96 cm gap yielding passed across all 16 runs with zero clearance violations.');
+
+// Sprinting from inside a tight Flanders pack should move up through open channels.
+for(const [id,minGain] of [[6,10],[8,18]]){
+ const race=new Race(modes[id],11,true);
+ for(let i=0;i<125;i++)race.tick(.04,{pedal:true});
+ const before=race.place;
+ for(let i=0;i<150;i++)race.tick(.04,{pedal:true,sprint:true});
+ assert(before-race.place>=minGain,`${modes[id][0]} gained ${before-race.place} (< ${minGain})`);
+}
+console.log('Tight Flanders pack sprinting passed.');

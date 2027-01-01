@@ -1,5 +1,6 @@
 export const stages=[9,8,4];
-export const key='roubaix-classics-1';
+const testChannel=typeof __ROUBAIX_TEST__!=='undefined'&&__ROUBAIX_TEST__;
+export const key=(testChannel?'test-':'')+'roubaix-classics-1';
 export const points=[25,18,15,12,10,8,6,4,2,1];
 export function commonTeams(races){
  return races[0].teams.map(t=>t.name).filter(name=>races.every(r=>r.teams.some(t=>t.name===name)));

@@ -123,7 +123,8 @@ export function languages(select,refresh){
  const camera=document.getElementById('camera'),title=camera.title;
  function apply(){
   document.documentElement.lang=language;
-  document.title=t('Roubaix / The Hell of the North')+' · v43 · Graphics Lab';
+  const suffix=typeof __ROUBAIX_TEST__!=='undefined'&&__ROUBAIX_TEST__?' · TEST':'';
+  document.title=t('Roubaix / The Hell of the North')+' · v43 · Graphics Lab'+suffix;
   camera.title=t(title);
   for(const [node,key,original] of nodes)node.data=language==='da'?original.replace(original.trim(),t(key)):original;
  }

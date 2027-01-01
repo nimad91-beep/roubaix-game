@@ -35,7 +35,8 @@ let sprintTap=false,steerTap=0;
 let race,render,playing=false,last=0,view=0,frame=0,savedAt=0;
 const eligible=commonTeams(data.races);
 let cup=readCup(eligible),series=false,soloMode,volatile=false;
-const storageKey=()=>series?cupKey+'-ride':event===sanremo?({9:'poggio',10:'cipressa',11:'capi'})[$('mode').value]+'-2024-v1':'pave-full-2024-v1';
+const testChannel=typeof __ROUBAIX_TEST__!=='undefined'&&__ROUBAIX_TEST__;
+const storageKey=()=>series?cupKey+'-ride':(testChannel?'test-':'')+(event===sanremo?({9:'poggio',10:'cipressa',11:'capi'})[$('mode').value]+'-2024-v1':'pave-full-2024-v1');
 function saved(){
  try{return JSON.parse(localStorage.getItem(storageKey()))}catch{return null}
 }
