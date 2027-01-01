@@ -9,6 +9,7 @@ assert.equal(xboxMode({...edge,platform:'XBOX'},''),true);
 assert.equal(xboxMode({...edge,userAgentData:{platform:'Xbox'}},''),true);
 assert.equal(xboxMode(edge,'?foo=1&compat=1'),true);
 assert.equal(xboxMode(edge,'?compat=0'),false);
+assert.equal(xboxMode(edge,'?canvas=1'),true);
 
 for(const [width,height,resolution,w,h] of [
  [3840,2160,2160,1280,720],

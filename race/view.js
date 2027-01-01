@@ -1,6 +1,7 @@
 import {frameController,profile} from './performance.js';
 import {t} from './language.js';
-import {compatibilityScale} from './compatibility.js';
+import {canvasRace} from './canvas-race.js';
+import {compatibilityScale,forceCanvas} from './compatibility.js';
 import {upload} from './uploads.js';
 import {expression} from './portraits.js';
 import {celebration,salute} from './festa.js';
@@ -165,7 +166,19 @@ function bunch(scene,world,course){
 }
 export function display(canvas,labels){
  const direct=document.getElementById('quality')?.value==='compat';
- const renderer=new T.WebGLRenderer({canvas,antialias:!direct,powerPreference:'high-performance'});
+ // Request the context on the race canvas itself, without reserving a second GPU context.
+ if(forceCanvas(location.search))return canvasRace(canvas,labels);
+ const attrs={alpha:true,depth:true,stencil:true,antialias:!direct,powerPreference:direct?'default':'high-performance'};
+ let context;
+ for(const options of [attrs,{alpha:false,antialias:false,stencil:false},undefined]){
+  for(const api of direct?['webgl2']:['webgl2','webgl','experimental-webgl']){
+   try{context=canvas.getContext(api,options)}catch{continue}
+   if(context)break;
+  }
+  if(context)break;
+ }
+ if(!context)return canvasRace(canvas,labels);
+ const renderer=new T.WebGLRenderer({canvas,context,antialias:!direct});
  if(!direct)renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.55));
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
  renderer.info.autoReset=false;

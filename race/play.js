@@ -313,7 +313,7 @@ function pause(){
  if(done){audio.finish();results($,race)}else audio.stop();
  $('mute').textContent=t($('sound').checked?'Mute sound':'Enable sound');
  $('tag').textContent=t(race.course.title)+' · '+t(conditions(race.weather,race.time).label)+' · '+difficultyName(race.difficulty)
-  +' · '+t('Form')+' '+(p.form>0?'+':'')+p.form+' · '+t('Fatigue')+' '+Math.round(100*p.load)+'%';
+  +(render.canvas2d?' · Canvas 2D':'')+' · '+t('Form')+' '+(p.form>0?'+':'')+p.form+' · '+t('Fatigue')+' '+Math.round(100*p.load)+'%';
  $('heading').textContent=done?(race.place===1?t('Victory!'):t('Finished in place ')+race.place):t('Race paused');
  $('detail').textContent=done?p.name+' · '+Math.floor(done/60)+' min '+Math.floor(done%60)+' s · '+(race.place===1?t('First over the line'):decimal(done-race.results[0].done)+t(' s behind ')+race.results[0].name):
  (race.assist?t('Assist on · Your rider pedals and follows wheels automatically. Hold Y or R2 for extra effort.'):t('Assist off · Hold Y or R2 to ride. Release to coast and recover.'))+t(' Sprint uses the blue bar.');
@@ -558,13 +558,13 @@ async function launch(begin){
  $('loading').hidden=false;
  $('error').hidden=true;
  try{
-  const [engine,pack]=await Promise.all([import('./engine.js'),quality.value==='compat'?null:window.roubaixPack?.()]);
-  await engine.loadTextures(pack);
+  const engine=await import('./engine.js');
   if(!Race){
    ({results,replay,chart,church,summit,aurelia,warning,conditions,Race,paris,ronde,sanremo,modes}=engine);
    choose();
   }
   if(!render)render=engine.display(document.querySelector('canvas'),nameplates($('names')));
+  if(!render.canvas2d)await engine.loadTextures(quality.value==='compat'?null:await window.roubaixPack?.());
   begin();
  }catch(e){
   $('error').hidden=false;

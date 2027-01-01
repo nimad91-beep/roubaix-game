@@ -10,7 +10,7 @@ Choose a course, team and rider in **Race**. Set difficulty, weather, tyres, pre
 
 The initial game uses Portable textures. Screens up to 1280 CSS pixels wide start on Handheld. Larger screens start on Desktop Extreme. In **Graphics**, Auto follows the selected preset. Fixed resolutions set the height of the 3D image in pixels and retain the window aspect ratio, subject to GPU limits. At 1280 × 800, choose 800p for full resolution or 540p for lower GPU load. Text and controls stay at browser resolution. The app remembers resolution and graphics quality. Select **Use HD** for all 27 original high-resolution maps (about 70 MB). The texture choice takes effect on the next race without reloading the menu. Choose **Use Portable** to reduce graphics memory use. Both packs stay available offline until site data is evicted or cleared. Browser saves remain local to the same device, profile and site. Clearing site data also deletes saves.
 
-On Xbox, Edge should start in **Compatibility (Xbox)** even if you previously chose Desktop Extreme. If you see the race statistics over a blank scene, open the game with `?compat=1` appended to the address or select **Graphics → Compatibility (Xbox)**. Reload before starting the race to disable canvas antialiasing if you already played at a higher setting. This mode uses Portable textures, caps the 3D image at 1280 × 720, and skips shadows, road reflections and post-processing. It still requires WebGL 2.
+On Xbox, Edge should start in **Compatibility (Xbox)** even if you previously chose Desktop Extreme. If you see the race statistics over a blank scene, open the game with `?compat=1` appended to the address or select **Graphics → Compatibility (Xbox)**. Reload before starting the race to disable canvas antialiasing if you already played at a higher setting. This mode uses Portable textures, caps the 3D image at 1280 × 720, and skips shadows, road reflections and post-processing. If Edge cannot create a WebGL 2 context in this mode, the game automatically uses a simpler Canvas 2D view. The pause screen shows “Canvas 2D”. Open [the 2D game](https://nimad91-beep.github.io/roubaix-game/?canvas=1) to bypass WebGL entirely. This view keeps race rules, steering and team tactics, with simplified scenery, cameras and weather. It skips 3D texture decoding and uses a fixed resolution capped at 720p.
 
 On Steam Deck, open Chrome in Desktop Mode, visit the site, and select Handheld or Handheld + shadows. Add Chrome as a non-Steam game and name the shortcut Roubaix. For Flatpak Chrome keep the existing Steam launch options and append the following after any existing @@ marker.
 
@@ -37,6 +37,7 @@ Visit http://127.0.0.1:8111/pages/ or run the following in a second terminal wit
 ```sh
 python scripts/test-pwa.py http://127.0.0.1:8111/pages/
 node scripts/compatibility.mjs
+python scripts/xbox-canvas.py http://127.0.0.1:8111/pages/ builds/canvas.png
 python scripts/xbox-ui.py http://127.0.0.1:8111/pages/ builds/xbox
 ```
 
