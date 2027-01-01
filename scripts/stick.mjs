@@ -40,6 +40,13 @@ deck.axes[0]=.9;
 assert(step().pedal&&state().steer>.8);
 ghost.buttons[7].pressed=false;step();
 deck.buttons[7].pressed=true;step();
+// Simultaneous input on another virtual pad must not swallow an RB gel tap.
+deck.buttons[5].pressed=false;step();
+ghost.buttons[7].pressed=true;
+deck.buttons[5].pressed=true;
+step();
+assert.equal(gels,2,'simultaneous trigger on another pad must not drop RB');
+deck.buttons[5].pressed=false;ghost.buttons[7].pressed=false;step();
 pads=[ghost,null,null];step();step();
 assert.equal(pauses,1);
 console.log('Controller handoff, drift, stick, LB, RB, split devices, pedal and disconnect passed');

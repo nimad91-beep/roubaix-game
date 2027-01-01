@@ -89,6 +89,7 @@ export function controller($,screen,disconnect){
    prev=nextPad&&before(nextPad)?.held||new Set();
    previousDir='';
   }
+  const previousInputs=previous;
   previous=inputs;
   active=nextPad;
   if(mode!=='pause'&&binding)bind(false);
@@ -149,10 +150,16 @@ export function controller($,screen,disconnect){
   if(move)next=time+(dir===previousDir?155:390);
   previousDir=dir;
   if(mode==='race'){
-   const action=b=>tap(b)&&b!==name(extra);
+   // Check discrete race actions across all connected pads so a trigger bounce
+   // or separate virtual device on Steam Deck can never swallow an RB/LB tap.
+   const anyTap=b=>inputs.some(o=>{
+    const old=previousInputs.find(prevO=>prevO.p.index===o.p.index);
+    return o.held.has(b)&&!old?.held.has(b);
+   });
+   const action=b=>anyTap(b)&&b!==name(extra);
    if(action('LB'))$('order').click();
    if(action('RB'))$('gel').click();
-   if(tap('Menu'))$('pause').click();
+   if(anyTap('Menu'))$('pause').click();
    else if(action('View'))$('camera').dispatchEvent(new Event('peloton'));
    else if(action('X'))$('camera').click();
   }else if(mode==='replay'){

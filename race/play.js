@@ -32,7 +32,7 @@ const $=id=>document.getElementById(id);
 const keys=new Set();
 const sprintKey=code=>['ShiftLeft','ShiftRight','Enter','NumpadEnter','Space'].includes(code);
 let sprintTap=false,steerTap=0;
-let race,render,playing=false,last=0,view=0,frame=0,savedAt=0;
+let race,render,playing=false,last=0,view=0,frame=0,savedAt=0,lastGelCount=-1;
 const eligible=commonTeams(data.races);
 let cup=readCup(eligible),series=false,soloMode,volatile=false;
 const testChannel=typeof __ROUBAIX_TEST__!=='undefined'&&__ROUBAIX_TEST__;
@@ -54,6 +54,7 @@ function checkpoint(){
 }
 function continueRide(){
  const state=saved();if(!state)return;
+ $('race').value=raceKey(state.mode);modeList(state.mode);
  $('mode').value=state.mode;choose();
  const rider=field.find(r=>r.bib===state.bib);
  $('team').value=teams.indexOf(rider.team);riders();$('rider').value=state.bib;ratings();
@@ -78,13 +79,18 @@ $('continue').onclick=()=>launch(continueRide);
 addEventListener('pagehide',()=>{if(playing)checkpoint()});
 function fill(id,items){$(id).replaceChildren(...items.map(([name,value])=>new Option(name,value)))}
 const durations=['4–5 min','1–2 min','6 min','5 min','12–15 min',t('6–8 hours'),'7 min','2 min','10–13 min','11–14 min','34–40 min','69–80 min'];
-function modeList(){
- const mode=$('mode').value||'10';
- fill('mode',modes.map(([n],i)=>[t(n)+'  ·  '+t(durations[i]),i]));
- $('mode').value=mode;
+const raceKey=i=>{const ev=modes[i]?.[4];return ev===sanremo?'milano':ev===ronde?'flanders':'roubaix'};
+const modeLabel=n=>t(n).replace(/^(?:Flanders|Flandern|Milano–Sanremo)\s*·\s*/,'');
+function modeList(preferred){
+ const target=String(preferred??($('mode').value||'10'));
+ const group=$('race').value=raceKey(target);
+ const items=modes.map(([n],i)=>[modeLabel(n)+'  ·  '+t(durations[i]),i]).filter(([,i])=>raceKey(i)===group);
+ fill('mode',items);
+ $('mode').value=items.some(([,i])=>String(i)===target)?target:items[0][1];
 }
 languages($('language'),()=>{modeList();choose();cupMenu();syncQuality();instructions();continuation();setView(view)});
-modeList();
+$('race').value='milano';
+modeList('10');
 
 const strengths={
  Sprinter:'Flat finishes',
@@ -148,6 +154,7 @@ function choose(){
 }
 function cupMenu(){
  const round=cup.rounds.length,complete=round===stages.length;
+ $('race').disabled=series;
  $('mode').disabled=series;
  $('cupSwitch').textContent=t(series?'Single race':'Spring Classics');
  $('cupInfo').hidden=!series;
@@ -169,7 +176,9 @@ function cupMenu(){
  }));
 }
 function selectRound(){
- $('mode').value=series?stages[Math.min(cup.rounds.length,stages.length-1)]:soloMode;
+ const target=series?stages[Math.min(cup.rounds.length,stages.length-1)]:soloMode;
+ $('race').value=raceKey(target);modeList(target);
+ $('mode').value=target;
  choose();cupMenu();continuation();
 }
 $('cupSwitch').onclick=()=>{
@@ -183,6 +192,7 @@ $('cupNew').onclick=()=>{
  selectRound();
 };
 choose();cupMenu();
+$('race').onchange=()=>{const first=modes.findIndex((_,i)=>raceKey(i)===$('race').value);modeList(first);choose();continuation()};
 $('mode').onchange=()=>{choose();continuation()};
 const difficultyName=value=>t(value==='easy'?'Easy':'Medium');
 try{if(localStorage.getItem('roubaix-difficulty')==='easy')$('difficulty').value='easy'}catch{}
@@ -287,9 +297,9 @@ function start(){
  report=radio();
  $('news').hidden=true;
  $('pausePage').classList.remove('finished');
- $('start').blur();keys.clear();setView(0);savedAt=0;
+ $('start').blur();keys.clear();setView(0);savedAt=0;lastGelCount=-1;
  race=new Race(modes[$('mode').value],+$('rider').value,$('assist').checked,$('difficulty').value);
- $('gelGuide').textContent=t('Gels · Press RB or G. Start with one gel. Get one every 25 km. Wait 20 s between gels. Use at {limit}% or less for all {points} energy and sprint points.')
+ $('gelGuide').textContent=t('Gels · Press RB or G. Start with one gel. Get one every 20 km. Wait 20 s between gels. Use at {limit}% or less for all {points} energy and sprint points.')
   .replace('{limit}',100-race.gelPoints).replace('{points}',race.gelPoints);
  race.setup={width:parseInt($('tyres').value),pressure:parseInt($('psi').value),failures:$('failures').checked};
  race.strategy.seed=Math.random()*Math.PI*2;
@@ -510,6 +520,12 @@ function hud(input){
  readout('energyValue',Math.round(p.energy)+'%');
  $('road').classList.toggle('pave',!!s);
  readout('stock',p.gels);
+if(p.gels!==lastGelCount){
+ lastGelCount=p.gels;
+ const pips=$('gelPips'),shown=Math.min(5,p.gels);
+ const svg=(empty)=>`<svg viewBox="0 0 12 16" aria-hidden="true" class="${empty?'empty':''}"><path d="M2 1h8l1 3v9.5A1.5 1.5 0 0 1 9.5 15h-7A1.5 1.5 0 0 1 1 13.5V4z" fill="${empty?'none':'#52d4f5'}" stroke="${empty?'#9bc8d8':'#0c1e2a'}" stroke-width="1.2"/><rect x="3" y="6.5" width="6" height="4" rx="1" fill="${empty?'none':'#ffdc48'}"/></svg>`;
+ pips.innerHTML=(shown?svg(false).repeat(shown):svg(true))+(p.gels>5?`<b style="font-size:10px;color:#ffdc48">+${p.gels-5}</b>`:'');
+}
  readout('reserve',Math.round(p.kickLeft)+'%');
  const wait=Math.ceil(p.ready-race.time);
  const nextGel=p.gels?null:race.nextGel;

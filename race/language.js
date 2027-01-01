@@ -57,7 +57,7 @@ const da={
  'Difficulty':'Sværhedsgrad','Easy':'Let','Medium':'Mellem',
  'Standard energy and sprint drain. Gels restore 40 energy and sprint points.':'Normalt energi- og sprintforbrug. En gel giver 40 energi- og sprintpoint.',
  'Energy and sprint drain 15% slower. Gels restore 45 energy and sprint points.':'Energi og sprint falder 15 % langsommere. En gel giver 45 energi- og sprintpoint.',
- 'Gels · Press RB or G. Start with one gel. Get one every 25 km. Wait 20 s between gels. Use at {limit}% or less for all {points} energy and sprint points.':'Gel · Tryk på RB eller G. Start med én gel. Få en ny for hver 25 km. Vent 20 s mellem geler. Brug ved højst {limit} % for alle {points} energi- og sprintpoint.',
+ 'Gels · Press RB or G. Start with one gel. Get one every 20 km. Wait 20 s between gels. Use at {limit}% or less for all {points} energy and sprint points.':'Gel · Tryk på RB eller G. Start med én gel. Få en ny for hver 20 km. Vent 20 s mellem geler. Brug ved højst {limit} % for alle {points} energi- og sprintpoint.',
  'Energy & Sprint':'Energi & Sprint',
  'Draft · Follow a wheel slightly toward the wind arrow. Above 15% you see Draft unless sprinting. Shelter boosts speed, cuts energy drain and speeds recovery. It fades after 3 m and ends at 12 m or 0.82 m from the wake.':'Læ · Følg et hjul lidt i pilens retning. Læ vises over 15 %, undtagen under sprint. Læ øger farten, mindsker energitabet og giver hurtigere restitution. Effekten aftager efter 3 m og forsvinder ved 12 m eller 0,82 m fra læzonen.',
  'Lines · The crown is steady. Gutters are fast when dry and slippery when wet. Wide, softer tyres suit stones. Narrow, firm tyres favour tarmac. Strain weakens sprints and recovery. Rest in the draft. Optional repairs are automatic.':'Spor · Midten er stabil. Kanten er hurtig i tørvejr og glat i regn. Brede, bløde dæk passer til brosten. Smalle, hårde dæk passer til asfalt. Belastning svækker sprint og restitution. Hvil i læ. Tilvalgte reparationer sker automatisk.',
@@ -69,7 +69,7 @@ const da={
  "Ready": "Klar"
 ,
  'Roubaix / The Hell of the North':'Roubaix / Helvedet i nord',
- 'Choose your race':'Vælg løb','Team':'Hold','Rider':'Rytter','Weather':'Vejr','Graphics':'Grafik',
+ 'Choose your race':'Vælg løb','Mode':'Tilstand','Team':'Hold','Rider':'Rytter','Weather':'Vejr','Graphics':'Grafik',
  'Golden hour':'Den gyldne time','Morning to sunset':'Morgen til solnedgang','Desktop Extreme':'Desktop Ekstrem','Morning sun':'Morgensol','Sun after rain':'Sol efter regn',
  'Changing skies':'Skiftende vejr','Sunny and dry':'Solrigt og tørt','Overcast':'Overskyet','Heavy rain':'Kraftig regn',
  'Desktop Ultra':'Desktop Ultra','Full detail':'Alle detaljer','Handheld':'Håndholdt','Handheld + shadows':'Håndholdt + skygger','Help me pedal and follow wheels':'Hjælp mig med at træde i pedalerne og ligge på hjul',

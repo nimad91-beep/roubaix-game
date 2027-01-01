@@ -9,7 +9,7 @@ import {strategy,plan,accelerate} from './tactics.js';
 import {runIn,gateSpeed} from './velodrome.js';
 import {paris,ronde} from './events.js';
 const {finish}=paris;
-const gelInterval=25000;
+const gelInterval=20000;
 
 export const modes=[
  ['Arenberg challenge',164100,167000,1],
