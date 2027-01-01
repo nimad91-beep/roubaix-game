@@ -1,7 +1,7 @@
 import {frameController,profile} from './performance.js';
 import {t} from './language.js';
 import {canvasRace} from './canvas-race.js';
-import {compatibilityScale,forceCanvas} from './compatibility.js';
+import {compatibilityScale,forceCanvas,xboxContext,firstFrame} from './compatibility.js';
 import {upload} from './uploads.js';
 import {expression} from './portraits.js';
 import {celebration,salute} from './festa.js';
@@ -164,20 +164,33 @@ function bunch(scene,world,course){
   }
  };
 }
-export function display(canvas,labels){
+function desktopContext(canvas){
+ const attrs={alpha:true,depth:true,stencil:true,antialias:true,powerPreference:'high-performance'};
+ for(const options of [attrs,{alpha:false,antialias:false,stencil:false},undefined]){
+  for(const api of ['webgl2','webgl','experimental-webgl']){
+   try{
+    const gl=canvas.getContext(api,options);
+    if(gl)return gl;
+   }catch{continue}
+  }
+ }
+ return null;
+}
+export function display(canvas,labels,startup){
  const direct=document.getElementById('quality')?.value==='compat';
  // Request the context on the race canvas itself, without reserving a second GPU context.
  if(forceCanvas(location.search))return canvasRace(canvas,labels);
- const attrs={alpha:true,depth:true,stencil:true,antialias:!direct,powerPreference:direct?'default':'high-performance'};
- let context;
- for(const options of [attrs,{alpha:false,antialias:false,stencil:false},undefined]){
-  for(const api of direct?['webgl2']:['webgl2','webgl','experimental-webgl']){
-   try{context=canvas.getContext(api,options)}catch{continue}
-   if(context)break;
-  }
-  if(context)break;
+ if(direct)startup??=xboxContext(canvas);
+ const context=startup?startup.gl:desktopContext(canvas);
+ if(!context){
+  const fallback=canvasRace(canvas,labels);
+  fallback.graphicsStatus=startup?.reason;
+  return fallback;
  }
- if(!context)return canvasRace(canvas,labels);
+ if(startup){
+  canvas.addEventListener('webglcontextlost',()=>{render.graphicsStatus='WebGL 2 · '+t('Context lost')});
+  canvas.addEventListener('webglcontextrestored',()=>{render.graphicsStatus=''});
+ }
  const renderer=new T.WebGLRenderer({canvas,context,antialias:!direct});
  if(!direct)renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.55));
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
@@ -334,6 +347,9 @@ export function display(canvas,labels){
   else{
    expose??=lens(renderer);
    expose(scene,camera,distance,portrait,race.ultra,extreme?sun:null,world.climate,world.nearSun);
+  }
+  if(startup&&!render.graphicsStatus){
+   render.graphicsStatus='WebGL 2 · '+startup.name+' · '+firstFrame(context);
   }
   if(panel&&(sample||panel.textContent==='FPS …')&&options.monitor&&options.monitor!=='off'){
    const info=renderer.info,stats=world.stats;

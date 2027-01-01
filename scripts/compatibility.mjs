@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {xboxMode,compatibilityScale} from '../race/compatibility.js';
+import {xboxMode,compatibilityScale,xboxContext} from '../race/compatibility.js';
 
 const edge={userAgent:'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/133.0 Edg/133.0',platform:'Win32'};
 assert.equal(xboxMode(edge,''),false);
@@ -24,3 +24,21 @@ for(const [width,height,resolution,w,h] of [
  assert.deepEqual([Math.floor(width*ratio),Math.floor(height*ratio)],[w,h]);
 }
 console.log('Xbox UA, platform, manual fallback and render dimensions passed');
+
+for(const success of [1,2,3,0]){
+ const canvas=new EventTarget(),calls=[],gl={};
+ canvas.getContext=(api,options)=>{
+  assert.equal(api,'webgl2');
+  calls.push(options);
+  if(calls.length===success)return gl;
+  if(calls.length===1)throw Error('Rejected attributes');
+  canvas.dispatchEvent(Object.assign(new Event('webglcontextcreationerror'),{statusMessage:'Unavailable'}));
+  return null;
+ };
+ const result=xboxContext(canvas);
+ assert.equal(result.gl,success?gl:null);
+ assert.equal(result.name,[undefined,'light','game','default'][success]);
+ assert.deepEqual(calls.map(o=>o?.stencil),[false,true,undefined].slice(0,success||3));
+ if(!success)assert.equal(result.reason,'Unavailable');
+}
+console.log('Xbox WebGL 2 retries and creation diagnostics passed');

@@ -20,6 +20,13 @@ with sync_playwright() as pw:
       localStorage.setItem('roubaix-pwa-graphics','extreme');
       localStorage.setItem('roubaix-pwa-resolution','2160');
       localStorage.setItem('roubaix-pwa-hd','on');
+      const get=HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext=function(api,options){
+        if(this===document.querySelector('canvas') && api.startsWith('webgl') && !window.firstRequest){
+          window.firstRequest=[api,this.width,this.height,options];
+        }
+        return get.apply(this,arguments);
+      };
       // Stop after a race frame and inspect WebGL directly. HUD text must
       // not mask a blank 3D framebuffer, which is the reported failure.
       const schedule=window.requestAnimationFrame.bind(window);
@@ -67,4 +74,9 @@ with sync_playwright() as pw:
     assert report['colors'] > 64 and report['dark'] > 20 and report['light'] > 20
     assert 'Draw calls' in page.inner_text('#performance')
     page.screenshot(path=str(output/'race.png'))
+    assert page.evaluate('window.firstRequest') == ['webgl2',320,180,dict(alpha=False,antialias=False,depth=True,stencil=False)]
+    page.evaluate("document.getElementById('pause').click()")
+    tag=page.text_content('#tag')
+    print(tag,flush=True)
+    assert 'WebGL 2 · light' in tag and ' RGBA' in tag
     browser.close()

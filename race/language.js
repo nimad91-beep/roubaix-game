@@ -101,6 +101,7 @@ const da={
  'Ease off and recover':'Sæt tempoet ned og spar kræfter','Release Sprint to recharge':'Slip Sprint for at genvinde kræfter',
  'Pedalling for you • Steer to pass':'Automatisk tråd • Styr for at overhale','Hold Y, R2 or W to pedal':'Hold Y, R2 eller W nede for at træde',
  'Arenberg chicane':'Chikanen ved Arenberg','Sprint for the line!':'Spurt mod mål!',
+ 'Context lost':'WebGL-forbindelse mistet',
  'Unable to start 3D. Open in a WebGL-enabled browser. ':'Kan ikke starte 3D. Åbn i en browser med WebGL. ',
  'No gamepad detected · Press a face button or check your Steam Input layout.':'Ingen controller fundet · Tryk på en knap, eller tjek Steam Input.',
  'Press the sprint button now · A resets · Menu cancels':'Tryk på sprintknappen nu · A nulstiller · Menu annullerer',
