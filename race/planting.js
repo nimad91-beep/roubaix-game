@@ -30,13 +30,14 @@ export function planting(images,air,at){
    shader.vertexShader=`
     attribute vec3 crown;
     uniform vec3 sunRay;
-    uniform float elapsed,skyMix,wetness,amber;
+    uniform float elapsed,skyMix,wetness,amber,wind;
    `+shader.vertexShader
     .replace('#include <begin_vertex>',`
      #include <begin_vertex>
      float t=elapsed*1.28+crown.y;
      float drift=sin(t)+.38*sin(2.42*t+crown.x*1.6)+.19*sin(t*.43);
-     transformed.xz+=vec2(.73,.41)*crown.z*drift*(1.+.38*cos(elapsed*1.14)+.24*wetness);
+     float gust=1.+min(1.6,abs(wind)*.2);
+     transformed.xz+=vec2(.73,.41)*crown.z*drift*(1.+.38*cos(elapsed*1.14)+.24*wetness)*gust;
     `)
     .replace('#include <color_vertex>',`
      #include <color_vertex>

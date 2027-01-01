@@ -25,7 +25,7 @@ export function climate(){
  const skyMix={value:0},wetness={value:0},elapsed={value:0};
  return {extreme:{value:0},rainRate:{value:0},velocity:{value:new T.Vector3()},woods:{value:0},skyMix,wetness,elapsed,amber:{value:0},
   reflectionMap:{value:null},reflectionVP:{value:new T.Matrix4()},roadUp:{value:new T.Vector3(0,1,0)},
-  compact:{value:0},deck:{value:0},kitDirt:{value:0}};
+  compact:{value:0},deck:{value:0},wind:{value:0},kitDirt:{value:0}};
 }
 // Shared by the panorama and the coating. Sample a band of the original
 // sky with the photographed sun mapped to the light's current elevation.
@@ -278,6 +278,7 @@ export function atmosphere(scene,world,hemi,sun){
   u.kitDirt.value=race.weather==='rain'?.19+.81*smooth(t,0,62):
     (!race.weather||race.weather==='dynamic')?smooth(t,27,64):0;
   u.skyMix.value=w.cloud;u.elapsed.value=t;u.wetness.value=w.wet;
+  u.wind.value=race.player.wind||0;
   u.extreme.value=race.extreme?1:0;
   // A brief warm break in the receding front. The light, panorama and
   // road coating all use the same angle and colour through the transition.

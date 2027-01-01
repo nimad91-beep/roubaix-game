@@ -127,7 +127,7 @@ function passingLine(pack,i,r,block,margin,time){
 // Ease outward when a faster or sprinting rider noses into a tight gap behind
 // us (e.g. two riders 96 cm apart), preserving wheel and handlebar clearances.
 function yieldLine(pack,i,r,margin,player,input){
- if(r.sprint||input.brake||player.v<5)return null;
+ if(r.sprint||input.brake||player.v<3.2)return null;
  let shift=0,urgency=0;
  for(let j=i+1;j<pack.length;j++){
   const b=pack[j],dz=r.before-b.x;

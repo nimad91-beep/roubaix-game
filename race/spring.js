@@ -55,8 +55,8 @@ export function spring(images,air){
  for(const m of boughs){
   m.customProgramCacheKey=()=>'springOak';
   m.onBeforeCompile=shader=>{
-   shader.uniforms.elapsed=air.elapsed;
-   shader.vertexShader='varying vec3 leafTone; uniform float elapsed;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+   shader.uniforms.elapsed=air.elapsed;shader.uniforms.wind=air.wind;
+   shader.vertexShader='varying vec3 leafTone; uniform float elapsed,wind;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>
     float phase=dot(instanceMatrix[3].xz,vec2(.31,.17));
     float family=sin(phase*1.22);
@@ -64,7 +64,8 @@ export function spring(images,air){
     // Vary the width of one flank within the original clearance envelope.
     transformed.x*=1.-.19*smoothstep(-.32,.42,position.y)*(.5+position.x*family);
     float flex=smoothstep(-.21,.5,position.y);
-    transformed.x+=flex*(.009*sin(phase+elapsed*1.6)+.004*sin(phase*3.+elapsed*3.1));
+    float gust=1.+min(1.5,abs(wind)*.18);
+    transformed.x+=flex*gust*(.009*sin(phase+elapsed*1.6)+.004*sin(phase*3.+elapsed*3.1));
    `);
    shader.fragmentShader='varying vec3 leafTone;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
     #include <map_fragment>

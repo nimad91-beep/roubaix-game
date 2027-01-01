@@ -58,6 +58,10 @@ export function glazing(material,air,images){
     vec3 sky=skyProbe(glassSky,ref,windowSun,overcastWindow,.136);
     float paneF=reflectance(dot(normal,normalize(vViewPosition)),.043);
     outgoingLight=mix(outgoingLight*.66,sky,.17+.74*paneF);
+   }else{
+    float baseAO=.76+.24*smoothstep(0.,.18,vMapUv.y);
+    float eavesAO=.83+.17*(1.-smoothstep(.88,1.,vMapUv.y));
+    outgoingLight*=baseAO*eavesAO;
    }
    #include <opaque_fragment>
   `);

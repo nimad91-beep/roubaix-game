@@ -15,11 +15,12 @@ export function raceWaves(pack){
 export function passingWave(f,heads,s){
  let best=Infinity,focus=s,pulse=0;
  for(let i=0;i<heads.length;i++){
-  const delta=f.d+f.delay-heads[i];
-  const d=Math.abs(delta-3);
+  const head=heads[i];
+  const delta=f.d+f.delay-head;
+  const d=Math.abs(delta-3.5);
   if(d<best){
-   best=d;focus=heads[i];
-   pulse=(1-T.MathUtils.smoothstep(d,4,i?18:27))*(i?.76:1);
+   best=d;focus=head;
+   pulse=Math.min(1,(1-T.MathUtils.smoothstep(d,5,i?20:29))*(i?.82:1));
   }
  }
  if(!heads.length)return {focus:s,pulse:0};

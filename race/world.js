@@ -277,7 +277,8 @@ export function landscape(scene,c,renderer,extreme=false){
      #include <map_fragment>
      float stain=texture2D(cloudTexture,vMapUv*vec2(.38,.095)).r;
      float fired=smoothstep(.01,.13,diffuseColor.r-diffuseColor.g);
-     diffuseColor.rgb*=mix(vec3(.72,.76,.81),vec3(1.23,1.12,1.),stain);
+     float wallBase=.78+.22*smoothstep(0.,.16,fract(vMapUv.y));
+     diffuseColor.rgb*=mix(vec3(.72,.76,.81),vec3(1.23,1.12,1.),stain)*wallBase;
      diffuseColor.rgb*=1.-wallWet*(.16+.21*fired);
     `).replace('#include <roughnessmap_fragment>',`
      #include <roughnessmap_fragment>
