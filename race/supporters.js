@@ -406,7 +406,7 @@ export function supporters(scene,images,air){
  return function update(chunks,s,cam,pack=[],options={},sight,shadows=true){
   const heads=raceWaves(pack);show.reset(air.elapsed.value);
   const sparse=options.crowds==='low'||(options.crowds==='auto'&&options.battery);
-  const compact=sparse||(options.crowds!=='high'&&air.compact?.value),now=air.elapsed.value;
+  const compact=sparse||(options.crowds!=='high'&&(air.compact?.value||air.deck?.value>.5)),now=air.elapsed.value;
   for(const batch of parts)batch.count=0;
   cam.getWorldDirection(forward);
   // Test the footprint of a two-metre caster as well as its head.

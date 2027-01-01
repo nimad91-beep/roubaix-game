@@ -21,7 +21,7 @@ export function lens(renderer){
   mistTint:{value:new T.Color()},shadowTint:{value:new T.Vector3()},highlightTint:{value:new T.Vector3()},
   lightPyramid:{value:null},exposure:{value:null},forest:{value:0},
   nearLight:{value:new T.Matrix4()},closeDepth:{value:null},solarDepth:{value:null},viewToLight:{value:new T.Matrix4()},tangent:{value:new T.Vector2()},
-  lightView:{value:new T.Vector3()},scattering:{value:new T.Color()},extreme:{value:false},warmth:{value:0},rgb:{value:target.texture},depthMap:{value:target.depthTexture},
+  lightView:{value:new T.Vector3()},scattering:{value:new T.Color()},extreme:{value:false},deck:{value:false},warmth:{value:0},rgb:{value:target.texture},depthMap:{value:target.depthTexture},
   shaftsMap:{value:shaftsTarget.texture},useShaftsMap:{value:true},
   currToPrev:{value:new T.Matrix4()},motionScale:{value:0},sharpen:{value:.42},
   size:{value:size},planes:{value:new T.Vector2()},ultra:{value:false},focus:{value:4},portrait:{value:false}};
@@ -190,6 +190,7 @@ export function lens(renderer){
    target.dispose();
   }
   target.setSize(size.x,size.y);
+  uniforms.deck.value=!!options?.deck;
   uniforms.sharpen.value=(options?.deck||lowRes)?0:.42;
   uniforms.planes.value.set(camera.near,camera.far);uniforms.focus.value=focus;uniforms.portrait.value=portrait;
   camera.updateMatrixWorld();

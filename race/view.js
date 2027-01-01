@@ -115,7 +115,7 @@ function bunch(scene,world,course){
    const contactRoll=-Math.atan(bank)-roll;
    model.group.updateMatrix();
    if(mirror&&d<(compact?29:44))pack.reflect(r,model.group.matrix,angle);
-   if(r!==race.player && (wide||(!photo&&!reverse&&gap< -9)||d>(reduced?4:photo?11:race.ultra?12:8))){
+   if(r!==race.player && (wide||(!photo&&!reverse&&gap< -9)||d>(reduced?4:photo?11:(race.deck||!race.ultra)?8:12))){
     pack.add(r,model.group.matrix,angle,d>(reduced?15:30),contactRoll);
     continue;
    }
@@ -129,7 +129,7 @@ function bunch(scene,world,course){
     plate.matrix.copy(model.torso.matrixWorld);plate.matrixWorldNeedsUpdate=true;
    }
    for(const {o,inst,channel} of parts){
-    if(o.userData.small&&!photo&&gap>(race.handheld?9:17))continue;
+    if(o.userData.small&&!photo&&gap>((race.handheld||race.deck)?9:17))continue;
     const j=inst.count++;
     if(j>=inst.instanceMatrix.count){
      const bigger=new T.InstancedBufferAttribute(new Float32Array(j*32),16);
@@ -277,6 +277,7 @@ export function display(canvas,labels,startup){
    (shadows==='high'||shadows==='low'||!compact||!!race.shadows),
    shadows==='low'||(compact&&shadows!=='high'),race.ultra);
   world.climate.compact.value=compact?1:0;
+  world.climate.deck.value=race.deck&&!photo?1:0;
   const underpass=course.event.italy&&race.player.m>275996&&race.player.m<276178;
   const wide=(view===3||!!view.peloton)&&!underpass;
   const p=race.player,s=p.x,l=p.lane,preview=view===-1;
@@ -358,7 +359,7 @@ export function display(canvas,labels,startup){
   }else{
    reflect??=roadMirror(renderer);
    if(mirror)timer.begin('Mirror');
-   reflect(scene,camera,world,s,compact,race.ultra,mirror);
+   reflect(scene,camera,world,s,compact,race.ultra,mirror,!!race.deck&&!photo);
    if(mirror)timer.end();
   }
   if(compact){

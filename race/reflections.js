@@ -16,7 +16,7 @@ export function roadMirror(renderer){
  eye.layers.set(1);
  const clip=new T.Plane(),v=new T.Vector4(),q=new T.Vector4();
  const clearColor=new T.Color();
- function reflect(scene,camera,world,s,compact,ultra=false,enabled=true){
+ function reflect(scene,camera,world,s,compact,ultra=false,enabled=true,deck=false){
   const u=world.climate,at=world.at;
   // Tangent fit centred on the first wheels in the camera's foreground.
   // This follows slope and banking, unlike a fixed horizontal water plane.
@@ -30,14 +30,14 @@ export function roadMirror(renderer){
    u.reflectionVP.value.elements.fill(0);
    return;
   }
-  const w=u.extreme.value?Math.min(960,Math.max(480,renderer.domElement.width*.5|0)):compact?320:ultra?Math.min(960,Math.max(512,renderer.domElement.width*.5|0)):576,h=Math.max(96,Math.round(w/camera.aspect));
+  const w=deck?Math.min(480,Math.max(320,renderer.domElement.width*.5|0)):u.extreme.value?Math.min(960,Math.max(480,renderer.domElement.width*.5|0)):compact?320:ultra?Math.min(960,Math.max(512,renderer.domElement.width*.5|0)):576,h=Math.max(96,Math.round(w/camera.aspect));
   target.setSize(w,h);
   u.reflectionMap.value=target.texture;
   eye.position.copy(camera.position).sub(pivot).reflect(n).add(pivot);
   camera.getWorldDirection(toward).reflect(n).add(eye.position);
   up.set(0,1,0).applyQuaternion(camera.quaternion).reflect(n);
   eye.up.copy(up);eye.lookAt(toward);
-  eye.aspect=camera.aspect;eye.fov=camera.fov;eye.near=.08;eye.far=compact?72:u.extreme.value?128:100;
+  eye.aspect=camera.aspect;eye.fov=camera.fov;eye.near=.08;eye.far=compact||deck?72:u.extreme.value?128:100;
   eye.updateProjectionMatrix();eye.updateMatrixWorld();
   // Oblique near plane (Lengyel) clips the underside of curbs, embedded
   // trunks and scenery on descending roads before they can leak through.

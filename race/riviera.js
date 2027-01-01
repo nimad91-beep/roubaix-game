@@ -28,18 +28,90 @@ function paintedWall(){
  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=6;return t;
 }
 function panes(){
- const c=document.createElement('canvas');c.width=512;c.height=256;
- const g=c.getContext('2d'),rand=rng(222);
- g.fillStyle='#b8c0bb';g.fillRect(0,0,512,256);
- for(let i=0;i<512;i+=64){
-  const grad=g.createLinearGradient(0,0,0,250);
-  grad.addColorStop(0,'#c7dee5');grad.addColorStop(.6,'#889d9c');grad.addColorStop(1,'#33534a');
-  g.fillStyle=grad;g.fillRect(i+2,0,59,256);
-  g.fillStyle='rgba(255,255,255,'+rand()*.36+')';g.fillRect(i+2,0,59,256);
-  g.fillStyle='#3d4645';g.fillRect(i,0,2,256);
+ const w=512,h=256,c=document.createElement('canvas');c.width=w;c.height=h;
+ const nc=document.createElement('canvas');nc.width=w;nc.height=h;
+ const rc=document.createElement('canvas');rc.width=w;rc.height=h;
+ const g=c.getContext('2d'),ng=nc.getContext('2d'),rg=rc.getContext('2d'),rand=rng(222);
+ g.fillStyle='#5c6662';g.fillRect(0,0,w,h);
+ ng.fillStyle='#8080ff';ng.fillRect(0,0,w,h);
+ rg.fillStyle='#585858';rg.fillRect(0,0,w,h);
+ // Bays with interior foliage benches, subtle limewash dust, and wavy glass normals.
+ for(let i=0;i<w;i+=64){
+  const tint=rand()*.12-.06;
+  const grad=g.createLinearGradient(0,0,0,h);
+  grad.addColorStop(0,`rgb(${Math.round(138+tint*90)},${Math.round(154+tint*90)},${Math.round(152+tint*80)})`);
+  grad.addColorStop(.48,`rgb(${Math.round(78+tint*55)},${Math.round(98+tint*55)},${Math.round(88+tint*50)})`);
+  grad.addColorStop(.78,`rgb(${Math.round(46+tint*35)},${Math.round(64+tint*35)},${Math.round(52+tint*30)})`);
+  grad.addColorStop(1,'rgb(36,48,40)');
+  g.fillStyle=grad;g.fillRect(i+3,0,58,h);
+  // Soft interior bench/foliage silhouettes behind the glass.
+  for(let b=0;b<5;b++){
+   const bh=34+rand()*42,bx=i+6+b*10;
+   g.fillStyle=`rgba(${28+Math.floor(rand()*20)},${54+Math.floor(rand()*28)},${36+Math.floor(rand()*18)},${.32+rand()*.24})`;
+   g.fillRect(bx,h-bh-10,12+rand()*8,bh+10);
+  }
+  // Whitewashed condensation/dust streaks concentrated toward lower edges.
+  const haze=g.createLinearGradient(0,0,0,h);
+  haze.addColorStop(0,`rgba(220,224,214,${.06+rand()*.18})`);
+  haze.addColorStop(.65,`rgba(205,208,195,${.12+rand()*.24})`);
+  haze.addColorStop(1,`rgba(165,168,152,${.28+rand()*.24})`);
+  g.fillStyle=haze;g.fillRect(i+3,0,58,h);
+  // Roughness: dustier near bottom, glossier near top.
+  const rGrad=rg.createLinearGradient(0,0,0,h);
+  const baseR=Math.round(55+rand()*65);
+  rGrad.addColorStop(0,`rgb(${baseR},${baseR},${baseR})`);
+  rGrad.addColorStop(.7,`rgb(${baseR+50},${baseR+50},${baseR+50})`);
+  rGrad.addColorStop(1,`rgb(${Math.min(240,baseR+105)},${Math.min(240,baseR+105)},${Math.min(240,baseR+105)})`);
+  rg.fillStyle=rGrad;rg.fillRect(i+3,0,58,h);
+  // Subtle pane bow/wave in normal map so specular highlights break up per pane.
+  const tiltX=Math.round(128+(rand()-.5)*22),tiltY=Math.round(128+(rand()-.5)*16);
+  ng.fillStyle=`rgb(${tiltX},${tiltY},252)`;ng.fillRect(i+3,0,58,h);
+  // Vertical glazing bar with bevelled normal.
+  g.fillStyle='#4b5250';g.fillRect(i,0,3,h);
+  g.fillStyle='#8c928e';g.fillRect(i+1,0,1,h);
+  ng.fillStyle='rgb(64,128,232)';ng.fillRect(i,0,1,h);
+  ng.fillStyle='rgb(192,128,232)';ng.fillRect(i+2,0,1,h);
+  rg.fillStyle='#b8b8b8';rg.fillRect(i,0,3,h);
  }
- for(let y of [0,114,249]){g.fillStyle='#515552';g.fillRect(0,y,512,7);g.fillStyle='#e2dfd2';g.fillRect(0,y,512,3)}
- const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t;
+ // Horizontal transoms/purlins and weathered algae line along the base.
+ for(const y of [0,118,247]){
+  g.fillStyle='#464d4a';g.fillRect(0,y,w,9);
+  g.fillStyle='#969c95';g.fillRect(0,y+1,w,2);
+  g.fillStyle='#2f3632';g.fillRect(0,y+7,w,2);
+  ng.fillStyle='rgb(128,64,232)';ng.fillRect(0,y,w,2);
+  ng.fillStyle='rgb(128,192,232)';ng.fillRect(0,y+7,w,2);
+  rg.fillStyle='#c4c4c4';rg.fillRect(0,y,w,9);
+ }
+ const moss=g.createLinearGradient(0,h-26,0,h);
+ moss.addColorStop(0,'rgba(44,54,36,0)');moss.addColorStop(1,'rgba(38,48,30,.58)');
+ g.fillStyle=moss;g.fillRect(0,h-26,w,26);
+ const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+ map.wrapS=map.wrapT=T.RepeatWrapping;
+ const normalMap=new T.CanvasTexture(nc);normalMap.anisotropy=4;normalMap.wrapS=normalMap.wrapT=T.RepeatWrapping;
+ const roughnessMap=new T.CanvasTexture(rc);roughnessMap.anisotropy=4;roughnessMap.wrapS=roughnessMap.wrapT=T.RepeatWrapping;
+ return {map,normalMap,roughnessMap};
+}
+function glasshouse(m,air,images){
+ const prev=m.onBeforeCompile;
+ m.customProgramCacheKey=()=>'liguria-greenhouse';
+ m.onBeforeCompile=shader=>{
+  prev?.(shader);
+  shader.uniforms.ghSky={value:images.day};shader.uniforms.ghSun=air.sunRay;shader.uniforms.ghCloud=air.skyMix;
+  shader.fragmentShader=`uniform sampler2D ghSky;uniform vec3 ghSun;uniform float ghCloud;\n`+shader.fragmentShader
+   .replace('#include <opaque_fragment>',`
+    vec3 ghView=normalize(vViewPosition);
+    vec3 ghRef=inverseTransformDirection(reflect(-ghView,normal),viewMatrix);
+    float ghFacing=clamp(dot(normal,ghView),0.,1.);
+    float ghFresnel=.045+.955*pow(1.-ghFacing,4.);
+    float ghRough=roughnessFactor;
+    vec3 ghSkyCol=textureLod(ghSky,vec2(.5+atan(ghRef.z,ghRef.x)*.15915494,.5+asin(clamp(ghRef.y,-1.,1.))*.31830989),ghRough*3.).rgb;
+    float ghGlint=pow(max(0.,dot(ghRef,ghSun)),mix(280.,28.,ghRough))*(1.-ghCloud)*(1.-.65*ghRough);
+    vec3 ghEnv=mix(ghSkyCol*.85,vec3(1.,.9,.74)*1.35,ghGlint*.6);
+    float ghMask=smoothstep(.88,.25,ghRough);
+    outgoingLight=mix(outgoingLight,ghEnv,ghFresnel*ghMask*.72);
+    #include <opaque_fragment>
+   `);
+ };
 }
 function crown(i){
  const g=new T.PlaneGeometry(1,1,1,12),uv=g.attributes.uv;
@@ -60,7 +132,7 @@ function segment(i){
 export function riviera({doorway,grove,at,space,images,mat,box,white,slate,cream,rail,boughs,air}){
  const rich=!!air.extreme.value;
  const ledges=[0,1,2].map(i=>balcony(i,!rich));
- const balconies=mat('balcony',0xffffff,null,{vertexColors:true});
+ const balconies=mat('balcony',0xd6cfc2,null,{vertexColors:true,roughness:.88});
  balconies.userData.liguria=true;
  const signs=rich?[0,1,2].map(i=>mat('bottega'+i,0xffffff,fascia(i))):[];
  const blocks=[0,1,2,3].map(palazzo),trees=[0,1,2].map(crown),letters=[0,1,2,3].map(segment);
@@ -68,19 +140,20 @@ export function riviera({doorway,grove,at,space,images,mat,box,white,slate,cream
  const cafe=mat('cafe',0xffffff,images.cafe,{roughness:.48});
 
  const brass=mat('trimRiviera',0xb28c4e,null,{metalness:.31,roughness:.36});
- const faces=mat('riviera',0xfff8ef,images.italyfacade);
+ const faces=mat('riviera',0xf5ece0,images.italyfacade,{roughness:.9});
  if(rich)glazing(faces,air,images);
  const greenery=boughs.map((b,i)=>{
   const m=b.clone();m.map=images.italyleaves;m.color.set([0xc2cec9,0xecf3d9,0xd1dfcc][i]);
   m.onBeforeCompile=b.onBeforeCompile;m.customProgramCacheKey=b.customProgramCacheKey;return m;
  });
  boughs.push(...greenery);
- const stone=mat('dryStone',0xe8edfa,images.italystone,{normalMap:images.italystoneN,normalScale:new T.Vector2(.84,.84)});
+ const stone=mat('dryStone',0xe2e4ec,images.italystone,{normalMap:images.italystoneN,normalScale:new T.Vector2(.84,.84)});
  const rock=mat('cut',0xc8c8bc,images.italycrag,{normalMap:images.italycragN,normalScale:new T.Vector2(.8,.8)});
  const cliff=mat('outcrop',0xc6bbac,images.cliff,{normalMap:images.cliffN,normalScale:new T.Vector2(.97,.97)});
  const banks=[483,721,9].map(escarpment),rails=[guardrail(-1),guardrail(1)],clumps=[15,32,89].map(bank);
  const reeds=mat('blades',0xffffff,null,{vertexColors:true});
- const zinc=mat('beam',0xffffff,null,{vertexColors:true,metalness:.27,roughness:.43});
+ const zinc=mat('beam',0xffffff,null,{vertexColors:true,metalness:.32,roughness:.45});
+ const frame=mat('greenhouseFrame',0xbec3bf,null,{metalness:.46,roughness:.48});
  // Limestone shelves at the exposed lip. Use a seed separate from the
  // street layout so placing a rock cannot displace a tree or a house.
  const shelves=rich?[383,928,163].map(seed=>{
@@ -96,14 +169,16 @@ export function riviera({doorway,grove,at,space,images,mat,box,white,slate,cream
  }):[];
  const stud=new T.SphereGeometry(1,7,5),reflector=mat('redGlass',0xc9280e,null,{roughness:.2});
  patina(stone);patina(rock);
- const greenhouse=mat('nursery',0xffffff,panes(),{roughness:.22,metalness:.18});
- const terra=mat('terra',0xcf7340,images.roof);
+ const ghMaps=panes();
+ const greenhouse=mat('nursery',0xffffff,ghMaps.map,{normalMap:ghMaps.normalMap,normalScale:new T.Vector2(.7,.7),roughnessMap:ghMaps.roughnessMap,roughness:1,metalness:.08});
+ if(rich)glasshouse(greenhouse,air,images);
+ const terra=mat('terra',0xc46b3e,images.roof,{normalMap:images.tileN,normalScale:new T.Vector2(.9,.9),roughness:.88});
  const cap=new T.CylinderGeometry(.01,.707,1,4).rotateY(Math.PI/4);
  const mural=mat('benvenuti',0xffffff,paintedWall());
  const stripes=[0x157455,0xa53421,0xf2eed9].map((c,i)=>mat('awning'+i,c));
  const dark=mat('castIron',0x314240),lamp=mat('light',0xffecbc,null,{emissive:0xff9f40,emissiveIntensity:2});
- for(const m of [faces,stone,rock,terra,greenhouse,mural,cliff,zinc,cafe]){m.userData.liguria=true;sunlight(m,air,images)}
- const details=primavera({doorway,space,box,mat,stone,cream,white,dark,greenhouse,terra,rail,stud,lamp,cap,faces,blocks,cafe,stripes});
+ for(const m of [faces,stone,rock,terra,greenhouse,mural,cliff,zinc,frame,cafe]){m.userData.liguria=true;sunlight(m,air,images)}
+ const details=primavera({doorway,space,box,mat,stone,cream,white:frame,dark,greenhouse,terra,rail,stud,lamp,cap,faces,blocks,cafe,stripes});
  return function scenery(obj,fansAt,s,k,edge,fans){
   const r=rng((s*236563+k*10947)>>>0),a=at(s).a,city=town(s);
   const coastal=s<cipressa||s>=269600&&s<foot;
@@ -261,13 +336,13 @@ export function riviera({doorway,grove,at,space,images,mat,box,white,slate,cream
    obj(box,greenhouse,s,lot,3.54,7.38,2.72,10.25);
    for(const side of [-1,1]){
     obj(box,greenhouse,s,lot+side*1.83,5.42,3.91,.12,10.26,0,side*.31);
-    obj(box,white,s,lot+side*3.71,4.87,.17,.13,10.4);
+    obj(box,frame,s,lot+side*3.71,4.87,.17,.13,10.4);
     for(const z of [-5,-2.5,0,2.5,5]){
-     obj(box,white,s,lot+side*3.7,3.52,.118,2.79,.084,0,0,0,z);
-     obj(box,white,s,lot+side*1.83,5.49,3.98,.11,.08,0,side*.31,0,z);
+     obj(box,frame,s,lot+side*3.7,3.52,.118,2.79,.084,0,0,0,z);
+     obj(box,frame,s,lot+side*1.83,5.49,3.98,.11,.08,0,side*.31,0,z);
     }
    }
-   obj(box,white,s,lot,6.04,.21,.16,10.4);
+   obj(box,frame,s,lot,6.04,.21,.16,10.4);
   }else if(city){
    if(plaza){
     obj(box,stone,s,k*(edge+6),-3.63,6.65,7,9.76);

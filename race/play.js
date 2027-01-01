@@ -299,7 +299,7 @@ function start(){
  $('pausePage').classList.remove('finished');
  $('start').blur();keys.clear();setView(0);savedAt=0;lastGelCount=-1;
  race=new Race(modes[$('mode').value],+$('rider').value,$('assist').checked,$('difficulty').value);
- $('gelGuide').textContent=t('Gels · Press RB or G. Start with one gel. Get one every 20 km. Wait 20 s between gels. Use at {limit}% or less for all {points} energy and sprint points.')
+ $('gelGuide').textContent=t('Gels · Press RB or G. Start with one gel. Get one every 20 km (max 3). Wait 20 s between gels. Use at {limit}% or less for all {points} energy and sprint points.')
   .replace('{limit}',100-race.gelPoints).replace('{points}',race.gelPoints);
  race.setup={width:parseInt($('tyres').value),pressure:parseInt($('psi').value),failures:$('failures').checked};
  race.strategy.seed=Math.random()*Math.PI*2;
@@ -522,9 +522,9 @@ function hud(input){
  readout('stock',p.gels);
 if(p.gels!==lastGelCount){
  lastGelCount=p.gels;
- const pips=$('gelPips'),shown=Math.min(5,p.gels);
+ const pips=$('gelPips');
  const svg=(empty)=>`<svg viewBox="0 0 12 16" aria-hidden="true" class="${empty?'empty':''}"><path d="M2 1h8l1 3v9.5A1.5 1.5 0 0 1 9.5 15h-7A1.5 1.5 0 0 1 1 13.5V4z" fill="${empty?'none':'#52d4f5'}" stroke="${empty?'#9bc8d8':'#0c1e2a'}" stroke-width="1.2"/><rect x="3" y="6.5" width="6" height="4" rx="1" fill="${empty?'none':'#ffdc48'}"/></svg>`;
- pips.innerHTML=(shown?svg(false).repeat(shown):svg(true))+(p.gels>5?`<b style="font-size:10px;color:#ffdc48">+${p.gels-5}</b>`:'');
+ pips.innerHTML=Array.from({length:3},(_,i)=>svg(i>=p.gels)).join('');
 }
  readout('reserve',Math.round(p.kickLeft)+'%');
  const wait=Math.ceil(p.ready-race.time);

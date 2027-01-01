@@ -9,7 +9,7 @@ import {strategy,plan,accelerate} from './tactics.js';
 import {runIn,gateSpeed} from './velodrome.js';
 import {paris,ronde} from './events.js';
 const {finish}=paris;
-const gelInterval=20000;
+const gelInterval=20000,maxGels=3;
 
 export const modes=[
  ['Arenberg challenge',164100,167000,1],
@@ -466,8 +466,9 @@ export class Race{
    if(me){
     const gained=c.gelStops(metres)-c.gelStops(r.m);
     if(gained>0){
-     r.gels+=gained;
-     this.gelPickupUntil=this.time+2;
+     const before=r.gels;
+     r.gels=Math.min(maxGels,r.gels+gained);
+     if(r.gels>before)this.gelPickupUntil=this.time+2;
     }
    }
    r.x=x;r.m=metres;

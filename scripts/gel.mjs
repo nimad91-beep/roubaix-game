@@ -22,12 +22,12 @@ for(const mode of modes){
   const stop=c.start+i*20000;
   setPosition(race,c.at(stop)-.2);
   race.tick(.005,{pedal:true});
-  assert.equal(p.gels,i);
+  assert.equal(p.gels,Math.min(3,i));
   race.tick(.04,{pedal:true});
-  assert.equal(p.gels,i+1);
+  assert.equal(p.gels,Math.min(3,i+1));
   assert.equal(race.stats.gelsUsed,0);
   race.tick(.04,{pedal:true});
-  assert.equal(p.gels,i+1);
+  assert.equal(p.gels,Math.min(3,i+1));
  }
  assert.equal(race.nextGel,null);
 }

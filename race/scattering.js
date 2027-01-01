@@ -7,7 +7,7 @@ export const scatter=/* glsl */`
  uniform mat4 viewToLight;
  uniform vec2 tangent;
  uniform vec3 lightView, scattering;
- uniform bool extreme;
+ uniform bool extreme,deck;
  uniform float warmth;
  vec3 directionAt(vec2 uv){return vec3((uv*2.-1.)*tangent,-1.);}
  uniform highp sampler2D closeDepth;
@@ -43,9 +43,12 @@ export const scatter=/* glsl */`
   float mist=forest*(.58+.42*warmth);
   float density=.021+.023*mist;
   float lit=0.,transmit=1.;
+  int steps=deck?16:24;
+  float invSteps=1./float(steps);
   if(dot(scattering,scattering)>0.)for(int j=0;j<24;j++){
-   float t=(float(j)+jitter)/24.;
-   float end=(float(j)+1.)/24.;
+   if(j>=steps)break;
+   float t=(float(j)+jitter)*invSteps;
+   float end=(float(j)+1.)*invSteps;
    vec3 q=viewToLight[3].xyz+farStep*t*t;
    vec3 p=nearLight[3].xyz+nearStep*t*t;
    float distant=boundaryFade(p,${blendStart},${blendEnd});
@@ -91,8 +94,8 @@ export const scatter=/* glsl */`
   vec3 a=centre-positionAt(coord-h),b=positionAt(coord+h)-centre;
   return abs(a.z)<abs(b.z)?a:b;
  }
- float contact(vec3 p,vec3 n,vec2 uv,float radius){
-  vec3 v=positionAt(uv)-p;
+ float contactDepth(vec3 p,vec3 n,vec2 uv,float depth,float radius){
+  vec3 v=directionAt(uv)*depth-p;
   float dist=length(v);
   float bias=.004+.0015*abs(p.z);
   float horizon=max(0.,dot(n,v)-bias)/max(.001,dist);
@@ -102,20 +105,25 @@ export const scatter=/* glsl */`
  // plane. Compare opposing samples against a perspective-correct chord,
  // rejecting silhouettes and single depth-code jumps on flat surfaces.
  vec3 bounceAt(vec3 colour,float d){
-  if(d>32.)return colour;
+  float farCut=deck?24.:32.;
+  float nearCut=deck?13.:17.;
+  if(d>farCut)return colour;
   vec3 p=directionAt(coord)*d;
   vec3 surfaceAxis=cross(derivativeAt(p,vec2(1./size.x,0.)),derivativeAt(p,vec2(0.,1./size.y)));
   vec3 surfaceN=surfaceAxis*inversesqrt(max(1.e-20,dot(surfaceAxis,surfaceAxis)));
   float edgeAO=0.;
   float blocked=0.;
   vec3 bleed=vec3(0.);
+  int taps=deck?6:8;
+  float gain=deck?8./6.:1.;
   for(int i=0;i<8;i++){
+   if(i>=taps)break;
    float n=float(i)+.5;
    vec2 axis=vec2(cos(n*2.4),sin(n*2.4));
    vec2 offset=round(axis*min(size.y*.036,size.y*(.04+.026*n)/(d*tangent.y)))/size;
    vec2 a=coord+offset,b=coord-offset;
-   edgeAO+=contact(p,surfaceN,a,.51)+contact(p,surfaceN,b,.51);
    float x=metres(a),y=metres(b);
+   edgeAO+=contactDepth(p,surfaceN,a,x,.51)+contactDepth(p,surfaceN,b,y,.51);
    float chord=2.*x*y/max(.01,x+y);
    float radius=length(offset*tangent*2.)*d;
    float closer=d-min(x,y),farther=max(x,y)-d;
@@ -126,6 +134,6 @@ export const scatter=/* glsl */`
    blocked+=w;
    bleed+=w*min(vec3(.58),texture2D(rgb,x<y?a:b).rgb);
   }
-  return colour+(1.-smoothstep(17.,32.,d))*(bleed*.011-colour*min(.42,blocked*.037+edgeAO*.084));
+  return colour+(1.-smoothstep(nearCut,farCut,d))*(bleed*.011*gain-colour*min(.42,(blocked*.037+edgeAO*.084)*gain));
  }
 `;

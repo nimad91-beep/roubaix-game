@@ -226,7 +226,69 @@ export function landscape(scene,c,renderer,extreme=false){
     `);
   };
  }
- const slab=mat('slab',0xa19888),glass=mat('glass',0x3c4651),cream=mat('cream',0xf3ecd2);
+ function wallPlaster(){
+  const s=256,c=document.createElement('canvas');c.width=c.height=s;
+  const nc=document.createElement('canvas');nc.width=nc.height=s;
+  const g=c.getContext('2d'),ng=nc.getContext('2d');
+  let seed=4123;const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  g.fillStyle='#dfd7c2';g.fillRect(0,0,s,s);
+  ng.fillStyle='#8080ff';ng.fillRect(0,0,s,s);
+  for(let i=0;i<900;i++){
+   const x=rand()*s,y=rand()*s,r=2+rand()*16,v=Math.round((rand()-.5)*28);
+   g.fillStyle=`rgba(${205+v},${196+v},${176+v},${.14+rand()*.16})`;
+   g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill();
+   ng.fillStyle=`rgba(${128+Math.round((rand()-.5)*24)},${128+Math.round((rand()-.5)*24)},248,.22)`;
+   ng.beginPath();ng.arc(x,y,r*.8,0,Math.PI*2);ng.fill();
+  }
+  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(2,2);
+  const normalMap=new T.CanvasTexture(nc);normalMap.wrapS=normalMap.wrapT=T.RepeatWrapping;normalMap.repeat.set(2,2);
+  return {map,normalMap};
+ }
+ function slateCourses(){
+  const s=256,c=document.createElement('canvas');c.width=c.height=s;
+  const nc=document.createElement('canvas');nc.width=nc.height=s;
+  const g=c.getContext('2d'),ng=nc.getContext('2d');
+  let seed=9081;const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  g.fillStyle='#343c46';g.fillRect(0,0,s,s);
+  ng.fillStyle='#8080ff';ng.fillRect(0,0,s,s);
+  const rows=8,cols=6,rh=s/rows,cw=s/cols;
+  for(let r=0;r<rows;r++){
+   const off=(r%2)*cw*.5;
+   for(let col=-1;col<=cols;col++){
+    const x=col*cw+off,y=r*rh,t=Math.round((rand()-.5)*26);
+    g.fillStyle=`rgb(${64+t},${72+t},${82+t})`;g.fillRect(x+1,y+1,cw-2,rh-2);
+    g.fillStyle='rgba(20,24,30,.55)';g.fillRect(x,y+rh-2,cw,2);
+    ng.fillStyle='rgb(128,158,242)';ng.fillRect(x+1,y+rh-3,cw-2,2);
+    ng.fillStyle='rgb(106,128,246)';ng.fillRect(x+1,y+1,1,rh-2);
+   }
+  }
+  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(3,3);
+  const normalMap=new T.CanvasTexture(nc);normalMap.wrapS=normalMap.wrapT=T.RepeatWrapping;normalMap.repeat.set(3,3);
+  return {map,normalMap};
+ }
+ const plasterMaps=wallPlaster(),slateMaps=slateCourses();
+ const weatherMasonry=m=>{
+  if(!extreme)return m;
+  m.customProgramCacheKey=()=>'weathered-masonry';
+  m.onBeforeCompile=shader=>{
+   shader.uniforms.wallWet=air.wetness;
+   shader.fragmentShader='uniform float wallWet;\n'+shader.fragmentShader
+    .replace('#include <map_fragment>',`
+     #include <map_fragment>
+     float stain=texture2D(cloudTexture,vMapUv*vec2(.38,.095)).r;
+     float fired=smoothstep(.01,.13,diffuseColor.r-diffuseColor.g);
+     diffuseColor.rgb*=mix(vec3(.72,.76,.81),vec3(1.23,1.12,1.),stain);
+     diffuseColor.rgb*=1.-wallWet*(.16+.21*fired);
+    `).replace('#include <roughnessmap_fragment>',`
+     #include <roughnessmap_fragment>
+     roughnessFactor=mix(.92,.44,wallWet*fired*stain);
+    `);
+  };
+  return m;
+ };
+ const slab=mat('slab',0x9a9181,plasterMaps.map,{roughness:.92}),glass=mat('glass',0x3c4651);
+ const cream=mat('cream',0xece3cc,plasterMaps.map,{normalMap:plasterMaps.normalMap,normalScale:new T.Vector2(.45,.45),roughness:.92});
+ const redBrick=weatherMasonry(mat('red',0xc28371,images.wall,{normalMap:images.brickN,roughness:.9}));
  // Glazing picks up the sky, with warm rooms interspersed among cool panes.
  glass.customProgramCacheKey=()=>'village-glass';
  glass.onBeforeCompile=shader=>{
@@ -249,9 +311,9 @@ export function landscape(scene,c,renderer,extreme=false){
   `);
  };
  glass.defines={USE_UV:''};
- const roof=mat('roof',0xb7a69d,images.roof,{normalMap:images.tileN});
- const slate=mat('slate',0x4c5560);
- const plinth=mat('plinth',0x726556);
+ const roof=mat('roof',0xb09f94,images.roof,{normalMap:images.tileN,normalScale:new T.Vector2(.85,.85),roughness:.88});
+ const slate=mat('slate',0x58626e,slateMaps.map,{normalMap:slateMaps.normalMap,normalScale:new T.Vector2(.65,.65),roughness:.74});
+ const plinth=mat('plinth',0x6c6052,plasterMaps.map,{roughness:.92});
  const tower=new T.CylinderGeometry(.76,1,1,22);
  const cone=new T.ConeGeometry(1,1,20);
  const field=color=>mat('grass'+color,new T.Color(color).multiplyScalar(2.4),images.turf);
@@ -260,7 +322,7 @@ export function landscape(scene,c,renderer,extreme=false){
  const wire=mat('wire',0x64594c);
  const rubble=chips(),margin=vergeMaterial(images,air);
  const shoulder=mat('earth',0xe8dfce,images.earth);
- for(const material of [shoulder,margin,rows,brick,slab,roof,wood])sunlight(material,air,images);
+ for(const material of [shoulder,margin,rows,brick,redBrick,cream,slab,plinth,roof,slate,wood])sunlight(material,air,images);
  const grove=garden(images,air,mat);
  const vergeRock=mat('scree',0xfffdf7,images.grassRock,{normalMap:images.grassRockN,normalScale:new T.Vector2(.7,.7)});
  groundCover(vergeRock,images,air);
@@ -375,7 +437,7 @@ export function landscape(scene,c,renderer,extreme=false){
     obj(geo,m,s,off,y,w,h,depth,yaw,roll,pitch,d);
    }
    const half=pub?4.65:3.37,front=l-half;
-   const face=italy?mat('villa'+style,[0xf1c68e,0xe59873,0xffe6bc][style%3],images.wall):style===0?cream:style===1?mat('red',0xc58a7a,images.wall):brick;
+   const face=italy?mat('villa'+style,[0xf1c68e,0xe59873,0xffe6bc][style%3],images.wall):style===0?cream:style===1?redBrick:brick;
    const cap=italy?mat('terra',0xcf7050,images.roof):style%2?roof:slate;
    if(style===1||pub){
     for(const k2 of [-1,1]){
@@ -1094,7 +1156,7 @@ export function landscape(scene,c,renderer,extreme=false){
     }
     const src=mesh.userData.source;
     if(!src)continue;
-    if(src.userData.architecture)mesh.visible=Math.abs(distance)<(air.compact.value?110:155);
+    if(src.userData.architecture)mesh.visible=Math.abs(distance)<((air.compact.value||air.deck?.value>.5)?110:155);
     if(src===panel)mesh.geometry=distance>(mesh.geometry===panel?37:30)?distantPanel:panel;
     // Bare branches cast well past the visible crown at low sun.
     if(src===branch)mesh.visible=distance<(sparse?45:90)||(shadows&&mesh.castShadow);
