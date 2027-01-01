@@ -31,7 +31,7 @@ let event=paris, {teams,field}=event,trace;
 const $=id=>document.getElementById(id);
 const keys=new Set();
 const sprintKey=code=>['ShiftLeft','ShiftRight','Enter','NumpadEnter','Space'].includes(code);
-let sprintTap=false;
+let sprintTap=false,steerTap=0;
 let race,render,playing=false,last=0,view=0,frame=0,savedAt=0;
 const eligible=commonTeams(data.races);
 let cup=readCup(eligible),series=false,soloMode,volatile=false;
@@ -282,7 +282,7 @@ function start(){
  $('pausePage').classList.remove('finished');
  $('start').blur();keys.clear();setView(0);savedAt=0;
  race=new Race(modes[$('mode').value],+$('rider').value,$('assist').checked,$('difficulty').value);
- $('gelGuide').textContent=t('Gels · Press R3 or G. Start with one gel. Get one every 25 km. Wait 20 s between gels. Use at {limit}% blue or less for all {points} sprint points. A custom Sprint binding overrides R3.')
+ $('gelGuide').textContent=t('Gels · Press RB or G. Start with one gel. Get one every 25 km. Wait 20 s between gels. Use at {limit}% blue or less for all {points} sprint points.')
   .replace('{limit}',100-race.gelPoints).replace('{points}',race.gelPoints);
  race.setup={width:parseInt($('tyres').value),pressure:parseInt($('psi').value),failures:$('failures').checked};
  race.strategy.seed=Math.random()*Math.PI*2;
@@ -293,7 +293,7 @@ function start(){
 }
 function resume(){
  audio.start($('sound').checked);
- sprintTap=false;document.activeElement?.blur();$('overlay').hidden=true;playing=true;last=performance.now();cancelAnimationFrame(frame);frame=requestAnimationFrame(loop);
+ sprintTap=false;steerTap=0;document.activeElement?.blur();$('overlay').hidden=true;playing=true;last=performance.now();cancelAnimationFrame(frame);frame=requestAnimationFrame(loop);
 }
 function pause(){
  if(!race||!playing)return;
@@ -454,6 +454,11 @@ addEventListener('keydown',e=>{
   e.preventDefault();
   if(!e.repeat)sprintTap=true;
  }
+ // Steam Input can deliver a complete key press between two race frames.
+ if(!e.repeat){
+  if(e.code==='KeyA'||e.code==='ArrowLeft')steerTap=-1;
+  if(e.code==='KeyD'||e.code==='ArrowRight')steerTap=1;
+ }
  keys.add(e.code);if(e.code.startsWith('Arrow'))e.preventDefault();
 });
 addEventListener('keyup',e=>keys.delete(e.code));
@@ -529,7 +534,7 @@ function hud(input){
  readout('zone',zone);readout('sectorLeft',sectorLeft);
  const hint=bend|| (p.repair>race.time?t(p.fault)+' · '+t('Repair')+' '+Math.ceil(p.repair-race.time)+' s':p.energy<12?t('Ease off and recover'):p.kickLeft<4?t('Release Sprint to recharge'):race.time<7?(race.assist?t('Pedalling for you • Steer to pass'):t('Hold Y, R2 or W to pedal')):event===paris&&p.m>164290&&p.m<164400?t('Arenberg chicane'):c.goal-p.x<185?t('Sprint for the line!'):'');
  readout('hint',hint);$('hint').hidden=!hint;
- const deck=padState(),held={ArrowLeft:deck.steer<0,ArrowRight:deck.steer>0,ArrowUp:input.pedal,ArrowDown:deck.brake,ShiftLeft:input.sprint};
+ const held={ArrowLeft:input.steer<0,ArrowRight:input.steer>0,ArrowUp:input.pedal,ArrowDown:input.brake,ShiftLeft:input.sprint};
  document.querySelectorAll('[data-key]').forEach(b=>b.classList.toggle('on',keys.has(b.dataset.key)||held[b.dataset.key]));
 }
 function loop(t){
@@ -539,12 +544,12 @@ function loop(t){
  const input={pedal:down('KeyW','ArrowUp')||pad.pedal,
  brake:down('KeyS','ArrowDown')||pad.brake,
  sprint:sprintTap||pad.sprint||[...keys].some(sprintKey),
- steer:Number(down('KeyD','ArrowRight'))-Number(down('KeyA','ArrowLeft'))||pad.steer};
+ steer:Number(down('KeyD','ArrowRight'))-Number(down('KeyA','ArrowLeft'))||steerTap||pad.steer};
  // The timestamp for this paint can predate the Start event. Do not
  // publish a HUD or audio frame until the physics clock advances.
  if(t-last<=.001){frame=requestAnimationFrame(loop);return}
  let dt=Math.min(.25,(t-last)/1000);last=t;
- sprintTap=false;
+ sprintTap=false;steerTap=0;
  while(dt>1e-6){const step=Math.min(dt,.04);race.tick(step,input);dt-=step}
  if((race.course.start===0||event===sanremo)&&race.time-savedAt>=15)checkpoint();
  hud(input);render(race,view);

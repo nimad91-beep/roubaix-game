@@ -13,7 +13,7 @@ for(const button of [1,6,13])assert(read(pad(button)).brake);
 for(const button of [7,12])assert(read(pad(button)).pedal);
 assert(read(pad(7,0,.24)).pedal);
 assert(!read(pad(7,0,.04)).pedal);
-for(const [i,name] of [[2,'X'],[3,'Y'],[9,'Menu'],[4,'L1'],[5,'R1']])assert(read(pad(i)).held.has(name));
+for(const [i,name] of [[2,'X'],[3,'Y'],[9,'Menu'],[4,'LB'],[5,'RB']])assert(read(pad(i)).held.has(name));
 for(const mode of ['dynamic','cloudy','rain','sun','morning','gold','day','dusk']){
  let prev=conditions(mode,0);
  for(let i=1;i<=2400;i++){
@@ -29,7 +29,7 @@ assert.equal(conditions('dynamic',79).rain,0);
 assert(conditions('dynamic',79).wet>.8);
 assert.equal(conditions('dynamic',112).wet,0);
 console.log('Controller inputs and weather transitions passed.');
-assert(read(pad(4)).sprint);
+for(const i of [4,5])assert(!read(pad(i),i).sprint);
 assert(!read(pad(1)).sprint);
 assert(read(pad(1),1).sprint);
 assert(!read(pad(1),1).brake);

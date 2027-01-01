@@ -35,7 +35,7 @@ with sync_playwright() as pw:
   assert run("Array.from(quality.options,o=>o.value)") == ['ultra','full','plus','deck']
   print('Desktop Ultra default, both Handheld settings available')
  else:run("quality.value='deck'")
- run("""()=>{document.querySelector('#start').click();step(0,3,14,10)}""")
+ run("""()=>{document.querySelector('#start').click();step(0,3,14,4)}""")
  p.screenshot(path='/tmp/DesktopHUD.png' if desktop else '/tmp/HUD.png')
  if desktop:
   assert run("""()=>{let c=document.querySelector('canvas');return [c.width,c.height,c.getContext('webgl2').getError()]}""")==[1920,1080,0]
@@ -50,13 +50,13 @@ with sync_playwright() as pw:
  if p.locator('#command').count():
   assert p.inner_text('#command')=='Lead out' and p.inner_text('#mate')
   assert run("document.querySelector('#metrics').getBoundingClientRect().bottom<600")
-  print('L3 plus pedal, steering and sprint passed',flush=True)
+  print('LB plus pedal, steering and sprint passed',flush=True)
  if desktop:
   assert not errors,errors
   print('1920 × 1080 race start passed')
   b.close()
   sys.exit()
- run("step(11);step(9)")
+ run("step(5);step(9)")
  assert p.inner_text('#stock')=='0'
  p.screenshot(path='/tmp/Pause.png')
  run("step();step(13);step();step(0)")
@@ -64,7 +64,7 @@ with sync_playwright() as pw:
  p.screenshot(path='/tmp/Help.png')
  run("step();step(1)")
  assert run("manual.hidden&&!overlay.hidden")
- run("""()=>{language.value='da';language.dispatchEvent(new Event('change'));document.querySelector('#start').click();dispatchEvent(new KeyboardEvent('keydown',{code:'KeyT'}));step(4,7,15);dispatchEvent(new KeyboardEvent('keydown',{code:'KeyG'}));step();step(9);help.click()}""")
+ run("""()=>{language.value='da';language.dispatchEvent(new Event('change'));document.querySelector('#start').click();dispatchEvent(new KeyboardEvent('keydown',{code:'KeyT'}));step(0,7,15);dispatchEvent(new KeyboardEvent('keydown',{code:'KeyG'}));step();step(9);help.click()}""")
  assert p.inner_text('#stock')=='0'
  assert 'Sådan' in p.inner_text('#manual')
  if p.locator('#command').count():

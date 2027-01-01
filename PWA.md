@@ -22,6 +22,10 @@ Use the same Chrome profile for setup and Gaming Mode. Choose a gamepad layout w
 
 To check steering, pause and move the left stick horizontally. The controller number should stay steady and X should move from negative on the left to positive on the right. Small movements inside the 18% dead zone show up in the percentages but do not steer. If buttons register and X stays at zero, check the shortcut’s Steam Input layout under Joysticks. Set Left Joystick Behavior to Joystick and its output to Left Joystick. The D-pad also steers.
 
+If the stick moves but steering does not respond, pause with the stick centered, select **Calibrate steering**, push the left stick fully right, then release. The game saves the horizontal axis and direction for that controller in this browser. Check the Steering percentage by moving left and right. To reset, start calibration and press X. If the prompt never changes, check Steam Input or map stick left and right to A and D on the keyboard.
+
+In a race, LB cycles team orders, RB uses a gel, A sprints and X changes the view. Old sprint assignments on LB or RB are ignored. Photo mode still uses both bumpers to rotate.
+
 ## Build and publish
 
 From the source root with Node 22 or newer, run

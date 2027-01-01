@@ -44,6 +44,8 @@ with sync_playwright() as pw:
   p.select_option('#mode','9')
   p.evaluate("clickId('start')")
   wait_started()
+  p.evaluate('testRace.player.kickLeft=32;tap(4);tap(5)')
+  assert p.evaluate('testRace.strategy.order===1 && testRace.player.gels===0 && testView===0')
   lanes=p.evaluate('''() => {
    const r=testRace;
    r.pack=[r.player];r.player.lane=0;
@@ -60,6 +62,27 @@ with sync_playwright() as pw:
   assert right>0 and left<right and abs(left-neutral)<.001 and digital>neutral,(lanes,errors)
   assert 'X -80%' in p.inner_text('#padStatus'),p.inner_text('#padStatus')
   assert not errors,errors
+  p.evaluate('''() => {
+   deck.axes=[0,0,0,0];step();clickId('bindSteer');step();
+   deck.axes[2]=-.9;step();deck.axes[2]=0;step();
+   deck.axes[2]=-.9;step();
+  }''')
+  assert 'Steering 100%' in p.inner_text('#padStatus'),p.inner_text('#padStatus')
+  assert p.evaluate('''() => {
+   deck.axes[2]=0;step();tap(9);
+   testRace.player.lane=0;
+   deck.axes[2]=-.9;step();step();
+   const right=testRace.player.lane;
+   deck.axes[2]=.9;step();step();
+   return right>0 && testRace.player.lane<right;
+  }''')
+  assert not errors,errors
+  p.evaluate("deck.axes[2]=0;step();testRace.player.lane=0")
+  p.keyboard.press('ArrowLeft')
+  assert p.evaluate("step();testRace.player.lane<0")
+  p.evaluate("tap(9);clickId('bindSteer');step();tap(2)")
+  assert p.evaluate("localStorage.getItem('roubaix-steering')==='null'")
+  print('Bumpers, inverted steering calibration, keyboard pulses and reset passed')
   print('Stick menu navigation, race steering, centering, D-pad and pause diagnostics passed',lanes)
   b.close()
   sys.exit(0)
@@ -115,7 +138,7 @@ with sync_playwright() as pw:
   if lang=='en':
    p.keyboard.press('g')
   else:
-   p.evaluate('tap(11)')
+   p.evaluate('tap(5)')
   p.evaluate('step()')
   assert '45' in p.inner_text('#effect') and p.inner_text('#stock')=='0'
   assert re.search(rb'<title>.*?(v[0-9]+)',html).group(1).decode() in p.title()
