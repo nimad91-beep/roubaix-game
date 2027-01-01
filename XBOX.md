@@ -6,7 +6,7 @@ In v43, `race/play.js` imports the engine before creating the renderer and decod
 
 ## Next console check
 
-Serve `xbox-check.html` beside the game. It runs without a game import or service worker registration. On Xbox, close other Edge tabs, quit Edge, reopen the browser and photograph the results including the boxes and Edge version. Record the Xbox model. The probe makes no network requests for test results. A pass verifies triangle readback. A visible triangle also checks presentation.
+[Open the published Xbox graphics check](https://nimad91-beep.github.io/roubaix-game/xbox-check.html). It runs without a game import or service worker registration. On Xbox, close other Edge tabs, quit Edge, reopen the browser and photograph the results including the boxes and Edge version. Record the Xbox model. The probe makes no network requests for test results. A pass verifies triangle readback. A visible triangle also checks presentation.
 
 | Observation | Next experiment |
 | --- | --- |
