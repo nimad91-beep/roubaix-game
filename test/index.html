@@ -434,9 +434,9 @@ button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3
 <div class="toggles"><label id="assistLabel"><input type="checkbox" id="assist" checked> Help me pedal and follow wheels</label><label class="toggle"><input id="failures" type="checkbox"> Mechanical failures</label><label class="toggle"><input id="sound" type="checkbox" checked> Race sound</label></div>
 </div>
 <div class="fields" id="displayOptions" hidden>
-<div><label for="quality">Graphics</label><select id="quality"><option value="extreme">Extreme · Steam Deck</option><option value="ultra">Desktop Ultra</option><option value="full">Full detail</option><option value="plus">Handheld + shadows</option><option value="deck">Handheld</option><option value="battery">Handheld · Battery</option><option value="compat">Compatibility (Xbox)</option></select></div>
+<div><label for="quality">Graphics</label><select id="quality"><option value="deck">Steam Deck</option><option value="desktop">Desktop</option><option value="compat">Compatibility</option></select></div>
 <div><label for="resolution">Resolution</label>
-<select id="resolution"><option value="0">Auto · 1080p</option><option value="540">540p</option><option value="640">640p</option><option value="720">720p</option><option value="800">800p · Steam Deck</option><option value="900">900p</option><option value="1080">1080p</option><option value="1440">1440p</option><option value="2160">2160p</option></select>
+<select id="resolution"><option value="0">Auto</option><option value="720">720p</option><option value="800">800p · Steam Deck</option><option value="1080">1080p</option><option value="1440">1440p</option></select>
 <p id="scaleNote">The picture scales to fit your screen. Menus stay sharp.</p>
 <p id="compatNote" hidden>Up to 720p without shadows or post-processing.</p></div>
 <div id="appMenu"><label for="textures">Textures</label><button id="textures"></button></div>
@@ -529,7 +529,7 @@ async function setupRoubaix(pack, size) {
     try { return localStorage.getItem(key + name); } catch { return null; }
   };
   const save = (name, value) => localStorage.setItem(key + name, value);
-  if (!read('graphics') && screen.width <= 1280) quality.value = 'extreme';
+  if (!read('graphics')) quality.value = screen.width <= 1280 ? 'deck' : 'desktop';
 
   let prompt, hd = false, downloading = false, failed = false, ready = false, update = false;
   function refresh() {
