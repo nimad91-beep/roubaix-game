@@ -1,0 +1,641 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Roubaix / The Hell of the North · v44 · Handheld</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111719;color:#fff;font:15px Arial,sans-serif;overflow:hidden;user-select:none;overscroll-behavior:none}
+canvas,#menu,#hud,#overlay{position:fixed;inset:0}canvas{width:100%;height:100%}
+[hidden]{display:none!important}
+#menu{background:linear-gradient(90deg,rgba(8,15,20,.96),rgba(8,15,20,.85) 29%,transparent 77%);overflow:auto;padding:5vh 5vw;display:flex;align-items:safe center}
+main{width:min(410px,90vw);text-shadow:0 1px 5px #0006}
+small,label,.meta{display:block;text-transform:uppercase;letter-spacing:1.75px;font-weight:800;font-size:11px;color:#c4cbd0}
+em,.gold{color:#ffdc48;font-style:normal}
+h1{font-size:clamp(62px,7vw,100px);letter-spacing:-.073em;margin:8px 0 0;line-height:.96;font-weight:1000;font-style:italic}
+h2{font-size:30px;margin:9px 0}
+p{line-height:1.5;margin:8px 0 14px;color:#dfe3e3}
+button,select{font:bold 16px Arial;color:white;cursor:pointer;border:none;border-radius:8px;padding:12px 14px;background:#1a2229ec}
+select{display:block;width:100%;border:1px solid #ffffff36;margin:6px 0 14px}
+option{background:#161c23}button:active,.on{transform:scale(.97);background:#ffdb45;color:#111}
+.primary{width:100%;background:#ffdb45;color:#101619;font-weight:900;padding:16px;display:flex;justify-content:space-between;font-size:18px}
+
+#assistLabel{display:flex;align-items:center;gap:9px;text-transform:none;font-size:14px;letter-spacing:0;margin:16px 0;color:white}
+input{width:19px;height:19px;accent-color:#ffdc48;margin:0}
+#caption{position:fixed;bottom:5vh;right:4vw;text-align:right;text-shadow:0 1px 7px black;font-weight:bold}
+#hud{touch-action:none;pointer-events:none;padding:calc(12px + env(safe-area-inset-top)) 2vw}
+#hud button{pointer-events:auto;touch-action:none}
+.top,.row,.pad{display:flex;align-items:center;gap:7px}.top{justify-content:space-between;align-items:start}
+.panel,#overlay>div{background:#0d141bf0;border-radius:12px;padding:14px 18px;font-variant-numeric:tabular-nums}
+b{font-weight:900}.big{font-size:32px;letter-spacing:-1.6px;font-weight:900}.panel small{font-size:10px}
+#metrics{width:215px}.between{justify-content:space-between}
+meter{width:100%}.bar{height:6px;background:#ffffff30;overflow:hidden;border-radius:4px;margin:5px 0 9px}
+.bar i{display:block;height:100%;background:#ffdb45}.bar i#kick{background:#52d4f5}
+
+#road .bar{margin:10px 0 0;height:4px}
+#zone{font-size:17px;margin-top:5px}
+#pads{position:absolute;bottom:calc(17px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;left:2vw;right:2vw}
+.pad button{min-width:64px;height:64px;box-shadow:0 2px 6px #0002;background:#101920dc;border:1px solid #ffffff50}
+.pad button.on{color:#121820;background:#ffdc48}
+.pad .arrow{font-size:25px}#hint{position:absolute;left:50%;transform:translateX(-50%);bottom:105px;background:#0d141be8;border-radius:12px;padding:10px 14px;text-align:center;font-size:14px}
+#overlay{background:#060d16aa;display:grid;place-items:center;overflow:auto}#overlay>div{width:min(420px,92vw);padding:26px}
+#overlay button{margin-top:12px;width:100%}
+#map{display:block;width:100%;height:100px;margin:auto}#error{position:fixed;bottom:0;background:#933;padding:12px}
+@media(max-width:740px),(max-height:520px){
+ #menu{background:#08101796}#caption{display:none}.panel{padding:9px}.big{font-size:23px}
+ #metrics{width:142px}.panel small{font-size:8px;letter-spacing:.5px}#zone{font-size:13px}
+ button{padding:9px 10px;font-size:13px}.pad button{min-width:45px;height:50px}.pad{gap:4px}
+ #hint{bottom:79px;width:75%;font-size:12px}
+}
+@media(max-width:550px){
+ #hint{width:92%}#pads{bottom:20px}.pad button{padding:6px 10px}#menu main{width:100%}
+}
+canvas{touch-action:none}
+#photo{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom));width:100%;text-align:center}
+#photo small{color:#fff;text-shadow:0 1px 5px #000;margin-bottom:10px}
+#photo button{margin:2px}
+#overlay>div{max-height:92dvh;overflow:auto}
+
+#overlay{background:#050b12a6;padding:12px}
+#overlay>div{width:min(870px,96vw);max-height:94dvh;padding:24px 28px;border:1px solid #ffffff30;background:#0e1721f7;box-shadow:0 12px 52px #03091077}
+#pauseGrid{display:grid;grid-template-columns:1fr 250px;gap:30px}
+#guide{width:100%;border-collapse:collapse;font-size:15px;text-align:left}
+#guide th{font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:#b5c5d2;padding:10px 0}
+#guide td{border-top:1px solid #ffffff1a;padding:10px 0}
+#guide td:nth-child(2){font-weight:bold;color:#ffdf60}
+#guide td:last-child{color:#c1ceda}
+#padStatus,#menuPad{font-size:13px;color:#90dcce;line-height:1.43;margin-top:12px}
+#menuPad{margin-top:5px}
+#overlay h2{letter-spacing:-.8px;font-size:34px}
+#overlay button{margin-top:9px;background:#233242}
+#overlay .primary{background:#ffdb45}
+#overlay #detail{font-size:14px;max-width:62ch}
+#map{height:94px}
+#photoHelp{background:#0d141bf2;display:inline-block;padding:8px 14px;letter-spacing:.8px;border-radius:8px}
+button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3px}
+.choices{display:grid;grid-template-columns:1.13fr 1fr;gap:12px;margin-top:12px}
+.choices select{margin-bottom:3px;min-width:0;padding:10px;font-size:15px}
+.choices>div{min-width:0}
+@media(max-height:820px) and (min-width:740px){#menu{padding-block:12px}h1{font-size:64px}select{margin-bottom:9px}#assistLabel{margin:11px 0}#note{margin-bottom:0}}
+@media(max-width:720px){#pauseGrid{grid-template-columns:1fr;gap:6px}#overlay>div{padding:16px}#map{display:none}#guide{font-size:13px}#guide td{padding:7px 0}}
+@media(max-height:610px){#overlay>div{padding:14px 20px}#guide td{padding:6px 0}#overlay h2{font-size:24px}#map{height:58px}}
+#camera{display:flex;align-items:center;justify-content:center;gap:7px;min-width:110px}
+#camera svg{color:#ffdc48}
+@media(max-width:850px){#camera{font-size:13px;padding:10px;min-width:82px;gap:5px}}
+@media(max-width:720px){#photoHelp{display:none}#photo button{font-size:12px;padding:9px 10px}}
+@media(max-width:550px){#photo{display:grid;grid-template-columns:repeat(3,1fr);padding-inline:10px}#photo br{display:none}#photo button{min-height:44px}}
+#language{width:auto;margin:0;padding:5px 9px;font-size:14px}
+#mast{display:flex;align-items:center;justify-content:space-between;gap:7px}
+#names{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#names span{position:absolute;top:0;left:0;white-space:nowrap;font:bold 12px/20px Arial;background:#0a131fec;border-left:4px solid;border-radius:4px;padding:0 7px;box-shadow:0 1px 3px #0005}
+#names span:after{content:"";position:absolute;left:calc(50% - 6px);bottom:-5px;border:5px solid transparent;border-top-color:#0a131fec;border-bottom:0}
+#metrics #gel{display:block;width:100%;margin:7px 0 3px;padding:5px;font-size:13px;background:#22435b}
+#metrics #effect{letter-spacing:0;color:#78dcff}
+#metrics .bar{height:8px}
+#manual p{font-size:17px;line-height:1.35;margin:12px 0}
+#road{border-top:3px solid #70d6cb}
+#road.pave{border-color:#ffdb45}
+#splits{display:flex;align-items:center;justify-content:space-between;margin-top:8px;gap:6px;color:#99e7df;font:bold 13px Arial}
+#sectorLeft{color:#eef2f5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#slope,#gap{white-space:nowrap}
+#energyValue,#reserve{float:right;letter-spacing:0;font-size:12px}
+#metrics .big{font-variant-numeric:tabular-nums}
+@media(max-width:980px){#sectorLeft{display:none}#splits{font-size:11px}}
+#order{display:flex;width:100%;margin-top:10px;justify-content:space-between;font-size:13px;padding:8px;background:#ffe056;color:#091929}
+#order span+span{font-size:11px;opacity:.76}
+#move,#mate{font-size:13px;line-height:1.28;margin-top:6px;color:#ffe056}
+#mate{color:#92e7dd}#mate:empty{display:none}
+#names span.helper{background:#ffdf4a;color:#101820;border-color:#fff!important}
+#names span.helper:after{border-top-color:#ffdf4a}
+@media(max-width:850px){#order,#move,#mate{font-size:11px}#order{padding:5px}}
+@media(max-height:820px){#manual p{font-size:16px;margin:9px 0}}
+ .bikeSetup{display:grid;grid-template-columns:1fr 1fr 1.28fr;gap:8px;align-items:center;margin-top:8px}
+.bikeSetup select{padding:9px;font-size:15px;margin-bottom:0}
+.toggle{display:flex;align-items:center;font-size:13px;text-transform:none;letter-spacing:0;gap:4px;color:white}
+.toggle input{flex-shrink:0;accent-color:#fed744;width:17px;height:17px}
+#handling,#load{font-size:13px;color:#a6e8ed}
+#handling{display:flex;justify-content:space-between;margin:9px 0 4px;padding-top:7px;border-top:1px solid #ffffff36}
+#load{color:#e0e7eb}
+@media(min-width:740px) and (max-height:850px){#menu{padding-block:7px}#menu h1{font-size:51px}#menu select{margin-bottom:3px;padding-block:8px}#routeName,#menuPad,#note{margin-block:5px}#manual p{font-size:15px;margin:8px 0}}
+ .rideOptions{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.rideOptions #assistLabel{font-size:13px;margin:12px 0}
+#news{font-size:14px;margin:9px -10px -6px;border-radius:6px;background:#1f3543;padding:8px}
+#news b,#playback b{color:#ffdc48;text-transform:uppercase;letter-spacing:1px;font-size:12px;margin-right:8px}
+#splitTime:not(:empty){position:absolute;right:2vw;top:69px;color:#90f4e3;background:#111b26ed;font:bold 17px Arial;padding:7px 12px;border-radius:6px}
+#playback{position:fixed;top:18px;left:50%;transform:translateX(-50%);background:#101a24ed;border-radius:9px;padding:8px 12px;white-space:nowrap}
+#stamp{display:inline-block;width:70px;font-variant-numeric:tabular-nums}
+.finished #pauseGrid>div:first-child,.finished #help,.finished #mute,.finished #bindSteer,.finished #bindSprint,.finished #map{display:none}
+.finished #pauseGrid{display:block}
+.finished #pauseGrid>div:last-child{display:grid;grid-template-columns:repeat(2,1fr);gap:0 10px}
+#podium span,#classification{font-variant-numeric:tabular-nums}
+#numbers{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:12px}
+#numbers div{padding:9px 11px;background:#1c2b39;border-radius:6px;color:#b5c7d7;font-size:13px}
+#numbers b{display:block;font-size:18px;color:#98ebdc;margin-top:3px}
+#classification div{display:grid;grid-template-columns:55px 1fr auto;border-bottom:1px solid #ffffff22;padding:5px}
+@keyframes rise{from{transform:translateY(14px);opacity:0}}
+@media(prefers-reduced-motion:reduce){#podium div{animation:none}}
+@media(max-width:700px){#numbers{grid-template-columns:repeat(2,1fr)}#podium{font-size:12px}#splitTime{top:62px}#playback{font-size:12px}#endReplay{font-size:12px}}
+#relief{padding:5px 5px 0}
+#relief svg{display:block;overflow:visible}
+#menu.italia h1{font-size:clamp(48px,6vw,72px);letter-spacing:-.06em}
+#menu.italia #mast{border-bottom:3px solid transparent;border-image:linear-gradient(to right,#42b688 33%,white 33% 66%,#e55853 66%) 1;padding-bottom:5px}
+@media(max-height:820px){#menu.italia h1{font-size:49px}}
+.difficultySetting{display:grid;grid-template-columns:39% 1fr;align-items:center;gap:13px;margin:11px 0 8px}
+.difficultySetting select{margin-bottom:0;padding:9px 10px;font-size:15px}
+#balance{font-size:13px;line-height:1.35;color:#c8dce7;margin:10px 0 0}
+@media(max-height:850px){.difficultySetting{margin:5px 0}.choices{margin-top:6px}#menuPad,#note{font-size:13px}#menu select{margin-top:3px}}
+/* One narrow race column leaves the horizon and rider clear. */
+#raceColumn{width:clamp(182px,21vw,240px);display:grid;gap:6px;min-width:0}
+#raceColumn .panel{width:100%;padding:10px 13px;min-width:0}
+#road{text-align:left}
+#distance{display:flex;align-items:baseline;justify-content:space-between;gap:4px;color:#b8cbd8;font-size:10px;letter-spacing:0;text-transform:none}
+#remaining{color:#fff;font-size:17px;white-space:nowrap;letter-spacing:-.4px}
+#zone{font-size:14px;font-weight:bold;line-height:1.2;color:#ffdf71;margin-top:3px}
+#road .bar{margin:7px 0 0;height:3px}
+#splits{font-size:11px;margin-top:6px}
+#relief{padding:4px 0 0}
+#news{position:absolute;top:106px;right:2vw;max-width:min(32vw,290px);margin:0;background:#0d141bf0;font-size:13px}
+#raceColumn .big{font-size:26px}
+#metrics .bar{margin:3px 0 5px;height:5px}
+#order{margin-top:5px}
+#handling{margin-top:5px;padding-top:4px}
+@media(max-height:650px),(max-width:740px){
+ #raceColumn{width:clamp(143px,25vw,190px);gap:4px}
+ #raceColumn .panel{padding:6px 9px}
+ #raceColumn .big{font-size:21px}
+ #remaining{font-size:14px}
+ #conditions{font-size:9px}
+ #zone{font-size:12px}
+ #news{font-size:11px;top:98px}
+ #metrics #order,#metrics #gel{padding:4px;margin-top:4px}
+ #move,#handling,#mate,#load{font-size:11px;margin-top:3px}
+ #hint{bottom:83px}
+}
+@media(max-height:500px){
+ #metrics .bar{margin:2px 0;height:4px}
+ #metrics #handling,#metrics #load,#metrics #mate,#relief,#conditions{display:none}
+ #raceColumn .panel{padding:4px 7px}
+ #raceColumn{font-size:11px}
+ #road .bar,#splits{margin-top:3px}
+ #metrics #gel,#metrics #order{padding:3px}
+ #hint{width:50%;bottom:74px;padding:4px}
+}
+@media(max-width:390px){#viewName,#conditions{display:none}#camera{min-width:36px}}
+/* The three podium steps are revealed in bronze, silver, gold order. */
+#podium{display:flex;align-items:end;margin-bottom:12px;position:relative;isolation:isolate;overflow:hidden;border-radius:12px;gap:3px;padding:48px 4% 0;
+ background:radial-gradient(ellipse at 50% 12%,#476574 0%,transparent 65%),repeating-linear-gradient(115deg,#182c39 0 25px,#172936 25px 50px)}
+#podium:before{content:attr(aria-label);position:absolute;inset:10px 0 auto;text-align:center;letter-spacing:4px;font-size:11px;text-transform:uppercase;font-weight:bold;color:#d0ece8}
+#podium div{flex:1;display:grid;text-align:center;--metal:#dfa87d;--delay:.08s;min-width:0;gap:3px;position:relative;align-content:end;border:0;
+ background:none;color:#eef6fa;animation:arrive .65s var(--delay) both;grid-template-columns:1fr;padding:0 0 9px}
+#podium div::before{content:'';position:absolute;inset:67px 0 0;z-index:-1;background:linear-gradient(#243b4c,#101c27);border-top:4px solid var(--team)}
+#podium div:nth-of-type(2){--metal:#c7dee9;--delay:.78s;order:-1;padding-bottom:24px}
+#podium div:first-child{--metal:#ffdc67;--delay:1.5s;padding-bottom:44px;background:none;color:#fff4c4}
+#podium div:first-child:before{background:linear-gradient(#6f5522,#29251e)}
+#podium b{font:italic 900 22px Arial;color:var(--metal)}
+#podium strong{font-size:clamp(12px,1.4vw,16px);overflow-wrap:anywhere;padding:0 3px}
+#podium span{font-size:12px;color:#c1d1dc}
+#podium .portrait{height:66px;aspect-ratio:1;display:block;margin:auto;border:3px solid var(--metal);border-radius:50%;background-size:400% 400%;box-shadow:0 3px 15px #09172577}
+#podium .cup{position:absolute;width:39px;height:42px;left:calc(50% + 28px);top:22px;filter:drop-shadow(0 3px 3px #0008);animation:award .9s 2s both}
+#podium .foil{position:absolute;top:-16px;width:5px;height:10px;background:var(--hue);animation:fall 3.3s var(--start) ease-in both;pointer-events:none}
+@keyframes arrive{from{transform:translateY(60%);opacity:0}to{transform:none;opacity:1}}
+@keyframes award{from{opacity:0;transform:translateY(30px) scale(.5)}65%{transform:translateY(-8px) rotate(8deg)}to{opacity:1;transform:none}}
+@keyframes fall{to{transform:translate(24px,330px) rotate(490deg) rotateY(510deg)}}
+@media(max-width:550px),(max-height:700px){
+ #podium{padding:37px 3px 0}
+ #podium .portrait{height:46px}
+ #podium div::before{top:47px}
+ #podium .cup{width:26px;left:calc(50% + 15px);top:10px}
+ #podium div:first-child{padding-bottom:30px}
+ #podium div:nth-of-type(2){padding-bottom:18px}
+ .finished #heading{font-size:23px;margin:6px 0}
+ .finished #detail{margin:6px 0}
+}
+@media(prefers-reduced-motion:reduce){#podium div,#podium .cup{animation:none}#podium .foil{display:none}}
+/* Race programme */
+#menu{display:block;background:#101e29;color:#f6f1e4;padding:0;--accent:#ffcb46;--line:#364651}
+#menu main{width:100%;margin:auto;text-shadow:none}
+#mast,.programme{width:min(89%,1320px);margin:auto}
+#mast{height:clamp(54px,8vh,82px);gap:18px}
+#mast strong{font:italic 1000 26px/1 Arial;letter-spacing:-1.6px;margin-right:auto}
+#mast strong:before{content:"";display:inline-block;width:25px;height:15px;margin-right:8px;transform:skewX(-25deg);background:repeating-linear-gradient(var(--accent) 0 3px,transparent 3px 6px)}
+#menu #language{margin:0;width:auto;border:0;background:transparent;color:#e3e7e7;font-size:14px}
+#testBuild{background:#ffcb46;color:#101b23;font:bold 12px Arial;letter-spacing:1px;padding:4px 7px;border-radius:4px}
+#mast output{font-size:13px;color:#b1ccce}
+#mast button{background:transparent;border:1px solid #8a9da8;padding:7px 14px;font-size:14px}
+#banner{position:relative;isolation:isolate;overflow:hidden;height:clamp(215px,min(30vw,42vh),540px);background:#f9edce;color:#102537}
+#print{position:absolute;height:100%;width:auto;right:0;bottom:0;z-index:-1}
+#menu[data-region=france] #print{filter:hue-rotate(15deg) saturate(.72)}
+#menu[data-region=flanders] #print{filter:sepia(.38)}
+#banner>div{width:89%;margin:auto;height:100%;display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
+#edition{color:#193849;font-size:clamp(11px,1vw,15px);letter-spacing:2px;display:flex;align-items:center;gap:12px}
+#edition:before{content:"";width:31px;height:19px;background:linear-gradient(90deg,#0b945f 33%,#fff 33% 66%,#e84031 66%);box-shadow:0 0 0 1px #132a3320}
+[data-region=france] #edition:before{background:linear-gradient(90deg,#22559a 33%,white 33% 66%,#d63c36 66%)}
+[data-region=flanders] #edition:before{background:linear-gradient(90deg,#151b22 33%,#ffd237 33% 66%,#d63c36 66%)}
+#menu #title{font:italic 1000 clamp(58px,min(9.1vw,14vh),127px)/.98 Arial;letter-spacing:-.08em;margin:.1em 0;transform:scaleX(.88);transform-origin:left}
+#menu #routeName{color:#193749;font-size:clamp(14px,1.28vw,19px);font-weight:bold;margin:0}
+#sections{display:flex;gap:clamp(20px,3vw,54px);border-bottom:1px solid var(--line);margin-bottom:clamp(16px,3vh,36px)}
+#sections button{color:#abc0c9;background:none;padding:clamp(15px,2.7vh,32px) 0;border-radius:0;font:700 17px Arial;border-bottom:3px solid transparent}
+#sections button[aria-pressed=true]{color:var(--accent);border-color:currentColor}
+#menu :focus-visible{outline:2px solid #ffcb46;outline-offset:3px}
+#menu label{font-size:12px;line-height:1.35;color:#adc0ca;letter-spacing:1.4px}
+#menu select{background:#1d303e;border:1px solid #455863;padding:13px 10px;margin:9px 0 0;border-radius:6px;min-width:0;text-overflow:ellipsis}
+#menu select:hover{border-color:#9bb0ba}
+#menu .fields{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:16px 22px;align-items:start}
+#menu .fields>div{min-width:0}
+#menu #ratings{grid-column:1/-1;display:grid;align-items:center;grid-template-columns:1fr 3.5fr;gap:22px}
+#riderType{color:var(--accent);font-size:18px;font-weight:800}
+#strength{display:block;color:#b5c8d3;margin-top:3px;font-size:13px}
+#abilities{display:grid;grid-template-columns:repeat(5,1fr);gap:clamp(12px,2vw,34px);color:#e2ecf0;font-size:14px}
+#abilities strong{float:right;color:var(--accent);font-variant-numeric:tabular-nums}
+#abilities>div:after{content:"";display:block;height:6px;margin-top:8px;transform:skewX(-12deg);
+ background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 2px),#101e29 calc(10% - 2px) 10%),linear-gradient(90deg,#ffcb46 var(--score),#395263 var(--score))}
+@media(max-width:1040px){
+ #menu #ratings{grid-template-columns:1fr;gap:10px}
+ #strength{display:inline;margin-left:12px}
+ #abilities{font-size:13px}
+}
+@media(max-width:720px){
+ #menu #ratings{gap:12px}
+ #abilities{grid-template-columns:repeat(3,minmax(0,1fr));font-size:12px}
+ #strength{margin-left:8px;font-size:12px}
+ #riderType{font-size:16px}
+}
+@media(max-width:420px){#abilities{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#menu .fields p,#menu #note,#menuPad{font-size:13px;color:#b7c8cf;line-height:1.45;margin:8px 0 0}
+#menu .toggle,#menu #assistLabel{display:flex;font-size:15px;letter-spacing:0;text-transform:none;color:#f9f4e3;margin:0;gap:10px}
+#menu #tuning{grid-template-columns:repeat(4,1fr)}
+#displayOptions h3{grid-column:1/-1;color:var(--accent);font:700 13px Arial;text-transform:uppercase;letter-spacing:1.6px;border-top:1px solid var(--line);margin:0;padding-top:14px}
+#displayOptions #budgetNote{align-self:center;white-space:pre-line}
+#performance{position:fixed;right:14px;top:68px;pointer-events:none;background:#081621e8;color:#f7f5eb;border-left:3px solid #ffcb46;border-radius:4px;padding:8px 11px;font:600 clamp(10px,1vw,14px)/1.55 monospace;white-space:pre;z-index:3}
+#performance::first-line{color:#ffcb46}
+@media(min-width:901px){
+ #menu #displayOptions{grid-template-columns:repeat(5,minmax(0,1fr));gap:12px 16px}
+ #menu #displayOptions select{font-size:14px;padding:10px 7px}
+ #menu:has(#displayOptions:not([hidden])) #banner{height:min(24vh,240px)}
+ #menu:has(#displayOptions:not([hidden])) #title{font-size:min(8vh,7vw)}
+ #menu #displayOptions #budgetNote{grid-column:1/-1;margin:0}
+}
+#cup{grid-column:1/-1;display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}
+#cup #cupInfo{margin:0;flex:1 1 400px}
+#cup #cupBoard{flex-basis:100%}
+@media(min-width:901px) and (max-height:900px){
+ #banner{height:min(30vw,31vh)}
+ #menu #title{font-size:min(10vh,8vw)}
+ #menu footer{margin:14px 0;padding-top:12px}
+}
+#cup button{background:#243845;color:var(--accent);padding:9px 14px;font-size:14px}
+#cupInfo{line-height:1.55;white-space:pre-line}
+#cupBoard{columns:3 210px;font-size:14px;line-height:1.65;padding-left:28px}
+#cupBoard li{break-inside:avoid}
+#cupBoard b{color:var(--accent)}
+#menu #tuning .toggles{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:15px 32px}
+#menu #balance{grid-column:1/-1;margin:0}
+#menu #appMenu{border:0;padding:0;display:block}
+#menu #textures{width:100%;margin-top:9px;padding:13px 8px;font-size:16px;background:#1d303e;border:1px solid #647c84;color:var(--accent)}
+#menu .fields{min-height:110px}
+#menu footer{display:flex;align-items:center;gap:18px;margin:clamp(16px,3vh,32px) 0;padding-top:clamp(14px,2.6vh,32px);border-top:1px solid var(--line)}
+#menu footer>div{margin-right:auto;max-width:48%}
+#menu #note{margin:0;color:#e5e9e9;font-size:14px}
+#menu #start{background:var(--accent);font-size:20px;align-items:center;width:clamp(202px,23vw,300px);padding:15px 22px;flex-shrink:0}
+#start span{font-size:28px;line-height:1}
+#menu #start:hover{background:#ffde81}
+#menu #continue{font-size:14px;background:#263f4c}
+#loading{position:fixed;inset:0;display:grid;place-content:center;background:#101e29eb;color:#ffcb46;font:bold italic 32px Arial;z-index:10}
+#loading:after{content:"";height:4px;margin-top:15px;background:linear-gradient(90deg,#ffcb4600,#ffcb46,#ffcb4600);background-size:50% 100%;background-repeat:no-repeat;animation:ride 1s linear infinite}
+@keyframes ride{from{background-position:-100%}to{background-position:200%}}
+@media(max-height:700px){#banner{height:min(33vh,30vw)}#menu #title{font-size:min(10vh,8vw)}#menu footer{margin:10px 0;padding:12px 0}#sections button{padding:10px 0}#sections{margin-bottom:12px}#menu .fields{min-height:86px}#menu select{padding-block:8px}}
+
+@media(max-width:900px){#mast,.programme,#banner>div{width:93%}#menu .fields{gap:14px}#menu select{font-size:14px}#menu footer{flex-wrap:wrap}#menu footer>div{max-width:52%}}
+@media(max-width:720px){
+ #mast{gap:5px;height:54px}#mast strong{font-size:20px}#mast strong:before{width:14px;height:12px}
+ #mast output{font-size:11px;max-width:95px}#menu #language{font-size:12px;padding:4px}
+ #mast button{padding:6px;font-size:12px}
+ #banner{height:clamp(194px,50vw,265px)}
+ #print{height:auto;width:104%;right:0;mask-image:linear-gradient(transparent,#000 15%)}
+ #banner>div{justify-content:flex-start;padding-top:15px}
+ #menu #title{font-size:10vw;margin:.15em 0}
+ #edition{font-size:10px;letter-spacing:1px}#edition:before{width:23px;height:14px}
+ #menu #routeName{max-width:43%;font-size:12px}
+ #sections{gap:26px;margin-bottom:16px}#sections button{font-size:15px;padding:14px 0}
+ #menu .fields,#menu #tuning{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #entry>div:first-child,#displayOptions>div:last-child{grid-column:1/-1}
+ #menu footer{gap:12px}#menu footer>div{max-width:none;order:3}#menu #start,#menu #continue{width:100%}
+
+ #menu #menuPad{display:none}
+}
+</style>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<meta name="theme-color" content="#101b23">
+</head>
+<body>
+<canvas></canvas>
+<section id="menu"><main>
+<div id="mast"><strong>ROUBAIX</strong><span id="testBuild">TEST v44</span><output></output><button id="install" hidden>Install</button><select id="language" aria-label="Language / Sprog"><option value="en">English</option><option value="da">Dansk</option></select></div>
+<div id="banner">
+<svg id="print" width="1200" height="360" viewBox="0 0 1200 360" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+<defs>
+ <linearGradient id="skyInk" x2="0" y2="1"><stop stop-color="#7bc4c8"/><stop offset=".74" stop-color="#fbe6b2"/></linearGradient>
+ <linearGradient id="paper"><stop stop-color="#f9edce"/><stop offset=".37" stop-color="#faeccd" stop-opacity=".91"/><stop offset=".54" stop-color="#ffeece" stop-opacity="0"/></linearGradient>
+ <g id="tree"><path d="M0 0Q-16 -23 -1 -98Q13 -21 3 -6L3 6H0Z"/></g>
+ <g id="wheel" stroke="#102435" fill="none">
+  <circle r="50" stroke-width="6"/><circle r="46" stroke="#eee1c0" stroke-width="1.5"/>
+  <g stroke-width=".8" opacity=".8"><path id="spoke" d="M-47 0H47M0 -47V47M-33 -33L33 33M-33 33L33 -33"/>
+  <use href="#spoke" transform="rotate(15)"/><use href="#spoke" transform="rotate(30)"/></g>
+  <circle r="5" fill="#152636"/>
+ </g>
+ <g id="racer" stroke-linecap="round" stroke-linejoin="round">
+  <use href="#wheel" x="55" y="185"/><use href="#wheel" x="213" y="185"/>
+  <path d="M89 81L123 139 145 179" fill="none" stroke="#633733" stroke-width="17"/>
+  <path d="M133 176L163 184 160 190 135 187Z" fill="#152636"/>
+  <path d="M55 185L122 192 55 178" stroke="#182233" stroke-width="2" fill="none"/>
+  <path d="M55 185L101 113 184 109 189 129 121 187 55 185 101 113 121 187M101 113L95 92M213 185L188 128 181 99 205 92Q225 105 205 116" fill="none" stroke="#102335" stroke-width="6"/>
+  <path d="M55 185L101 113 184 109M188 129L121 187 100 113M213 185L191 134" stroke="#f65433" stroke-width="4" fill="none"/>
+  <path d="M179 133L134 173" stroke="#ffe6aa" stroke-width="2"/>
+  <circle cx="121" cy="187" r="13" stroke="#122634" stroke-width="5" fill="none"/>
+  <path d="M95 189L148 183M74 91H111" stroke="#142334" stroke-width="6"/>
+  <path d="M131 110Q159 111 149 130L109 177 102 192 90 186 108 150 126 130 111 123Z" fill="#d77849"/>
+  <path d="M129 112L143 122 131 134 107 123Z" fill="#893e2d"/>
+  <path d="M114 159L102 187 90 184 104 154Z" fill="#fff1d2"/>
+  <path d="M91 181L105 188 118 193 116 198 88 194Z" fill="#102536"/>
+  <path d="M154 38L178 75 213 93" stroke="#874638" stroke-width="14" fill="none"/>
+  <path d="M82 55Q59 80 90 94L126 126 144 106 110 75 119 61Z" fill="#0c2536"/>
+  <path d="M93 70Q86 78 100 84L137 111 143 105 110 75Z" fill="#204357"/>
+  <path d="M115 116L131 96" stroke="#f9e9bd" stroke-width="3"/>
+  <path d="M164 39L189 12 211 26 205 43 207 49 201 49 195 58 179 49 166 57Z" fill="#d77d4e"/>
+  <path d="M177 31L183 44 194 51 176 49 161 39Z" fill="#763732"/>
+  <path d="M173 34Q155 8 190 3Q212 1 221 24L196 27 182 38Z" fill="#112639"/>
+  <path d="M171 15Q197 -7 219 21L192 21Z" fill="currentColor"/>
+  <path d="M184 10L207 17M179 19L193 23" stroke="#153040" stroke-width="3"/>
+  <path d="M185 32L212 30 205 40 197 39Z" fill="#14273a"/>
+  <path d="M77 62Q97 40 150 29L171 30 184 46Q167 61 138 64L110 77Z" fill="currentColor"/>
+  <path d="M79 61L101 46 109 72 102 75Z" fill="#fcf1d8"/>
+  <path d="M88 61L92 66M94 57L98 64" stroke="#163349" stroke-width="3"/>
+  <path d="M114 73L154 51 142 44 175 43 159 60Z" fill="#0f293a" opacity=".3"/>
+  <path d="M169 59L177 83 209 94" fill="none" stroke="#db7447" stroke-width="13"/>
+  <path d="M175 69L181 81 206 90" fill="none" stroke="#ffaf66" stroke-width="5"/>
+  <path d="M153 43Q163 23 174 38L181 63 161 69Z" fill="currentColor"/>
+  <path d="M161 67L180 61" stroke="#102539" stroke-width="5"/>
+  <path d="M207 86L220 93 214 103 201 97Z" fill="#112636"/>
+ </g>
+</defs>
+<path fill="url(#skyInk)" d="M0 0H1200V360H0Z"/>
+<circle cx="909" cy="147" r="125" fill="#fff2b6"/>
+<path fill="#fff2ce" d="M614 85L734 66 805 80 966 85ZM1008 114L1121 97 1200 99V115ZM481 117L680 104 785 117Z"/>
+<path fill="#6397a2" d="M0 180L387 158 454 174 542 123 567 131 643 93 689 137 750 119 821 151 868 135 913 157 1058 90 1074 94 1187 40 1200 43V290H0Z"/>
+<path fill="#426d81" d="M700 240L843 197 901 203 1036 138 1111 128 1200 83V290H700ZM400 212L541 155 592 165 661 139 757 185 797 212Z"/>
+<path fill="#4a9fa9" d="M0 203H1200V320H0Z"/>
+<path fill="#ffe5ab" d="M544 217H1000L746 222ZM686 233H939L868 239ZM522 247H810L607 253Z"/>
+<path fill="#255464" d="M916 239L1028 183 1079 170 1132 121 1200 118V281L989 258Z"/>
+<g fill="#183c4a">
+<use href="#tree" transform="translate(1135 235) scale(1.45)"/><use href="#tree" transform="translate(1176 234) scale(1.96)"/>
+<use href="#tree" transform="translate(1107 239) scale(.93)"/><use href="#tree" transform="translate(581 253) scale(1.14)"/><use href="#tree" transform="translate(558 248) scale(.8)"/>
+</g>
+<path fill="#153445" d="M0 290L562 233 730 271 960 255 1200 210V360H0Z"/>
+<path fill="#ea9b55" d="M0 353L1200 260V360H0Z"/>
+<path fill="#ffe9ad" d="M0 356L1200 273V286L0 358Z"/>
+<path fill="#192d3a" d="M380 360L1200 293V360Z"/>
+<path fill="#eee2c3" d="M727 352L1085 323 1134 324 767 354Z"/>
+<g transform="rotate(-4 890 303)">
+<use href="#racer" transform="translate(540 128) scale(.77)" color="#f0ead4"/>
+<use href="#racer" transform="translate(639 88) scale(.96)" color="#df4931"/>
+<use href="#racer" transform="translate(802 31) scale(1.20)" color="#ffbf29"/>
+</g>
+<path fill="url(#paper)" d="M0 0H1200V360H0Z"/>
+</svg>
+
+<div><small id="edition"></small><h1 id="title">SANREMO</h1><p id="routeName"></p></div>
+</div>
+<div class="programme">
+<nav id="sections">
+<button aria-controls="entry" aria-pressed="true">Race</button>
+<button aria-controls="tuning" aria-pressed="false">Setup</button>
+<button aria-controls="displayOptions" aria-pressed="false">Graphics</button>
+</nav>
+<div class="fields" id="entry">
+<div><label for="mode">Choose your race</label><select id="mode"></select></div><div><label for="team">Team</label><select id="team"></select></div><div><label for="rider">Rider</label><select id="rider"></select></div>
+<div id="ratings" aria-live="polite" aria-atomic="true">
+ <div><strong id="riderType"></strong><span id="strength"></span></div>
+ <div id="abilities"></div>
+</div>
+<div id="cup">
+<button id="cupSwitch">Spring Classics</button>
+<button id="cupTable" hidden>Standings</button>
+<button id="cupNew" hidden>New season</button>
+<p id="cupInfo" aria-live="polite" hidden></p>
+<ol id="cupBoard" hidden></ol>
+</div>
+</div>
+<div class="fields" id="tuning" hidden>
+<div><label for="difficulty">Difficulty</label>
+<select id="difficulty" aria-describedby="balance"><option value="easy">Easy</option><option value="medium" selected>Medium</option></select></div><div><label for="weather">Weather</label>
+<select id="weather"><option value="dynamic">Changing skies</option><option value="dusk">Golden hour</option><option value="day">Morning to sunset</option><option value="sun">Sunny and dry</option><option value="cloudy">Overcast</option><option value="rain">Heavy rain</option><option value="morning">Morning sun</option><option value="gold">Sun after rain</option></select></div><div><label for="tyres">Tyres</label><select id="tyres"><option>28 mm</option><option selected>32 mm</option><option>36 mm</option></select></div><div><label for="psi">Pressure</label><select id="psi"><option>3 bar</option><option selected>4 bar</option><option>5 bar</option></select></div>
+<p id="balance" aria-live="polite"></p>
+<div class="toggles"><label id="assistLabel"><input type="checkbox" id="assist" checked> Help me pedal and follow wheels</label><label class="toggle"><input id="failures" type="checkbox"> Mechanical failures</label><label class="toggle"><input id="sound" type="checkbox" checked> Race sound</label></div>
+</div>
+<div class="fields" id="displayOptions" hidden>
+<div><label for="quality">Graphics</label><select id="quality"><option value="extreme">Desktop Extreme</option><option value="ultra">Desktop Ultra</option><option value="full">Full detail</option><option value="plus">Handheld + shadows</option><option value="deck">Handheld</option><option value="battery">Handheld · Battery</option><option value="compat">Compatibility (Xbox)</option></select></div>
+<div><label for="resolution">Resolution</label>
+<select id="resolution"><option value="0">Auto · by preset</option><option value="540">540p</option><option value="640">640p</option><option value="720">720p</option><option value="800">800p</option><option value="900">900p</option><option value="1080">1080p</option><option value="1440">1440p</option><option value="2160">2160p</option></select>
+<p id="scaleNote">The picture scales to fit your screen. Menus stay sharp.</p>
+<p id="compatNote" hidden>Up to 720p without shadows or post-processing.</p></div>
+<div id="appMenu"><label for="textures">Textures</label><button id="textures"></button></div>
+<div><label for="targetFPS">Dynamic resolution</label><select id="targetFPS"><option value="0">Fixed resolution</option><option value="30">Target 30 FPS</option><option value="40">Target 40 FPS</option><option value="60">Target 60 FPS</option></select></div>
+<div><label for="monitor">Performance monitor</label><select id="monitor"><option value="off">Off</option><option value="fps">FPS counter</option><option value="full">Dashboard</option></select></div>
+<h3>Scene detail</h3>
+<div><label for="shadowLevel">Shadows</label><select id="shadowLevel"><option value="auto">Use preset</option><option value="off">Off</option><option value="low">Reduced</option><option value="high">Full</option></select></div>
+<div><label for="vegetation">Vegetation</label><select id="vegetation"><option value="auto">Use preset</option><option value="low">Reduced</option><option value="high">Full</option></select></div>
+<div><label for="crowds">Crowds</label><select id="crowds"><option value="auto">Use preset</option><option value="low">Reduced</option><option value="high">Full</option></select></div>
+<div><label for="reflections">Reflections</label><select id="reflections"><option value="auto">Use preset</option><option value="off">Off</option><option value="wet">Wet roads only</option><option value="high">Full</option></select></div>
+<div><label for="riderDetail">Rider detail</label><select id="riderDetail"><option value="auto">Use preset</option><option value="low">Reduced</option><option value="high">Full</option></select></div>
+<p id="budgetNote"></p>
+</div>
+<footer><div><p id="note">Loading the course…</p><div id="menuPad">D-pad ↑ ↓ to move · ← → to change · A to select · Menu to start</div></div>
+<button id="continue" hidden></button>
+<button id="start" class="primary">Start race <span>→</span></button></footer>
+</div>
+</main><div id="caption" hidden></div></section>
+<div id="loading" role="status" hidden>Loading race…</div>
+<section id="hud" hidden><div id="performance" hidden></div><div id="names" aria-hidden="true"></div>
+<div class="top">
+<div id="raceColumn"><div class="panel" id="road"><small id="distance"><b id="remaining"></b><span id="conditions"></span></small><div id="zone"></div><div class="bar"><i id="progress"></i></div><div id="splits"><span id="gap"></span><span id="sectorLeft"></span><span id="slope"></span></div><div id="relief" hidden><svg viewBox="0 0 465 44" width="100%" aria-label="Milano–Sanremo"><polygon id="area" fill="#56c6b439"/><polyline id="ridge" fill="none" stroke="#81e1cd" stroke-width="2.5"/><circle id="beacon" r="5" fill="#ffdd48" stroke="#091624" stroke-width="1.5"/></svg></div><div id="news" role="status" hidden><b>Race radio</b> <span id="call"></span></div></div>
+<div id="metrics" class="panel">
+<div class="row between"><div><small>km/h</small><b class="big" id="speed"></b></div><div><small id="count">Place / 172</small><b class="big gold" id="place"></b></div></div>
+<small>Energy <span id="energyValue"></span></small><div class="bar"><i id="energy"></i></div>
+<small>Sprint <span id="reserve"></span></small><div class="bar"><i id="kick"></i></div>
+<button id="gel">Gel <span id="stock"></span> · RB / G</button><small id="effect" role="status"></small><small class="gold" id="draft"></small>
+<button id="order"><span id="command"></span><span>LB / T</span></button><div id="mate"></div><div id="move"></div><div id="handling"><b id="surface"></b><span id="wind"></span></div><div id="load"></div>
+</div>
+</div><div class="row"><button id="camera" title="Change camera (C) · Toggle peloton (V)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18" aria-hidden="true"><rect x="2" y="6" width="13" height="12" rx="2"/><path d="M15 10l7-4v12l-7-4z"/></svg> <span id="viewName">Chase</span></button><button id="pause">Pause</button></div></div>
+<div id="splitTime"></div><div id="hint"></div>
+<div id="pads"><div class="pad"><button class="arrow" data-key="ArrowLeft">←</button><button class="arrow" data-key="ArrowRight">→</button></div>
+<div class="pad"><button data-key="ArrowDown">Brake</button><button data-key="ArrowUp">Ride</button><button class="gold" data-key="ShiftLeft">Sprint</button></div></div>
+</section>
+<section id="overlay" hidden><div id="manual" hidden><h2>How to ride</h2><p>Ride · Hold Y / R2 or W. Steer with the stick, D-pad or A / D. Brake with B / L2 or S. Assist pedals and follows wheels. Steer to take control.</p><p>Yellow · Hard riding, climbs and cobbles cost energy. Below 20% you slow down. Coast with assist off or brake to recover.</p><p>Blue · Hold A or Shift to sprint. You need over 4% energy and over 1% sprint. Sprint drains both. Release to recharge blue faster in the slipstream.</p><p id="gelGuide"></p><p>Draft · Follow a wheel slightly toward the wind arrow. Above 15% you see Draft unless sprinting. Shelter improves speed and saves energy. It fades after 3 m and ends at 12 m or 0.82 m from the wake.</p><p>Lines · The crown is steady. Gutters are fast when dry and slippery when wet. Wide, softer tyres suit stones. Narrow, firm tyres favour tarmac. Strain weakens sprints and recovery. Rest in the draft. Optional repairs are automatic.</p><p>Sanremo · The warning shows the next tight turn, distance and target speed. Assist brakes for bends. In manual mode use B, L2 or S early to avoid a slow exit. Release pedal to coast downhill.</p><p>Pass · Move into a clear lane before sprinting. Hold your line until both wheels are clear.</p><p>Team · LB or T cycles Free ride, Lead out, Chase and Send ahead. Follow your pilot for shelter, close a gap or send a teammate up the road. Tired riders drop out of the rotation.</p><button id="backHelp" class="primary">Back to pause · A / B / Esc</button></div><div id="pausePage">
+<small class="gold" id="tag"></small><h2 id="heading"></h2><p id="detail"></p>
+<section id="summary" hidden><div id="podium"></div><div id="numbers"></div><div id="classification"></div></section><div id="pauseGrid"><div><table id="guide">
+<thead><tr><th>Action</th><th>Deck / Gamepad</th><th>Keyboard</th></tr></thead>
+<tbody>
+<tr><td>Steer</td><td>Left stick / ← →</td><td>A D / ← →</td></tr>
+<tr><td>Pedal</td><td>Y / R2 / ↑</td><td>W / ↑</td></tr>
+<tr><td>Brake</td><td>L2 / B / ↓</td><td>S / ↓</td></tr>
+<tr><td>Hold to sprint</td><td id="sprintPad">A</td><td>Shift / Enter / Space</td></tr>
+<tr><td>Team order</td><td>LB</td><td>T</td></tr><tr><td>Use gel</td><td>RB</td><td>G</td></tr><tr><td>Change view</td><td>X</td><td>C</td></tr>
+<tr><td>Peloton view</td><td>View</td><td>V</td></tr>
+<tr><td>Pause / resume</td><td>Menu ☰</td><td>P / Esc</td></tr>
+<tr><td>Photo mode</td><td>Y while paused</td><td>F while paused</td></tr>
+</tbody></table>
+<div id="padStatus">Checking controller…</div>
+<p style="font-size:13px;margin:6px 0">Menus · ↑ ↓ move &nbsp; ← → change &nbsp; A select &nbsp; B resume</p>
+</div><div>
+<svg id="map" viewBox="-25 -20 550 1420"><polyline id="trace" fill="none" stroke="#90a5b4" stroke-width="16"/><circle id="dot" r="44" fill="#ffdb45"/></svg>
+<button id="replay" class="primary" hidden>Finish replay</button><button class="primary" id="resume">Resume <span>→</span></button><button id="help">How to ride</button><button id="openPhoto">Photo mode</button><button id="bindSteer">Calibrate steering</button><button id="bindSprint">Bind sprint</button><button id="mute">Mute sound</button><button id="restart">Race again</button><button id="quit">Choose another race</button>
+</div></div></div></section>
+<div id="photo" hidden>
+<small id="photoHelp">Drag to orbit · LB / RB rotate · X zoom · Y aerial · V / View peloton · A save · B back</small><br>
+<button id="angle">Angle</button><button id="zoom">Zoom</button><button id="aerial">Aerial</button><button id="peloton">Peloton</button><button id="savePhoto" class="gold">Save photo</button><button id="closePhoto">Back</button>
+</div>
+<div id="playback" hidden><b>Replay</b><span id="stamp"></span><button id="endReplay">Back to results · B / Esc</button></div><div id="error" hidden></div>
+<!-- The MIT License
+
+Copyright © 2010-2023 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+ --><script>
+// Both installs share one origin. Keep even legacy race keys and removals
+// in the test namespace. Access storage lazily for privacy-restricted tabs.
+window.roubaixTestStorage = {
+  getItem(key) { return localStorage.getItem('roubaix-test:' + key); },
+  setItem(key, value) { localStorage.setItem('roubaix-test:' + key, value); },
+  removeItem(key) { localStorage.removeItem('roubaix-test:' + key); }
+};
+async function setupRoubaix(pack, size) {
+  const panel = document.querySelector('#appMenu');
+  const status = document.querySelector('#mast output');
+  const textures = panel.querySelector('#textures');
+  const install = document.querySelector('#install');
+  const quality = document.querySelector('#quality');
+  const key = 'roubaix-pwa-';
+  const storage = () => window.roubaixTestStorage || localStorage;
+  const read = name => {
+    try { return storage().getItem(key + name); } catch { return null; }
+  };
+  const save = (name, value) => storage().setItem(key + name, value);
+  if (!read('graphics') && screen.width <= 1280) quality.value = 'deck';
+
+  let prompt, hd = false, downloading = false, failed = false, ready = false, update = false;
+  function refresh() {
+    const direct = quality.value === 'compat';
+    const t = (en, da) => document.querySelector('#language').value === 'da' ? da : en;
+    status.textContent = update ? t('Update ready · close all Roubaix windows','Opdatering klar · luk alle Roubaix-vinduer')
+      : failed ? t('Download failed · retry online','Download mislykkedes · prøv igen online')
+      : (hd && !direct ? 'HD' : 'Portable') + '  ·  ' + (ready ? t('Ready offline','Klar offline') : t('Online play','Onlinespil'));
+    textures.textContent = direct ? 'Portable' : downloading ? t('Downloading…','Henter…') :
+      hd ? t('Use Portable','Brug Portable') : t('Use HD','Brug HD') + ' · ' + size + ' MB';
+    textures.disabled = direct || downloading;
+    install.textContent = t('Install','Installer');
+    install.hidden = !prompt;
+  }
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    prompt = e;
+    refresh();
+  });
+  install.onclick = async () => {
+    await prompt.prompt();
+    prompt = null;
+    refresh();
+  };
+  quality.addEventListener('input', refresh);
+  quality.addEventListener('change', refresh);
+  document.querySelector('#language').addEventListener('change', refresh);
+  refresh();
+  if (!('serviceWorker' in navigator) || !('caches' in window)) {
+    textures.hidden = true;
+    return null;
+  }
+  navigator.serviceWorker.register('./sw.js', {updateViaCache:'none'}).then(reg => {
+    // On the first visit to /test/ the parent game can still control
+    // this page. Only the registration for this build proves offline readiness.
+    function sync() {
+      ready = reg.active?.state === 'activated';
+      update = !!reg.waiting && !!reg.active;
+      refresh();
+    }
+    function watch() {
+      reg.installing?.addEventListener('statechange', sync);
+      sync();
+    }
+    reg.addEventListener('updatefound', watch);
+    reg.active?.addEventListener('statechange', sync);
+    watch();
+  }).catch(() => { ready = false; refresh(); });
+
+  // Use only a complete, verified pack. A lost cache falls back to embedded scans.
+  const urls = pack.map(([name, hash]) => './desktop/' + name + '.webp?v=' + encodeURIComponent(hash));
+  const cache = await caches.open('roubaix-hd-' + location.pathname.replace(/index\.html$/, ''));
+  textures.onclick = async () => {
+    try {
+      if (!hd) {
+        downloading = true;
+        failed = false;
+        refresh();
+        const present = await Promise.all(urls.map(url => cache.match(url)));
+        const missing = urls.flatMap((url, i) => present[i] ? [] :
+          [new Request(url, {integrity:pack[i][1]})]);
+        if (missing.length) await cache.addAll(missing);
+        for (const request of await cache.keys()) {
+          if (!urls.some(url => new URL(url, location.href).href === request.url)) await cache.delete(request);
+        }
+      }
+      save('hd', hd ? 'off' : 'on');
+      hd = !hd;
+    } catch {
+      failed = true;
+    } finally {
+      downloading = false;
+      refresh();
+    }
+  };
+  if (read('hd') === 'on') {
+    const keys = new Set((await cache.keys()).map(request => request.url));
+    hd = urls.every(url => keys.has(new URL(url, location.href).href));
+    refresh();
+  }
+  // No image bytes or object URLs are needed while configuring a ride.
+  let loaded;
+  return async () => {
+    if (!hd) return null;
+    if (loaded) return loaded;
+    const maps = await Promise.all(urls.map(url => cache.match(url)));
+    if (!maps.every(Boolean)) {
+      hd = false;
+      refresh();
+      return null;
+    }
+    const entries = await Promise.all(maps.map(async (response,i) =>
+      [pack[i][0], URL.createObjectURL(await response.blob())]));
+    return loaded = Object.fromEntries(entries);
+  };
+}
+
+const textureSetup=setupRoubaix([["brickN","sha256-o9/4PIo8DGv75SJum61GahXNTr8Bc6jy0+O09LdWbGU="],["cliff","sha256-8OFGyV43qez788jfpSp/sbmFpC4ffze5bPWkeW/iRLQ="],["cliffN","sha256-Bxp2EFSK1iPhsFvqtExadTOmkDICa9KILYrgU5tnBog="],["grassRock","sha256-9zddnEBSwgm80z9LJuoFYZog6I13ov+CaUeEcIkX1VI="],["grassRockN","sha256-bSFb7enUTg/2vBauxioDpbmxGdv8Zd3tTwXwXCrZcyc="],["herbs","sha256-i75rT41704VVTjzqn6YjqVG88ixO25Z8P58AOL++W3Q="],["italycrag","sha256-3S+UTFzrOIp6x6Mawchjng71cDLx+cm3agETTZF5asY="],["italycragN","sha256-otuxuBDZKixV5+pBR595r9bowKrO/1nolIy6QDPvH/U="],["italystone","sha256-ACnECcHgRmrsvQP+fUYUYFNah6UfVkpOv/BrY123Pys="],["italystoneN","sha256-YFTXDiJNcH5e3mKYqI2HJzReTCyuJittT/+ziexH8Vc="],["leafy_grass","sha256-XAeh2PeTMboc4TciUDGsnXlikQLNqXjmVrw8vvgGGvQ="],["leafy_grassN","sha256-y7dVIpwHSPvqy34OHD/SYm0pZns1z1WP07xyY0Zhr+w="],["moss","sha256-v4iXSWnW1AqVLLqg266dByFKah2fRZpFuwuBzJ1yv9A="],["mossN","sha256-c3RnGe8UD6gD7nG5/e6cFn+1j/gayuUmt3aY1aFsau0="],["pale","sha256-7oJEvbIvUkEaO/XRQAOcwQj2sOku7Ebwq4PP++Go5SU="],["paleN","sha256-YFOOlNImlK792cWyGHQIznJaNGZW41YDF+g4HMmkiCs="],["roof","sha256-ZiMe8jWITI2MuLzHd2sJJhvYQXiP9m8neDiHvW1ZSJc="],["setts","sha256-iaor4efrNs10pSy5BGIVsWMMrI4mnpVExuTouXYY2iE="],["settsN","sha256-kPcHnZhQi4S//rkH8xd68mkSNLy7TaWd+MQUXjUlf8c="],["tarN","sha256-FOKBRm26v6/3P6cKrmlYi1Mkig0VGy+bQbhbzr5Uo5A="],["tarmac","sha256-jC7DJS3JMmbxbHbtN5qsi6NrKToppQEDr/5CTHJSH+A="],["tileN","sha256-Vpjnok70BlHETK4xXv/aQKfyBxJ0uzEpIVwmRkQDSpA="],["trail","sha256-e5wHwS3WiKgk00fireKdHdeh/NQvsjvMY0IM0oBH4g8="],["trailN","sha256-U5gGWLLd2olAbaDHiYp7kfptvx9jaG7fj4iado73HgM="],["wall","sha256-y9mc4asffipWUZGUMqoubQts9z8VXXz42f9NDtQzfUM="],["wildwood","sha256-WHEYAT85YuuTCuFp4gNfANJQ3fbMt/i+DFDaYHYAeGA="],["wildwoodN","sha256-YkZGSkP4Dd+dK+ou1oVOArZIVFY8Jca7OEPRC5XqK1Y="]],70).catch(()=>null);
+window.roubaixPack=async()=> (await textureSetup)?.();
+</script><script type="module" src="./play.js"></script></body></html>
