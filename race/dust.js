@@ -51,7 +51,7 @@ export function wake(scene,world,course){
     #include <colorspace_fragment>
    }`
  });
- const clouds=new T.InstancedMesh(geometry,mat,count),matrix=new T.Matrix4();
+ const clouds=new T.InstancedMesh(geometry,mat,count),matrix=new T.Matrix4(),tmp=new T.Vector3();
  clouds.frustumCulled=false;clouds.renderOrder=2;
  scene.add(clouds);
  return {
@@ -70,7 +70,7 @@ export function wake(scene,world,course){
     for(let j=0;j<3;j++){
      const phase=time*.77+j/3+r.bib*.413,t=phase%1;
      const seed=(Math.floor(phase)*7.47+r.bib*41.11+j*5.2)%97;
-     const {pos}=world.at(r.x-.62-t*r.v*1.21,r.lane+t*(.74+.59*Math.sin(seed)),.22+t*.94);
+     const {pos}=world.at(r.x-.62-t*r.v*1.21,r.lane+t*(.74+.59*Math.sin(seed)),.22+t*.94,tmp);
      const width=.46+t*1.97;
      matrix.makeScale(width*1.27,width*.78,1).setPosition(pos);
      const i=clouds.count++;clouds.setMatrixAt(i,matrix);
@@ -83,7 +83,7 @@ export function wake(scene,world,course){
      const x=r.x-.59-t*r.v*2.35;
      if(!course.event.sector(course.metres(x))?.stars)continue;
      const side=.96+.85*Math.sin(seed)+.52*Math.cos(time*1.14-t*1.8);
-     const {pos}=world.at(x,r.lane+t*side,.33+t*(1.15+.45*Math.cos(seed*9)));
+     const {pos}=world.at(x,r.lane+t*side,.33+t*(1.15+.45*Math.cos(seed*9)),tmp);
      const spread=1.46+3.1*t;
      matrix.makeScale(spread*1.52,spread,1).setPosition(pos);
      const i=clouds.count++;clouds.setMatrixAt(i,matrix);
@@ -104,7 +104,7 @@ export function wake(scene,world,course){
     // provides the fine droplets and the slower wake without new draws.
     const fan=world.climate.extreme.value*wet*speed;
     const drift=grit?side*(.39+.34*fan)*t:t*((.73+.43*fan)*side+.53*(1-wet));
-    const {pos}=world.at(r.x-.59-t*length*speed**.5,r.lane+drift,height-crown+fan*t*(1-t)*lift*.84);
+    const {pos}=world.at(r.x-.59-t*length*speed**.5,r.lane+drift,height-crown+fan*t*(1-t)*lift*.84,tmp);
     matrix.makeScale(spread*(grit?.54:1.39+.35*fan),spread*(1.+fan*(grit?1.4:.24)),1).setPosition(pos);
     const i=clouds.count++;clouds.setMatrixAt(i,matrix);
     const density=(grit?.82:.265+.34*wet)*speed*amount*(1-t)**1.28*Math.min(1,t*22);

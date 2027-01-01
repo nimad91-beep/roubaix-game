@@ -21,7 +21,7 @@ export function terrain(lane,margin,stars,wet,kit){
 }
 export function fatigue(load,dt,sprinting,effort,draft,rough,stamina){
  const stress=sprinting?.047:effort>1.04?.004+rough*.008:0;
- const rest=sprinting?0:!effort?.044:.003+draft*.019;
+ const rest=sprinting?0:!effort?.044:.003+draft*.028;
  return unit(load+dt*(stress*(1+(10-stamina)*.06)-rest));
 }
 // Accumulate exposure per physical metre rather than rolling per frame.

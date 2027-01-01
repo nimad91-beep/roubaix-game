@@ -27,14 +27,14 @@ export function shadowQuality(renderer,sun,enabled,compact,ultra=false){
 T.ShaderChunk.shadowmap_pars_fragment=T.ShaderChunk.shadowmap_pars_fragment.replace('return shadow;',`
  #if defined( SHADOWMAP_TYPE_PCF_SOFT )
  if(shadowRadius>1.5 && shadowCoord.z<1.){
-  // Extra penumbra taps around the standard bilinear PCF kernel.
+  // Four rotated penumbra taps around the standard bilinear PCF kernel.
   vec2 s=shadowRadius/shadowMapSize;
   float around=0.;
-  for(int j=0;j<8;j++){
-   float a=.392699+float(j)*.785398;
+  for(int j=0;j<4;j++){
+   float a=.785398+float(j)*1.570796;
    around+=texture2DCompare(shadowMap,shadowCoord.xy+vec2(cos(a),sin(a))*s,shadowCoord.z-.000047);
   }
-  shadow=mix(shadow,around*.125,.36);
+  shadow=mix(shadow,around*.25,.36);
  }
  #endif
  vec3 edge=abs(shadowCoord.xyz-.5);
@@ -49,7 +49,7 @@ T.ShaderChunk.fog_fragment=T.ShaderChunk.fog_fragment.replace('gl_FragColor.rgb 
 // Extreme uses overlapping orthographic volumes around the player and
 // the road ahead. The second directional light is a depth camera only.
 // Its black emission keeps the energy of the real sun unchanged.
-export function cascades(scene,sun,limit){
+export function cascades(scene,sun,limit,maxBroad=5120,maxNear=4096){
  const close=new T.DirectionalLight(0,0);
  close.name='Near shadow camera';
  close.castShadow=true;
@@ -62,8 +62,8 @@ export function cascades(scene,sun,limit){
   s.mapSize.set(width,Math.round(width*.75));
   s.normalBias=offset*resolution/width;s.bias=bias;
  };
- setup(sun,139,461,5120,-.000074,.026);
- setup(close,22,161,4096,-.000039,.006);
+ setup(sun,139,461,maxBroad,-.000074,.026);
+ setup(close,22,161,maxNear,-.000039,.006);
  return close;
 }
 export function lockShadow(light,focus,dir,right,up){

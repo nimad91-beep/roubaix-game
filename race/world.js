@@ -114,11 +114,12 @@ export function path(c){
   const a=(angles[j]+(angles[j+1]??angles[j]))*.5;
   x+=Math.sin(a);z+=Math.cos(a);y+=grades[j];
  }
- return (s,l=0,up=0)=>{
+ return (s,l=0,up=0,out)=>{
   const t=clamp(s-start,0,pts.length-1.001),i=Math.floor(t),u=t-i,p=pts[i],q=pts[i+1];
   const a=mix(p[3],q[3],u),d=s-ring;
   const bank=banking(d);
-  return {a,bank,pos:new V(mix(p[0],q[0],u)-Math.cos(a)*l,mix(p[1],q[1],u)+up+clamp(l+3.5,0,7)*bank,mix(p[2],q[2],u)+Math.sin(a)*l)};
+  const px=mix(p[0],q[0],u)-Math.cos(a)*l,py=mix(p[1],q[1],u)+up+clamp(l+3.5,0,7)*bank,pz=mix(p[2],q[2],u)+Math.sin(a)*l;
+  return {a,bank,pos:out?out.set(px,py,pz):new V(px,py,pz)};
  };
 }
 export function landscape(scene,c,renderer,extreme=false){

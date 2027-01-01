@@ -63,13 +63,14 @@ function aircraft(scene){
  const rotor=assembled(craft,blades,mat,false);rotor.position.y=1.73;
  const tail=assembled(craft,blades,mat,false);tail.scale.setScalar(.155);tail.position.set(.19,1.45,-6.67);
  tail.rotation.z=PI/2;
+ const va=new T.Vector3(),vb=new T.Vector3(),vh=new T.Vector3();
  return (at,leader,t,visible)=>{
   craft.visible=visible;
   if(!visible)return;
   // Smooth the flight path over several bends instead of tracing each
   // switchback with the helicopter. Orbit is evaluated in race time.
   const s=leader+87+19*sin(.18*t),l=-31-14*sin(.123*t);
-  const a=at(s-32,l,18).pos,b=at(s+32,l,18).pos,h=at(s,l,18).pos;
+  const a=at(s-32,l,18,va).pos,b=at(s+32,l,18,vb).pos,h=at(s,l,18,vh).pos;
   craft.position.copy(a).lerp(b,.5).lerp(h,.45);
   craft.position.y=Math.max(a.y,b.y,h.y)+1.9*sin(t*.47);
   craft.rotation.set(.063,Math.atan2(b.x-a.x,b.z-a.z)+.49*sin(.13*t),.21*sin(.19*t),'YXZ');
@@ -84,16 +85,17 @@ function escort(scene,moto,team){
   w.mesh=assembled(group,w.part,mat);w.mesh.position.set(w.x,w.y,w.z);
  }
  const lens=moto?cameraCrew(group,mat):null;
+ const vp=new T.Vector3(),vf=new T.Vector3(),vr=new T.Vector3(),vt=new T.Vector3();
  return (at,s,l,race,visible)=>{
   group.visible=visible;
   if(!visible)return;
-  const {pos,a,bank}=at(s,l),front=at(s+1,l),rear=at(s-1,l);
+  const {pos,a,bank}=at(s,l,0,vp),front=at(s+1,l,0,vf),rear=at(s-1,l,0,vr);
   const lean=moto?T.MathUtils.clamp((front.a-rear.a)*-5,-.35,.35):-Math.atan(bank);
   group.position.copy(pos);
   group.rotation.set(-Math.atan((front.pos.y-rear.pos.y)*.5),a,lean,'YXZ');
   for(const w of wheels)w.mesh.rotation.x=s/w.r;
   if(lens){
-   const target=at(race.pack[0].x,race.pack[0].lane,1.1).pos;
+   const target=at(race.pack[0].x,race.pack[0].lane,1.1,vt).pos;
    group.updateMatrixWorld(true);
    const v=group.worldToLocal(target).sub(lens.position);
    lens.rotation.set(Math.atan2(v.y,Math.hypot(v.x,v.z)),Math.atan2(-v.x,-v.z),0,'YXZ');

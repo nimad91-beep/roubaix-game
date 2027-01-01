@@ -8,9 +8,13 @@ export function lens(renderer){
  const size=new T.Vector2();
  const target=new T.WebGLRenderTarget(1,1,{
   type:renderer.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType,
-  depthTexture:new T.DepthTexture(1,1),samples:4
+  depthTexture:new T.DepthTexture(1,1),samples:2
  });
- const screen=new T.Scene(),eye=new T.OrthographicCamera(-1,1,1,-1,0,2);
+ const shaftsTarget=new T.WebGLRenderTarget(1,1,{
+  type:renderer.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType,
+  depthBuffer:false,minFilter:T.LinearFilter,magFilter:T.LinearFilter
+ });
+ const screen=new T.Scene(),shaftsScreen=new T.Scene(),eye=new T.OrthographicCamera(-1,1,1,-1,0,2);
  const measure=photometry(renderer,eye,target.texture,target.texture.type);
  const uniforms={
   upView:{value:new T.Vector3()},cloudCover:{value:0},
@@ -18,7 +22,26 @@ export function lens(renderer){
   lightPyramid:{value:null},exposure:{value:null},forest:{value:0},
   nearLight:{value:new T.Matrix4()},closeDepth:{value:null},solarDepth:{value:null},viewToLight:{value:new T.Matrix4()},tangent:{value:new T.Vector2()},
   lightView:{value:new T.Vector3()},scattering:{value:new T.Color()},extreme:{value:false},warmth:{value:0},rgb:{value:target.texture},depthMap:{value:target.depthTexture},
+  shaftsMap:{value:shaftsTarget.texture},useShaftsMap:{value:true},
   size:{value:size},planes:{value:new T.Vector2()},ultra:{value:false},focus:{value:4},portrait:{value:false}};
+ const shaftsShader=new T.ShaderMaterial({uniforms,depthTest:false,depthWrite:false,
+ vertexShader:`varying vec2 coord;
+ void main(){coord=uv; gl_Position=vec4(position.xy,0.,1.);}`,
+ fragmentShader:`
+ uniform sampler2D rgb;
+ uniform highp sampler2D depthMap;
+ uniform vec2 size,planes;
+ varying vec2 coord;
+ float metres(vec2 p){
+  float z=texture2D(depthMap,p).x;
+  return planes.x*planes.y/(planes.y-z*(planes.y-planes.x));
+ }
+ ${scatter}
+ void main(){
+  float d=metres(coord);
+  gl_FragColor=vec4(raymarchShafts(coord,d),1.);
+ }`});
+ shaftsScreen.add(new T.Mesh(new T.PlaneGeometry(2,2),shaftsShader));
  const shader=new T.ShaderMaterial({uniforms,depthTest:false,depthWrite:false,
  vertexShader:`varying vec2 coord;
  void main(){coord=uv; gl_Position=vec4(position.xy,0.,1.);}`,
@@ -55,10 +78,12 @@ export function lens(renderer){
   }
   vec3 c=texture2D(rgb,coord).rgb;
   float wt=1.,occlusion=0.;
-  if(d<22.||(!portrait && blur>.1))for(int i=0;i<10;i++){
+  // Extreme already computes perspective-correct contact AO in bounceAt().
+  bool doAO=!extreme&&d<22.;
+  if(doAO||(!portrait && blur>.1))for(int i=0;i<10;i++){
    float n=float(i)+.5;
    vec2 axis=vec2(cos(n*2.4),sin(n*2.4))*stepUV*sqrt(n*.1);
-   if(d<22.){
+   if(doAO){
     // Use exactly opposed pixel centres. Nearest sampling at half
     // texels can otherwise round the two offsets in the same direction.
     vec2 h=floor(axis*min(19.,64./d)*size+.5)/size;
@@ -100,7 +125,7 @@ export function lens(renderer){
    vec3 detail=c-(l+r+t+b)*.25;
    c+=clamp(.42*detail,-.17*(c-min(mn,c)),.17*(max(mx,c)-c));
   }
-  c*=1.-.047*occlusion*(1.-smoothstep(8.,22.,d));
+  if(!extreme)c*=1.-.047*occlusion*(1.-smoothstep(8.,22.,d));
   if(extreme){
    c=regionalFilm(develop(atmosphereAt(bounceAt(c,d),d)));
    // Film shoulder with a cooler toe in shadow. Preserve the colour
@@ -120,11 +145,14 @@ export function lens(renderer){
   #include <colorspace_fragment>
  }`});
  screen.add(new T.Mesh(new T.PlaneGeometry(2,2),shader));
- return (scene,camera,focus,portrait,ultra=false,sun=null,air=null,nearSun=null)=>{
+ return (scene,camera,focus,portrait,ultra=false,sun=null,air=null,nearSun=null,timer=null)=>{
   uniforms.ultra.value=ultra;
   renderer.getDrawingBufferSize(size);target.setSize(size.x,size.y);
   uniforms.planes.value.set(camera.near,camera.far);uniforms.focus.value=focus;uniforms.portrait.value=portrait;
+  timer?.begin('Scene');
   renderer.setRenderTarget(target);renderer.render(scene,camera);
+  timer?.end();
+  timer?.begin('Post');
   uniforms.extreme.value=!!sun?.shadow.map&&!!nearSun?.shadow.map;
   if(uniforms.extreme.value){
    const frame=measure(size,air);
@@ -145,7 +173,10 @@ export function lens(renderer){
    uniforms.lightView.value.copy(air.sunRay.value).transformDirection(camera.matrixWorldInverse);
    uniforms.scattering.value.copy(sun.color).multiplyScalar((1-air.skyMix.value)*sun.intensity*.34);
    uniforms.warmth.value=air.amber.value;
+   shaftsTarget.setSize(Math.max(1,Math.ceil(size.x/2)),Math.max(1,Math.ceil(size.y/2)));
+   renderer.setRenderTarget(shaftsTarget);renderer.render(shaftsScreen,eye);
   }else uniforms.solarDepth.value=uniforms.closeDepth.value=null;
   renderer.setRenderTarget(null);renderer.render(screen,eye);
+  timer?.end();
  };
 }

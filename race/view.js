@@ -2,6 +2,7 @@ import {frameController,profile} from './performance.js';
 import {t} from './language.js';
 import {canvasRace} from './canvas-race.js';
 import {compatibilityScale,forceCanvas,xboxContext,firstFrame} from './compatibility.js';
+import {gpuTimer} from './gpu-timer.js';
 import {upload} from './uploads.js';
 import {expression} from './portraits.js';
 import {celebration,salute} from './festa.js';
@@ -52,7 +53,7 @@ function bunch(scene,world,course){
   const color=o.material.color.getHex(),channel=o.material.userData.skin?'skin':o.material.userData.frame?'frame':color===kit?'color':color===trim?'accent':null;
   if(!meshes.has(key)){
    const mat=o.material.clone();if(channel)mat.color.set(0xffffff);
-   const inst=new T.InstancedMesh(o.geometry,mat,channel?256:48);inst.receiveShadow=inst.castShadow=o.castShadow;inst.frustumCulled=false;
+   const inst=new T.InstancedMesh(o.geometry,mat,channel?256:48);inst.receiveShadow=o.receiveShadow??o.castShadow;inst.castShadow=o.castShadow&&!o.userData.small;inst.frustumCulled=false;
    if(mat.userData.surface==='face'){
     mat.map=world.images.cyclists;
     const attr=new T.InstancedBufferAttribute(new Float32Array(inst.instanceMatrix.count*4),4);
@@ -71,7 +72,7 @@ function bunch(scene,world,course){
  });
  const skinTones=[0xd89972,0xca8861,0xe6b28b,0xb87755,0xd99872];
  const frames=[0x172333,0xe2e4df,0x263646,0x141518];
- const col=new T.Color(),rotation=new T.Quaternion();
+ const col=new T.Color(),rotation=new T.Quaternion(),vPos=new T.Vector3(),vTmp=new T.Vector3();
  return function draw(race,preview,photo,wide,eye,reverse,mirror){
   for(const inst of meshes.values())inst.count=0;
   for(const p of plates.values())p.visible=false;
@@ -88,7 +89,7 @@ function bunch(scene,world,course){
    if(d<reach&&wakes<35){
     dust.wheel(r,race.time,1-T.MathUtils.smoothstep(d,reach*.65,reach));wakes++;
    }
-   const {pos,a,bank}=world.at(r.x,r.lane);
+   const {pos,a,bank}=world.at(r.x,r.lane,0,vPos);
    // An orbital photo can pass through another rider. Skip only models
    // intersecting the lens, using the bike's local axes on bends.
    if(photo&&r!==race.player&&Math.abs(eye.y-pos.y)<1.9){
@@ -98,7 +99,7 @@ function bunch(scene,world,course){
    }
    const angle=r.crank??(r.x*.69+r.bib);
    model.group.position.copy(pos);
-   let rise=world.at(r.x+1,r.lane).pos.y-pos.y;
+   let rise=world.at(r.x+1,r.lane,0,vTmp).pos.y-pos.y;
    if(course.event.sector(r.m)?.stars){
     const half=course.event.width(r.m)*.5;
     const front=pavingHeight(r.x+.52,r.lane,half),rear=pavingHeight(r.x-.52,r.lane,half);
@@ -107,7 +108,7 @@ function bunch(scene,world,course){
    }
    // Aim the frame into the corner around the tyre contact, including
    // the two right turns before the left-hand laps.
-   const turn=(world.at(r.x+3).a-world.at(r.x-3).a)/6;
+   const turn=(world.at(r.x+3,0,0,vTmp).a-world.at(r.x-3,0,0,vTmp).a)/6;
    const lean=turn?T.MathUtils.clamp(Math.atan(turn*r.v*r.v/9.81),-.43,.43):Math.atan(bank);
    const roll=-lean+Math.sin(angle)*(.021+.087*(r.stand||0)+.017*(r.fatigue||0));
    model.group.rotation.set(-Math.atan(rise),a,roll,'YXZ');
@@ -151,7 +152,7 @@ function bunch(scene,world,course){
    }
   }
   chains.finish();dust.finish();pack.finish();
-  if(plates.size>42)for(const [id,p] of plates){
+  if(plates.size>64)for(const [id,p] of plates){
    if(!p.visible){const b=shorts.get(id);scene.remove(b);b.material.map.dispose();b.material.dispose();shorts.delete(id);scene.remove(p);p.material.map.dispose();p.material.dispose();plates.delete(id)}
   }
   for(const inst of meshes.values()){
@@ -195,6 +196,7 @@ export function display(canvas,labels,startup){
  if(!direct)renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.55));
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
  renderer.info.autoReset=false;
+ const timer=gpuTimer(renderer);
  const panel=document.getElementById('performance');
  let timing=frameController();
  let expose,reflect;
@@ -237,7 +239,7 @@ export function display(canvas,labels,startup){
   for(const light of scene.children)if(light.isLight)light.layers.enable(1);
   shadowVolume(sun);
   world=landscape(scene,c,renderer,extreme);
-  if(extreme&&shadows!=='off'&&shadows!=='low')world.nearSun=cascades(scene,sun,renderer.capabilities.maxTextureSize);
+  if(extreme&&shadows!=='off'&&shadows!=='low')world.nearSun=cascades(scene,sun,renderer.capabilities.maxTextureSize,2048,2048);
   light=atmosphere(scene,world,hemi,sun);draw=bunch(scene,world,c);traffic=convoy(scene,world.at,c);celebrate=celebration(scene,world,c);
   if(extreme)scene.traverse(o=>{
    if(o.material?.isMeshStandardMaterial)sunlight(o.material,world.climate,world.images);
@@ -246,18 +248,20 @@ export function display(canvas,labels,startup){
  function render(race,view=0){
   renderer.info.reset();
   const options=race.graphics||{};
+  timer.active=options.monitor==='full';
+  const gpu=timer.active?timer.poll():null;
   const budget=options.profile||profile(race.compatibility?'compat':race.handheld?'deck':'desktop');
   const photo=typeof view==='object',target=+options.targetFPS||budget.fps;
   if(course!==race.course)timing=frameController();
   const sample=!photo&&view!==-1?timing.sample(performance.now(),target,+options.targetFPS>0):null;
   lastRace=race;lastView=view;
   const compact=race.compatibility||(race.handheld&&typeof view!=='object');
-  // Render desktop pixels at native resolution, including 4K on high-DPI displays.
-  // Set the internal buffer height, keeping the browser's aspect and native HUD.
+  // Target 1080p on Extreme/Desktop and 800p on Handheld by default.
+  // Explicit resolution choices (including 800p for Deck, 1440p, 2160p) override Auto.
   const limit=renderer.capabilities.maxTextureSize/Math.max(innerWidth,innerHeight);
   const ceiling=race.compatibility?Math.min(limit,compatibilityScale(innerWidth,innerHeight,race.resolution)):
-   race.resolution?Math.min(limit,race.resolution/innerHeight):options.battery?Math.min(1,640/innerHeight):compact?Math.min(.83,1080/innerWidth):race.ultra?
-   Math.min(window.devicePixelRatio,Math.max(1,4096/Math.max(innerWidth,innerHeight))):Math.min(window.devicePixelRatio,1.55);
+   race.resolution?Math.min(limit,race.resolution/innerHeight):options.battery?Math.min(1,640/innerHeight):compact?Math.min(1,800/innerHeight):
+   Math.min(window.devicePixelRatio,1080/innerHeight);
   const ratio=Math.min(ceiling,Math.sqrt(budget.pixels/(innerWidth*innerHeight)),limit)*(photo?1:timing.scale);
   if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);
   if(course!==race.course||extreme!==!!race.extreme)setup(race.course,race.extreme,options.shadowLevel);
@@ -330,7 +334,8 @@ export function display(canvas,labels,startup){
   camera.far=Math.min(horizon,2.4/scene.fog.density);
   camera.updateProjectionMatrix();
   const mode=options.reflections;
-  const mirror=mode!=='off'&&needsMirror(race.compatibility,mode==='wet'||(mode!=='high'&&compact),world.climate.wetness.value);
+  const wetOnly=mode==='wet'||(mode!=='high'&&(compact||extreme));
+  const mirror=mode!=='off'&&needsMirror(race.compatibility,wetOnly,world.climate.wetness.value);
   world.climate.mirror=mirror;
   race.ringside=world.update(s,camera,wide||!!view.high,sun.castShadow,reverse,race.pack);
   draw(race,preview,typeof view==='object',wide,camera.position,reverse,mirror);
@@ -341,26 +346,38 @@ export function display(canvas,labels,startup){
    world.climate.reflectionVP.value.elements.fill(0);
   }else{
    reflect??=roadMirror(renderer);
+   if(mirror)timer.begin('Mirror');
    reflect(scene,camera,world,s,compact,race.ultra,mirror);
+   if(mirror)timer.end();
   }
-  if(compact)renderer.render(scene,camera);
-  else{
+  if(compact){
+   timer.begin('Scene');
+   renderer.render(scene,camera);
+   timer.end();
+  }else{
    expose??=lens(renderer);
-   expose(scene,camera,distance,portrait,race.ultra,extreme?sun:null,world.climate,world.nearSun);
+   expose(scene,camera,distance,portrait,race.ultra,extreme?sun:null,world.climate,world.nearSun,timer);
   }
   if(startup&&!render.graphicsStatus){
    render.graphicsStatus='WebGL 2 · '+startup.name+' · '+firstFrame(context);
   }
-  if(panel&&(sample||panel.textContent==='FPS …')&&options.monitor&&options.monitor!=='off'){
+  if(panel&&(sample||gpu||panel.textContent==='FPS …')&&options.monitor&&options.monitor!=='off'){
    const info=renderer.info,stats=world.stats;
    const lines=[sample?Math.round(sample.fps)+' FPS  ·  '+sample.mean.toFixed(1)+' ms':'FPS …'];
-   if(options.monitor==='full')lines.push(
-    canvas.width+' × '+canvas.height+'  ·  '+(+options.targetFPS?t('Target')+' '+target:t('Fixed resolution')),
-    sample?'P95 '+sample.p95.toFixed(1)+' ms':'P95 …',
-    t('Draw calls')+' '+info.render.calls+'  ·  '+t('Triangles')+' '+Math.round(info.render.triangles/1000)+'k',
-    t('GPU textures')+' '+info.memory.textures+'  ·  '+budget.name,
-    t('Scenery')+' '+((stats.bytes+stats.staged)/1048576).toFixed(1)+' / '+budget.mib+' MiB',
-    stats.ahead*40+' m  ·  '+t('Occluded')+' '+stats.hidden);
+   if(options.monitor==='full'){
+    lines.push(
+     canvas.width+' × '+canvas.height+'  ·  '+(+options.targetFPS?t('Target')+' '+target:t('Fixed resolution')),
+     sample?'P95 '+sample.p95.toFixed(1)+' ms':'P95 …',
+     t('Draw calls')+' '+info.render.calls+'  ·  '+t('Triangles')+' '+Math.round(info.render.triangles/1000)+'k',
+     t('GPU textures')+' '+info.memory.textures+'  ·  '+budget.name,
+     t('Scenery')+' '+((stats.bytes+stats.staged)/1048576).toFixed(1)+' / '+budget.mib+' MiB',
+     stats.ahead*40+' m  ·  '+t('Occluded')+' '+stats.hidden);
+    const passes=timer.results;
+    if(passes&&Object.keys(passes).length){
+     const parts=['Mirror','Scene','Post'].filter(k=>passes[k]!=null).map(k=>t(k)+' '+passes[k].toFixed(1));
+     if(parts.length)lines.push(t('GPU')+' ms · '+parts.join(' · '));
+    }
+   }
    panel.textContent=lines.join('\n');
   }
   if(!preview&&!race.player.done&&typeof view!=='object')labels?.(race,camera,world.at);

@@ -119,6 +119,7 @@ export function celebration(scene,world,course){
   return [i%2?1:-1,r(2.83),r(11.9),r(19.72),r(28.11),r(7.43)];
  });
  let start;
+ const tmp=new T.Vector3();
  return race=>{
   const d=course.goal-race.player.x;
   mesh.visible=false;
@@ -138,7 +139,7 @@ export function celebration(scene,world,course){
    if(h<.05)continue;
    const along=course.goal-6+10*e+t*(.4+1.6*b);
    const offset=side*(3.4-(1+4*b)*lift)+.6*sin(3*t+17*a)+.24*t;
-   pose.position.copy(world.at(along,offset,h).pos);
+   pose.position.copy(world.at(along,offset,h,tmp).pos);
    pose.rotation.set(16*t+e*50,11*t+b*14,f*21+t*5);
    pose.scale.set(.032+.035*e,.084+.054*a,1);pose.updateMatrix();
    mesh.setMatrixAt(j++,pose.matrix);

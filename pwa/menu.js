@@ -9,7 +9,7 @@ async function setupRoubaix(pack, size) {
     try { return localStorage.getItem(key + name); } catch { return null; }
   };
   const save = (name, value) => localStorage.setItem(key + name, value);
-  if (!read('graphics') && screen.width <= 1280) quality.value = 'deck';
+  if (!read('graphics') && screen.width <= 1280) quality.value = 'extreme';
 
   let prompt, hd = false, downloading = false, failed = false, ready = false, update = false;
   function refresh() {

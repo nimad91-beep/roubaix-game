@@ -190,7 +190,7 @@ $('difficulty').onchange=()=>{
  instructions();
 };
 function instructions(){
- $('balance').textContent=$('difficulty').value==='easy'?t('Energy and sprint drain 15% slower. Gels restore 45 sprint points.'):t('Standard energy and sprint drain. Gels restore 40 sprint points.');
+ $('balance').textContent=$('difficulty').value==='easy'?t('Energy and sprint drain 15% slower. Gels restore 45 energy and sprint points.'):t('Standard energy and sprint drain. Gels restore 40 energy and sprint points.');
  $('note').textContent=$('assist').checked?t('Steer into a gap, then hold Sprint to pass. Follow another rider to save energy.'):t('Hold Y, R2 or W to pedal while steering. Release to coast.');
 }
 $('assist').onchange=instructions;
@@ -282,7 +282,7 @@ function start(){
  $('pausePage').classList.remove('finished');
  $('start').blur();keys.clear();setView(0);savedAt=0;
  race=new Race(modes[$('mode').value],+$('rider').value,$('assist').checked,$('difficulty').value);
- $('gelGuide').textContent=t('Gels · Press RB or G. Start with one gel. Get one every 25 km. Wait 20 s between gels. Use at {limit}% blue or less for all {points} sprint points.')
+ $('gelGuide').textContent=t('Gels · Press RB or G. Start with one gel. Get one every 25 km. Wait 20 s between gels. Use at {limit}% or less for all {points} energy and sprint points.')
   .replace('{limit}',100-race.gelPoints).replace('{points}',race.gelPoints);
  race.setup={width:parseInt($('tyres').value),pressure:parseInt($('psi').value),failures:$('failures').checked};
  race.strategy.seed=Math.random()*Math.PI*2;
@@ -387,7 +387,7 @@ $('backHelp').onclick=()=>{
 $('gel').onclick=()=>{
  if(!playing)return;
  const gain=race.useGel();
- race.message=gain?'+'+Math.round(gain)+'% Sprint':!race.player.gels?t('No gels'):race.player.ready>race.time?'':t('Full');
+ race.message=gain?'+'+Math.round(gain)+'% '+t('Energy & Sprint'):!race.player.gels?t('No gels'):race.player.ready>race.time?'':t('Full');
  race.messageUntil=race.time+2;
  $('gel').blur();
 };
@@ -482,6 +482,8 @@ function tactics(){
  if(d.splitSize)return t('Split')+' · '+d.splitSize+'  /  '+Math.round(d.splitGap)+' m';
  return d.count?t('Breakaway')+' · '+d.count+'  /  '+Math.round(d.gap)+' m':attacker?t('Attack')+' · '+attacker.name:t('Peloton');
 }
+const padButtons=[...document.querySelectorAll('[data-key]')];
+function anySprintKey(){for(const k of keys)if(sprintKey(k))return true;return false}
 function hud(input){
  const move=tactics(),weather=conditions(race.weather,race.time);
  const {sector,next,track,altitude}=event;
@@ -536,7 +538,7 @@ function hud(input){
  const hint=bend|| (p.repair>race.time?t(p.fault)+' · '+t('Repair')+' '+Math.ceil(p.repair-race.time)+' s':p.energy<12?t('Ease off and recover'):p.kickLeft<4?t('Release Sprint to recharge'):race.time<7?(race.assist?t('Pedalling for you • Steer to pass'):t('Hold Y, R2 or W to pedal')):event===paris&&p.m>164290&&p.m<164400?t('Arenberg chicane'):c.goal-p.x<185?t('Sprint for the line!'):'');
  readout('hint',hint);$('hint').hidden=!hint;
  const held={ArrowLeft:input.steer<0,ArrowRight:input.steer>0,ArrowUp:input.pedal,ArrowDown:input.brake,ShiftLeft:input.sprint};
- document.querySelectorAll('[data-key]').forEach(b=>b.classList.toggle('on',keys.has(b.dataset.key)||held[b.dataset.key]));
+ for(const b of padButtons)b.classList.toggle('on',keys.has(b.dataset.key)||!!held[b.dataset.key]);
 }
 function loop(t){
  if(!playing)return;
@@ -544,7 +546,7 @@ function loop(t){
  const down=(a,b)=>keys.has(a)||keys.has(b);
  const input={pedal:down('KeyW','ArrowUp')||pad.pedal,
  brake:down('KeyS','ArrowDown')||pad.brake,
- sprint:sprintTap||pad.sprint||[...keys].some(sprintKey),
+ sprint:sprintTap||pad.sprint||anySprintKey(),
  steer:Number(down('KeyD','ArrowRight'))-Number(down('KeyA','ArrowLeft'))||steerTap||pad.steer};
  // The timestamp for this paint can predate the Start event. Do not
  // publish a HUD or audio frame until the physics clock advances.

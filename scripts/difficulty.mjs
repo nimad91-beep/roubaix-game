@@ -29,15 +29,15 @@ for(const race of [medium,easy])race.tick(.04,{brake:true});
 for(const key of ['energy','kickLeft'])near(easy.player[key],medium.player[key]);
 for(const race of [easy,medium]){
  const p=race.player,points=race===easy?45:40;
- p.kickLeft=100;
+ p.kickLeft=100;p.energy=100;
  assert.equal(race.useGel(),0);assert.equal(p.gels,1);
- p.kickLeft=100-points;const old=p.energy;
- assert.equal(race.useGel(),points);assert.equal(p.kickLeft,100);assert.equal(p.energy,old);
+ p.kickLeft=100-points;p.energy=100-points;
+ assert.equal(race.useGel(),points);assert.equal(p.kickLeft,100);assert.equal(p.energy,100);
  p.gels=2; // Simulate two feed stops for cooldown and depletion checks.
- p.kickLeft=80;race.time=p.ready-.01;
+ p.kickLeft=80;p.energy=100;race.time=p.ready-.01;
  assert.equal(race.useGel(),0);assert.equal(p.gels,2);
  race.time=p.ready;assert.equal(race.useGel(),20);assert.equal(p.kickLeft,100);
- p.kickLeft=0;race.time=p.ready;assert.equal(race.useGel(),points);
+ p.kickLeft=0;p.energy=30;race.time=p.ready;assert.equal(race.useGel(),points);assert.equal(p.energy,30+points);
  race.time=p.ready;assert.equal(race.useGel(),0);assert.equal(p.gels,0);
 }
 const durations=[];

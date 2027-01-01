@@ -352,7 +352,7 @@ export function supporters(scene,images,air){
     wrist.set(k*.28,.69+.13*m.reach+.048*cos(theta),.44+.035*sin(theta));
     tilt=.083;fist=true;
     place(props,0x522a1a,trunk,p.copy(wrist),angles(angle,0,0),.035,.199,.034);
-    place(bell,0xe3aa45,trunk,p.copy(wrist).add(new V(0,-.138*cos(angle),-.138*sin(angle))),angles(angle,0,0));
+    place(bell,0xe3aa45,trunk,p.copy(wrist).add(tip.set(0,-.138*cos(angle),-.138*sin(angle))),angles(angle,0,0));
    }else if(style==='cheer'){
     const lift=.56+.47*m.surge+.053*m.wave;
     wrist.set(k*(.284+.061*m.pump),lift,.29-.16*m.surge);
@@ -402,15 +402,16 @@ export function supporters(scene,images,air){
    }
   }
  }
+ const forward=new V(),relative=new V(),shadow=new V(),tip=new V();
  return function update(chunks,s,cam,pack=[],options={},sight,shadows=true){
   const heads=raceWaves(pack);show.reset(air.elapsed.value);
   const sparse=options.crowds==='low'||(options.crowds==='auto'&&options.battery);
   const compact=sparse||(options.crowds!=='high'&&air.compact?.value),now=air.elapsed.value;
   for(const batch of parts)batch.count=0;
-  const forward=cam.getWorldDirection(new V()),relative=new V();
+  cam.getWorldDirection(forward);
   // Test the footprint of a two-metre caster as well as its head.
   // A fan outside the frame can still shade the cobbles at low sun.
-  const sun=air.sunRay?.value,shadow=new V(),tip=new V();
+  const sun=air.sunRay?.value;
   if(sun)shadow.copy(sun).multiplyScalar(-2/Math.max(.115,sun.y));
   const cone=Math.cos(Math.atan(Math.tan(cam.fov*PI/360)*Math.hypot(cam.aspect,1)));
   for(const group of chunks.values()){

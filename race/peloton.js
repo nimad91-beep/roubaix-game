@@ -181,7 +181,7 @@ export function peloton(scene,world,course){
    const inst=new T.InstancedMesh(g,key==='body'?shirt:flat,size);
    inst.frustumCulled=false;inst.receiveShadow=true;
    if(mirror)inst.layers.set(1);
-   inst.castShadow=!mirror&&key!=='foot';inst.count=0;
+   inst.castShadow=!mirror&&key!=='foot'&&(!far||key==='body'||key==='bike');inst.count=0;
    for(const name of ['skinTone','kitColor','trimColor','frameColor','badge']){
     const dim=name==='badge'?2:3;
     g.setAttribute(name,new T.InstancedBufferAttribute(new Float32Array(size*dim),dim));

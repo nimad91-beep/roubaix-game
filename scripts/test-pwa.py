@@ -32,7 +32,7 @@ with sync_playwright() as pw:
     check('Portable')
     cdp = ctx.new_cdp_session(page)
     assert not cdp.send('Page.getInstallabilityErrors')['installabilityErrors']
-    assert page.locator('#quality').input_value() == 'deck'
+    assert page.locator('#quality').input_value() == 'extreme'
     ctx.set_offline(True)
     assert page.reload().from_service_worker
     check('Portable')

@@ -176,10 +176,11 @@ export class Race{
  get gelPoints(){return this.difficulty==='easy'?45:40}
  useGel(){
   const p=this.player;
-  if(p.done||!p.gels||this.time<p.ready||p.kickLeft>=99.5)return 0;
-  const gain=Math.min(this.gelPoints,100-p.kickLeft);
-  p.kickLeft+=gain;p.gels--;this.stats.gelsUsed++;p.ready=this.time+20;
-  return gain;
+  if(p.done||!p.gels||this.time<p.ready||(p.kickLeft>=99.5&&p.energy>=99.5))return 0;
+  const sprintGain=Math.min(this.gelPoints,100-p.kickLeft);
+  const energyGain=Math.min(this.gelPoints,100-p.energy);
+  p.kickLeft+=sprintGain;p.energy+=energyGain;p.gels--;this.stats.gelsUsed++;p.ready=this.time+20;
+  return Math.max(sprintGain,energyGain);
  }
  tick(dt,input,after=false){
   const {player,pack,course:c}=this;
@@ -215,7 +216,7 @@ export class Race{
    const steer=me?input.steer:0;
    const sprint=me?input.sprint:accelerate(r,left);
    const pedal=r.pedalling=!service&&(!me||(input.pedal||sprint||auto)&&!input.brake);
-   r.sprint=!!(sprint&&pedal&&r.kickLeft>1&&r.energy>4);
+   r.sprint=!!(sprint&&pedal&&r.kickLeft>1&&r.energy>8);
    if(me&&steer)r.holdLine=this.time+1.15;
    const chase=auto&&!steer&&!(r.holdLine>this.time);
    let target=r.lane;
@@ -290,7 +291,7 @@ export class Race{
    const base=13.35+.065*r.form-.33*r.load-(10-r.stamina)*(coastRide?.11:.22)+(me&&auto?(coastRide?.055:.28):0);
    const terrainDrag=stars*(.94-.045*r.stones)-road.gain+.009*cross*cross*(1-draft);
    const gravity=c.event.italy&&hill>0?63:48;
-   let speed=base*effort**.52+draft*.56-terrainDrag-hill*gravity;
+   let speed=base*effort**.52+draft*.92-terrainDrag-hill*gravity;
    // High top speed on level roads need not translate to hill attacks.
    // From 1% to 6% grade, blend the rider's kick into their ascent rating.
    const ascent=hill>0?ascentRating(r,s,r.m):r.kick;
@@ -302,7 +303,7 @@ export class Race{
    const climbFactor=1-(10-ascent)*Math.min(.045,Math.max(0,hill)*.59);
    speed*=climbFactor;
    if(!pedal)speed=0;
-   if(r.energy<20)speed*=.74+.013*r.energy;
+   if(r.energy<30)speed*=.62+.012667*r.energy;
    if(pedal)speed=Math.max(2.4,speed);
    if(c.event===paris&&r.m>164290&&r.m<164400)speed=Math.min(speed,7.6);
    if(c.event===paris&&r.m>c.event.track-150&&r.m<c.event.track)
@@ -361,13 +362,13 @@ export class Race{
    const shelterRate=draft*(1-.5*gradient);
    // Slower progress reduces the metres climbed and cobbles hit each second.
    const progress=clamp(1-5*Math.max(0,hill-.04),.55,1);
-   const cost=(.14+(10-r.stamina)*.018+(stars*.014+road.rough*.10)*progress+cross*cross*.0014)*(1-draft*.85)
-    +Math.max(0,hill)*progress*(2.85+.06*(10-ascent));
+   const cost=(.24+(10-r.stamina)*.022+(stars*.018+road.rough*.12)*progress+cross*cross*.0018)*(1-draft*.91)
+    +Math.max(0,hill)*progress*(3.0+.065*(10-ascent));
    const flat=base-stars*.5-(c.event.italy?hill*63:0);
    const pace=hill>0?Math.max(2.4,(base-terrainDrag-hill*gravity)*climbFactor):flat;
    const load=hill>0?Math.min(r.v/pace,1.12):r.v/pace;
-   const energyRate=!pedal?1.8:r.sprint?-1.25:(coastRide?.14:.12)+shelterRate*.19-Math.max(0,r.drive)*(coastRide?.8:2.1)-cost*load**3*(coastRide?.76:1);
-   const sprintRate=r.sprint?-9.2+(.18*r.kick):sprint?0:(1.6+draft*3)*(1-.64*r.strain)*(1-.18*r.load);
+   const energyRate=!pedal?1.8:r.sprint?-1.85:(coastRide?.13:.10)+shelterRate*.38-Math.max(0,r.drive)*(coastRide?.8:2.1)-cost*load**3*(coastRide?.76:1);
+   const sprintRate=r.sprint?-9.2+(.18*r.kick):sprint?0:(1.35+draft*4.2)*(1-.64*r.strain)*(1-.18*r.load);
    // Keep both meters on a 0–100 scale. Ease losses only, so a
    // positive recovery rate, a coast and all rival efforts stay unchanged.
    const drainFactor=me&&this.difficulty==='easy' ? .85 : 1;

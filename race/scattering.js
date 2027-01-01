@@ -11,6 +11,8 @@ export const scatter=/* glsl */`
  uniform float warmth;
  vec3 directionAt(vec2 uv){return vec3((uv*2.-1.)*tangent,-1.);}
  uniform highp sampler2D closeDepth;
+ uniform sampler2D shaftsMap;
+ uniform bool useShaftsMap;
  uniform mat4 nearLight;
  uniform float forest,cloudCover;
  uniform vec3 upView,mistTint,shadowTint,highlightTint;
@@ -29,8 +31,8 @@ export const scatter=/* glsl */`
   vec3 e=abs(q-.5);
   return smoothstep(start,end,max(e.x,max(e.y,e.z)));
  }
- vec3 atmosphereAt(vec3 colour,float depth){
-  vec3 ray=directionAt(coord);
+ vec3 raymarchShafts(vec2 uv,float depth){
+  vec3 ray=directionAt(uv);
   float mu=max(0.,dot(normalize(ray),lightView));
   float reach=min(106.,depth);
   vec3 farStep=mat3(viewToLight)*ray*reach;
@@ -41,9 +43,9 @@ export const scatter=/* glsl */`
   float mist=forest*(.58+.42*warmth);
   float density=.021+.023*mist;
   float lit=0.,transmit=1.;
-  if(dot(scattering,scattering)>0.)for(int j=0;j<36;j++){
-   float t=(float(j)+jitter)/36.;
-   float end=(float(j)+1.)/36.;
+  if(dot(scattering,scattering)>0.)for(int j=0;j<24;j++){
+   float t=(float(j)+jitter)/24.;
+   float end=(float(j)+1.)/24.;
    vec3 q=viewToLight[3].xyz+farStep*t*t;
    vec3 p=nearLight[3].xyz+nearStep*t*t;
    float distant=boundaryFade(p,${blendStart},${blendEnd});
@@ -61,7 +63,13 @@ export const scatter=/* glsl */`
    transmit=next;
   }
   float forward=.019+.098*pow(mu,6.)+.22*pow(mu,46.);
-  vec3 shafts=scattering*lit*forward*(1.+mist*1.72);
+  float backlight=pow(mu,8.)*(1.-cloudCover);
+  return scattering*lit*forward*(1.+mist*1.72)*(1.21+.53*forest+.39*backlight);
+ }
+ vec3 atmosphereAt(vec3 colour,float depth){
+  vec3 ray=directionAt(coord);
+  float mu=max(0.,dot(normalize(ray),lightView));
+  vec3 shafts=useShaftsMap?texture2D(shaftsMap,coord).rgb:raymarchShafts(coord,depth);
   // Distant ridges lose red first. Keep the immediate road neutral.
   float haze=smoothstep(29.,215.,depth)*(1.-smoothstep(planes.y*.78,planes.y,depth));
   vec3 airTint=mix(vec3(.33,.51,.73),vec3(.98,.56,.27),warmth*mu);
@@ -74,7 +82,7 @@ export const scatter=/* glsl */`
   float amount=veil*(.085+.095*forest+.10*backlight+.035*cloudCover);
   vec3 aerial=mix(mix(colour,airTint,.17*haze),horizon,amount);
   // Retain the shadow-map occlusion in the original integration.
-  return aerial+shafts*(1.21+.53*forest+.39*backlight);
+  return aerial+shafts;
  }
  // Use perspective-correct normals from the less discontinuous side of
  // each axis. A depth step alone must not darken an inclined road.

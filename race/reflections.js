@@ -30,7 +30,7 @@ export function roadMirror(renderer){
    u.reflectionVP.value.elements.fill(0);
    return;
   }
-  const w=u.extreme.value?Math.min(2560,renderer.domElement.width):compact?320:ultra?Math.min(1920,Math.max(1024,renderer.domElement.width*.66|0)):576,h=Math.max(96,Math.round(w/camera.aspect));
+  const w=u.extreme.value?Math.min(960,Math.max(480,renderer.domElement.width*.5|0)):compact?320:ultra?Math.min(960,Math.max(512,renderer.domElement.width*.5|0)):576,h=Math.max(96,Math.round(w/camera.aspect));
   target.setSize(w,h);
   u.reflectionMap.value=target.texture;
   eye.position.copy(camera.position).sub(pivot).reflect(n).add(pivot);

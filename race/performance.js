@@ -3,8 +3,9 @@
 export const profiles={
  compat:{name:'Xbox',mib:22,rows:12,ahead:6,pixels:1280*720,fps:30},
  battery:{name:'Battery',mib:26,rows:14,ahead:6,pixels:1280*800,fps:40},
- deck:{name:'Handheld',mib:32,rows:16,ahead:7,pixels:2560*1600,fps:40},
- desktop:{name:'Desktop',mib:64,rows:22,ahead:8,pixels:4096*2304,fps:60}
+ deck:{name:'Handheld',mib:32,rows:16,ahead:7,pixels:1280*800,fps:40},
+ extreme:{name:'Extreme · Deck',mib:44,rows:18,ahead:7,pixels:1920*1080,fps:40},
+ desktop:{name:'Desktop',mib:64,rows:22,ahead:8,pixels:1920*1080,fps:60}
 };
 export function profile(key){
  return profiles[key==='plus'?'deck':key]||profiles.desktop;
