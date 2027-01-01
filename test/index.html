@@ -145,30 +145,44 @@ button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3
 #balance{font-size:13px;line-height:1.35;color:#c8dce7;margin:10px 0 0}
 @media(max-height:850px){.difficultySetting{margin:5px 0}.choices{margin-top:6px}#menuPad,#note{font-size:13px}#menu select{margin-top:3px}}
 /* One narrow race column leaves the horizon and rider clear. */
-#raceColumn{width:clamp(182px,21vw,240px);display:grid;gap:6px;min-width:0}
-#raceColumn .panel{width:100%;padding:10px 13px;min-width:0}
+#raceColumn{width:clamp(182px,20vw,232px);display:grid;gap:6px;min-width:0}
+#raceColumn .panel{width:100%;padding:9px 12px;min-width:0}
 #road{text-align:left}
 #distance{display:flex;align-items:baseline;justify-content:space-between;gap:4px;color:#b8cbd8;font-size:10px;letter-spacing:0;text-transform:none}
 #remaining{color:#fff;font-size:17px;white-space:nowrap;letter-spacing:-.4px}
-#zone{font-size:14px;font-weight:bold;line-height:1.2;color:#ffdf71;margin-top:3px}
-#road .bar{margin:7px 0 0;height:3px}
-#splits{font-size:11px;margin-top:6px}
+#zone{font-size:13px;font-weight:bold;line-height:1.2;color:#ffdf71;margin-top:3px}
+#road .bar{margin:6px 0 0;height:3px}
+#splits{font-size:11px;margin-top:5px}
 #relief{padding:4px 0 0}
 #news{position:absolute;top:106px;right:2vw;max-width:min(32vw,290px);margin:0;background:#0d141bf0;font-size:13px}
-#raceColumn .big{font-size:26px}
+#raceColumn .big{font-size:25px}
 #metrics .bar{margin:3px 0 5px;height:5px}
-#order{margin-top:5px}
-#handling{margin-top:5px;padding-top:4px}
+#metrics #gel{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;margin:6px 0 0;padding:5px 7px;font-size:11px;background:#1c3648;border:1px solid #52d4f536}
+#gelPips{display:flex;align-items:center;gap:3px;min-height:16px}
+#gelPips svg{width:12px;height:16px;display:block;flex-shrink:0}
+#gelPips .empty{opacity:.28}
+#gelMeta{display:flex;flex-direction:column;align-items:flex-end;line-height:1.1;min-width:0}
+#gelMeta #effect{float:none;font-size:10px;letter-spacing:0;color:#78dcff;white-space:nowrap}
+#gelMeta .key{font-size:9px;opacity:.68;color:#dbe8f0}
+#order{margin-top:5px;padding:6px 7px;font-size:12px}
+#order span+span{font-size:10px}
+#hudMeta{display:flex;justify-content:space-between;align-items:center;gap:4px;margin-top:5px;padding-top:4px;border-top:1px solid #ffffff24;font-size:11px;color:#b8cbd8}
+#hudMeta b{color:#a6e8ed}
+#hudMeta .gold{color:#ffdc48}
+#move{font-size:11px;margin-top:4px}
+#mate{font-size:11px;margin-top:2px}
+#handling{display:flex;justify-content:space-between;gap:4px;margin:4px 0 0;padding:0;border:0;font-size:11px;color:#a6e8ed}
+#load{font-size:11px;color:#dce5ea}
 @media(max-height:650px),(max-width:740px){
- #raceColumn{width:clamp(143px,25vw,190px);gap:4px}
+ #raceColumn{width:clamp(146px,25vw,190px);gap:4px}
  #raceColumn .panel{padding:6px 9px}
  #raceColumn .big{font-size:21px}
  #remaining{font-size:14px}
  #conditions{font-size:9px}
  #zone{font-size:12px}
  #news{font-size:11px;top:98px}
- #metrics #order,#metrics #gel{padding:4px;margin-top:4px}
- #move,#handling,#mate,#load{font-size:11px;margin-top:3px}
+ #metrics #order,#metrics #gel{padding:4px 5px;margin-top:4px}
+ #move,#handling,#mate,#load,#hudMeta{font-size:10px;margin-top:3px}
  #hint{bottom:83px}
 }
 @media(max-height:500px){
@@ -240,6 +254,7 @@ button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3
 #menu select{background:#1d303e;border:1px solid #455863;padding:13px 10px;margin:9px 0 0;border-radius:6px;min-width:0;text-overflow:ellipsis}
 #menu select:hover{border-color:#9bb0ba}
 #menu .fields{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:16px 22px;align-items:start}
+#menu #entry{grid-template-columns:.85fr 1.25fr 1fr 1fr}
 #menu .fields>div{min-width:0}
 #menu #ratings{grid-column:1/-1;display:grid;align-items:center;grid-template-columns:1fr 3.5fr;gap:22px}
 #riderType{color:var(--accent);font-size:18px;font-weight:800}
@@ -316,8 +331,8 @@ button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3
  #edition{font-size:10px;letter-spacing:1px}#edition:before{width:23px;height:14px}
  #menu #routeName{max-width:43%;font-size:12px}
  #sections{gap:26px;margin-bottom:16px}#sections button{font-size:15px;padding:14px 0}
- #menu .fields,#menu #tuning{grid-template-columns:repeat(2,minmax(0,1fr))}
- #entry>div:first-child,#displayOptions>div:last-child{grid-column:1/-1}
+ #menu .fields,#menu #entry,#menu #tuning{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #displayOptions>div:last-child{grid-column:1/-1}
  #menu footer{gap:12px}#menu footer>div{max-width:none;order:3}#menu #start,#menu #continue{width:100%}
 
  #menu #menuPad{display:none}
@@ -413,7 +428,7 @@ button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3
 <button aria-controls="displayOptions" aria-pressed="false">Graphics</button>
 </nav>
 <div class="fields" id="entry">
-<div><label for="mode">Choose your race</label><select id="mode"></select></div><div><label for="team">Team</label><select id="team"></select></div><div><label for="rider">Rider</label><select id="rider"></select></div>
+<div><label for="race">Race</label><select id="race"><option value="roubaix">Roubaix</option><option value="flanders">Flanders</option><option value="milano">Milano</option></select></div><div><label for="mode">Mode</label><select id="mode"></select></div><div><label for="team">Team</label><select id="team"></select></div><div><label for="rider">Rider</label><select id="rider"></select></div>
 <div id="ratings" aria-live="polite" aria-atomic="true">
  <div><strong id="riderType"></strong><span id="strength"></span></div>
  <div id="abilities"></div>
@@ -463,8 +478,8 @@ button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3
 <div class="row between"><div><small>km/h</small><b class="big" id="speed"></b></div><div><small id="count">Place / 172</small><b class="big gold" id="place"></b></div></div>
 <small>Energy <span id="energyValue"></span></small><div class="bar"><i id="energy"></i></div>
 <small>Sprint <span id="reserve"></span></small><div class="bar"><i id="kick"></i></div>
-<button id="gel">Gel <span id="stock"></span> · RB / G</button><small id="effect" role="status"></small><small class="gold" id="draft"></small>
-<button id="order"><span id="command"></span><span>LB / T</span></button><div id="mate"></div><div id="move"></div><div id="handling"><b id="surface"></b><span id="wind"></span></div><div id="load"></div>
+<button id="gel" aria-label="Use gel"><span id="gelPips"></span><span id="stock" hidden></span><span id="gelMeta"><span id="effect" role="status"></span><span class="key">RB / G</span></span></button>
+<button id="order"><span id="command"></span><span>LB / T</span></button><div id="mate"></div><div id="move"></div><div id="hudMeta"><small class="gold" id="draft"></small><span id="load"></span></div><div id="handling"><b id="surface"></b><span id="wind"></span></div>
 </div>
 </div><div class="row"><button id="camera" title="Change camera (C) · Toggle peloton (V)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18" aria-hidden="true"><rect x="2" y="6" width="13" height="12" rx="2"/><path d="M15 10l7-4v12l-7-4z"/></svg> <span id="viewName">Chase</span></button><button id="pause">Pause</button></div></div>
 <div id="splitTime"></div><div id="hint"></div>
