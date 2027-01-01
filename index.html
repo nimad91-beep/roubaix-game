@@ -124,7 +124,7 @@ button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3
 #splitTime:not(:empty){position:absolute;right:2vw;top:69px;color:#90f4e3;background:#111b26ed;font:bold 17px Arial;padding:7px 12px;border-radius:6px}
 #playback{position:fixed;top:18px;left:50%;transform:translateX(-50%);background:#101a24ed;border-radius:9px;padding:8px 12px;white-space:nowrap}
 #stamp{display:inline-block;width:70px;font-variant-numeric:tabular-nums}
-.finished #pauseGrid>div:first-child,.finished #help,.finished #mute,.finished #bindSprint,.finished #map{display:none}
+.finished #pauseGrid>div:first-child,.finished #help,.finished #mute,.finished #bindSteer,.finished #bindSprint,.finished #map{display:none}
 .finished #pauseGrid{display:block}
 .finished #pauseGrid>div:last-child{display:grid;grid-template-columns:repeat(2,1fr);gap:0 10px}
 #podium span,#classification{font-variant-numeric:tabular-nums}
@@ -463,15 +463,15 @@ button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3
 <div class="row between"><div><small>km/h</small><b class="big" id="speed"></b></div><div><small id="count">Place / 172</small><b class="big gold" id="place"></b></div></div>
 <small>Energy <span id="energyValue"></span></small><div class="bar"><i id="energy"></i></div>
 <small>Sprint <span id="reserve"></span></small><div class="bar"><i id="kick"></i></div>
-<button id="gel">Gel <span id="stock"></span> · R3 / G</button><small id="effect" role="status"></small><small class="gold" id="draft"></small>
-<button id="order"><span id="command"></span><span>L3 / T</span></button><div id="mate"></div><div id="move"></div><div id="handling"><b id="surface"></b><span id="wind"></span></div><div id="load"></div>
+<button id="gel">Gel <span id="stock"></span> · RB / G</button><small id="effect" role="status"></small><small class="gold" id="draft"></small>
+<button id="order"><span id="command"></span><span>LB / T</span></button><div id="mate"></div><div id="move"></div><div id="handling"><b id="surface"></b><span id="wind"></span></div><div id="load"></div>
 </div>
 </div><div class="row"><button id="camera" title="Change camera (C) · Toggle peloton (V)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18" aria-hidden="true"><rect x="2" y="6" width="13" height="12" rx="2"/><path d="M15 10l7-4v12l-7-4z"/></svg> <span id="viewName">Chase</span></button><button id="pause">Pause</button></div></div>
 <div id="splitTime"></div><div id="hint"></div>
 <div id="pads"><div class="pad"><button class="arrow" data-key="ArrowLeft">←</button><button class="arrow" data-key="ArrowRight">→</button></div>
 <div class="pad"><button data-key="ArrowDown">Brake</button><button data-key="ArrowUp">Ride</button><button class="gold" data-key="ShiftLeft">Sprint</button></div></div>
 </section>
-<section id="overlay" hidden><div id="manual" hidden><h2>How to ride</h2><p>Ride · Hold Y / R2 or W. Steer with the stick, D-pad or A / D. Brake with B / L2 or S. Assist pedals and follows wheels. Steer to take control.</p><p>Yellow · Hard riding, climbs and cobbles cost energy. Below 20% you slow down. Coast with assist off or brake to recover.</p><p>Blue · Hold A / L1 or Shift to sprint. You need over 4% energy and over 1% sprint. Sprint drains both. Release to recharge blue faster in the slipstream.</p><p id="gelGuide"></p><p>Draft · Follow a wheel slightly toward the wind arrow. Above 15% you see Draft unless sprinting. Shelter improves speed and saves energy. It fades after 3 m and ends at 12 m or 0.82 m from the wake.</p><p>Lines · The crown is steady. Gutters are fast when dry and slippery when wet. Wide, softer tyres suit stones. Narrow, firm tyres favour tarmac. Strain weakens sprints and recovery. Rest in the draft. Optional repairs are automatic.</p><p>Sanremo · The warning shows the next tight turn, distance and target speed. Assist brakes for bends. In manual mode use B, L2 or S early to avoid a slow exit. Release pedal to coast downhill.</p><p>Pass · Move into a clear lane before sprinting. Hold your line until both wheels are clear.</p><p>Team · L3 or T cycles Free ride, Lead out, Chase and Send ahead. Follow your pilot for shelter, close a gap or send a teammate up the road. Tired riders drop out of the rotation. A sprint binding on L3 takes priority.</p><button id="backHelp" class="primary">Back to pause · A / B / Esc</button></div><div id="pausePage">
+<section id="overlay" hidden><div id="manual" hidden><h2>How to ride</h2><p>Ride · Hold Y / R2 or W. Steer with the stick, D-pad or A / D. Brake with B / L2 or S. Assist pedals and follows wheels. Steer to take control.</p><p>Yellow · Hard riding, climbs and cobbles cost energy. Below 20% you slow down. Coast with assist off or brake to recover.</p><p>Blue · Hold A or Shift to sprint. You need over 4% energy and over 1% sprint. Sprint drains both. Release to recharge blue faster in the slipstream.</p><p id="gelGuide"></p><p>Draft · Follow a wheel slightly toward the wind arrow. Above 15% you see Draft unless sprinting. Shelter improves speed and saves energy. It fades after 3 m and ends at 12 m or 0.82 m from the wake.</p><p>Lines · The crown is steady. Gutters are fast when dry and slippery when wet. Wide, softer tyres suit stones. Narrow, firm tyres favour tarmac. Strain weakens sprints and recovery. Rest in the draft. Optional repairs are automatic.</p><p>Sanremo · The warning shows the next tight turn, distance and target speed. Assist brakes for bends. In manual mode use B, L2 or S early to avoid a slow exit. Release pedal to coast downhill.</p><p>Pass · Move into a clear lane before sprinting. Hold your line until both wheels are clear.</p><p>Team · LB or T cycles Free ride, Lead out, Chase and Send ahead. Follow your pilot for shelter, close a gap or send a teammate up the road. Tired riders drop out of the rotation.</p><button id="backHelp" class="primary">Back to pause · A / B / Esc</button></div><div id="pausePage">
 <small class="gold" id="tag"></small><h2 id="heading"></h2><p id="detail"></p>
 <section id="summary" hidden><div id="podium"></div><div id="numbers"></div><div id="classification"></div></section><div id="pauseGrid"><div><table id="guide">
 <thead><tr><th>Action</th><th>Deck / Gamepad</th><th>Keyboard</th></tr></thead>
@@ -479,8 +479,8 @@ button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3
 <tr><td>Steer</td><td>Left stick / ← →</td><td>A D / ← →</td></tr>
 <tr><td>Pedal</td><td>Y / R2 / ↑</td><td>W / ↑</td></tr>
 <tr><td>Brake</td><td>L2 / B / ↓</td><td>S / ↓</td></tr>
-<tr><td>Hold to sprint</td><td id="sprintPad">A / L1</td><td>Shift / Enter / Space</td></tr>
-<tr><td>Team order</td><td>L3</td><td>T</td></tr><tr><td>Use gel</td><td>R3</td><td>G</td></tr><tr><td>Change view</td><td>X / R1</td><td>C</td></tr>
+<tr><td>Hold to sprint</td><td id="sprintPad">A</td><td>Shift / Enter / Space</td></tr>
+<tr><td>Team order</td><td>LB</td><td>T</td></tr><tr><td>Use gel</td><td>RB</td><td>G</td></tr><tr><td>Change view</td><td>X</td><td>C</td></tr>
 <tr><td>Peloton view</td><td>View</td><td>V</td></tr>
 <tr><td>Pause / resume</td><td>Menu ☰</td><td>P / Esc</td></tr>
 <tr><td>Photo mode</td><td>Y while paused</td><td>F while paused</td></tr>
@@ -489,10 +489,10 @@ button:focus,select:focus,input:focus{outline:3px solid #82ead9;outline-offset:3
 <p style="font-size:13px;margin:6px 0">Menus · ↑ ↓ move &nbsp; ← → change &nbsp; A select &nbsp; B resume</p>
 </div><div>
 <svg id="map" viewBox="-25 -20 550 1420"><polyline id="trace" fill="none" stroke="#90a5b4" stroke-width="16"/><circle id="dot" r="44" fill="#ffdb45"/></svg>
-<button id="replay" class="primary" hidden>Finish replay</button><button class="primary" id="resume">Resume <span>→</span></button><button id="help">How to ride</button><button id="openPhoto">Photo mode</button><button id="bindSprint">Bind sprint</button><button id="mute">Mute sound</button><button id="restart">Race again</button><button id="quit">Choose another race</button>
+<button id="replay" class="primary" hidden>Finish replay</button><button class="primary" id="resume">Resume <span>→</span></button><button id="help">How to ride</button><button id="openPhoto">Photo mode</button><button id="bindSteer">Calibrate steering</button><button id="bindSprint">Bind sprint</button><button id="mute">Mute sound</button><button id="restart">Race again</button><button id="quit">Choose another race</button>
 </div></div></div></section>
 <div id="photo" hidden>
-<small id="photoHelp">Drag to orbit · L1 / R1 rotate · X zoom · Y aerial · V / View peloton · A save · B back</small><br>
+<small id="photoHelp">Drag to orbit · LB / RB rotate · X zoom · Y aerial · V / View peloton · A save · B back</small><br>
 <button id="angle">Angle</button><button id="zoom">Zoom</button><button id="aerial">Aerial</button><button id="peloton">Peloton</button><button id="savePhoto" class="gold">Save photo</button><button id="closePhoto">Back</button>
 </div>
 <div id="playback" hidden><b>Replay</b><span id="stamp"></span><button id="endReplay">Back to results · B / Esc</button></div><div id="error" hidden></div>
