@@ -36,20 +36,20 @@ export const cloudProjection=/* glsl */`
   vec2 ground=mod(cameraPosition.xz,1024.)+relative.xz;
   float height=max(45.,410.-cameraPosition.y-relative.y);
   vec2 uv=(ground+ray.xz*(height/max(.09,ray.y)))/512.;
-  uv+=cloudClock*vec2(.0043,-.00165);
+  uv+=cloudClock*vec2(.0075,-.0028);
   float large=texture2D(cloudTexture,uv).r;
-  float fine=texture2D(cloudTexture,uv*4.+vec2(.29,.83)+cloudClock*.001).r;
+  float fine=texture2D(cloudTexture,uv*4.+vec2(.29,.83)+cloudClock*.0018).r;
   // Lower, faster banks move across the high cloud sheet. Both
   // projections wrap after 1024 m, including during camera changes.
   vec2 lowUV=(ground+ray.xz*(.61*height/max(.09,ray.y)))/256.;
-  lowUV+=cloudClock*vec2(.015,-.004);
+  lowUV+=cloudClock*vec2(.022,-.006);
   float bank=texture2D(cloudTexture,lowUV).r;
-  float high=smoothstep(.49,.74,.78*large+.22*fine+.18*cover);
-  float low=smoothstep(.49,.72,bank+.12*(fine-.5)+.19*cover);
-  return high+(1.-high)*low*(.52+.44*cover);
+  float high=smoothstep(.45,.71,.78*large+.22*fine+.18*cover);
+  float low=smoothstep(.46,.70,bank+.12*(fine-.5)+.19*cover);
+  return high+(1.-high)*low*(.58+.40*cover);
  }
  float throughCloud(vec3 relative){
-  float coverShadow=cloudAt(relative,cloudSun)*(.58+.29*cover);
+  float coverShadow=cloudAt(relative,cloudSun)*(.68+.24*cover);
   if(woods>.001){
    vec2 local=mod(cameraPosition.xz,16.)+relative.xz;
    local-=(cameraPosition.y+relative.y)*cloudSun.xz/max(.16,cloudSun.y);

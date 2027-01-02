@@ -1,4 +1,5 @@
 import {breakers,seaTile} from './breakers.js';
+import {sunlight} from './sunlight.js';
 import * as T from 'three';
 import {finish,town} from './poggio.js';
 
@@ -58,6 +59,7 @@ export function hills(scene,at,images,course,air=null){
    `);
   };
  }
+ if(air)sunlight(material,air,images);
  const tint=new T.Color();
  function height(x,z){
   const cell=cells.get(key(Math.floor(x/64),Math.floor(z/64)));

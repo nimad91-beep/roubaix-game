@@ -1031,8 +1031,8 @@ export function landscape(scene,c,renderer,extreme=false,deck=false){
     mesh.customDepthMaterial=standDepth;
     mesh.userData.ownGeometry=true;
    }
-   mesh.castShadow=!!geo.userData.architecture||!!m.userData.liguria||m===mats.kiln||m===mats.clay||(stadium&&(m===mats.navy||m===mats.canopy))||m===hay||m===zinc||boughs.includes(m)||m===stand||m===brick||m===people||m===wood||m===roof||m===slate||
-     m===black||m===cream||m===mats.red||m===plinth;
+   mesh.castShadow=!!geo.userData.architecture||!!m.userData.liguria||m===mats.kiln||m===mats.clay||(stadium&&(m===mats.navy||m===mats.canopy))||m===hay||m===zinc||boughs.includes(m)||m===stand||m===brick||m===redBrick||m===people||m===wood||m===roof||m===slate||
+     m===black||m===cream||m===slab||m===white||m===plinth||m===mats.terra||m===mats.flue||m===mats.villa0||m===mats.villa1||m===mats.villa2||m===mats.shutter0||m===mats.shutter1||m===mats.shutter2||m===mats.shutter3;
    mesh.receiveShadow=m!==blade;
    // Leave the ground, grass blades, fine barrier bars and road itself
    // out of the planar pass. They contribute little at its resolution.

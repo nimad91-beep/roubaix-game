@@ -177,7 +177,7 @@ export function riviera({doorway,grove,at,space,images,mat,box,white,slate,cream
  const mural=mat('benvenuti',0xffffff,paintedWall());
  const stripes=[0x157455,0xa53421,0xf2eed9].map((c,i)=>mat('awning'+i,c));
  const dark=mat('castIron',0x314240),lamp=mat('light',0xffecbc,null,{emissive:0xff9f40,emissiveIntensity:2});
- for(const m of [faces,stone,rock,terra,greenhouse,mural,cliff,zinc,frame,cafe]){m.userData.liguria=true;sunlight(m,air,images)}
+ for(const m of [faces,stone,rock,terra,greenhouse,mural,cliff,zinc,frame,cafe,balconies,dark,brass,...stripes,...signs]){m.userData.liguria=true;sunlight(m,air,images)}
  const details=primavera({doorway,space,box,mat,stone,cream,white:frame,dark,greenhouse,terra,rail,stud,lamp,cap,faces,blocks,cafe,stripes});
  return function scenery(obj,fansAt,s,k,edge,fans){
   const r=rng((s*236563+k*10947)>>>0),a=at(s).a,city=town(s);

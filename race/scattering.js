@@ -84,8 +84,28 @@ export const scatter=/* glsl */`
   vec3 horizon=mix(mistTint,vec3(1.,.61,.29),backlight*(.32+.57*warmth));
   float amount=veil*(.085+.095*forest+.10*backlight+.035*cloudCover);
   vec3 aerial=mix(mix(colour,airTint,.17*haze),horizon,amount);
+  // Subtle depth-occluded solar halation and horizontal anamorphic streak.
+  vec3 flare=vec3(0.);
+  if(lightView.z<-.08&&cloudCover<.88){
+   vec2 sunUV=.5-.5*(lightView.xy/(lightView.z*tangent));
+   float onScreen=smoothstep(-.18,.08,sunUV.x)*(1.-smoothstep(.92,1.18,sunUV.x))*
+    smoothstep(-.18,.08,sunUV.y)*(1.-smoothstep(.92,1.18,sunUV.y));
+   if(onScreen>.001){
+    float sunDepth=metres(clamp(sunUV,vec2(.005),vec2(.995)));
+    float sunVis=smoothstep(planes.y*.72,planes.y*.94,sunDepth)*onScreen;
+    float clearSky=(1.-cloudCover)*(1.-cloudCover)*smoothstep(-.08,-.28,lightView.z);
+    vec2 aspect=vec2(tangent.x/tangent.y,1.);
+    vec2 dSun=(coord-sunUV)*aspect;
+    vec2 dGhost=(coord-(1.-sunUV))*aspect;
+    float halo=exp(-dot(dSun,dSun)*14.)*.16;
+    float streak=exp(-abs(dSun.y)*58.)*exp(-abs(dSun.x)*2.6)*.13;
+    float ghost=exp(-dot(dGhost,dGhost)*42.)*.045;
+    vec3 flareCol=mix(vec3(1.,.91,.76),vec3(1.,.62,.26),warmth);
+    flare=sunVis*clearSky*(flareCol*(halo+streak)+vec3(.72,.86,1.)*ghost);
+   }
+  }
   // Retain the shadow-map occlusion in the original integration.
-  return aerial+shafts;
+  return aerial+shafts+flare;
  }
  // Use perspective-correct normals from the less discontinuous side of
  // each axis. A depth step alone must not darken an inclined road.

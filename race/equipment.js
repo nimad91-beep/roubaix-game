@@ -72,11 +72,15 @@ export function kneeFlex(mesh){
 // Dirt is attached to the local surface so it follows the rider through a turn.
 export function finish(material,air,weight,flex=null){
  const surface=material.userData.surface;
+ const isSkin=surface==='face'||surface==='calf'||surface==='forearm'||weight===.89;
+ const isCloth=weight===.91||weight===.94||weight===1.08||surface==='thigh';
+ const kitLight=isSkin||isCloth;
  material.customProgramCacheKey=()=> 'race-kit-'+weight+(flex?'-flex':'')+(surface||'');
  material.onBeforeCompile=shader=>{
   if(flex)flex.deform(shader);
   if(surface==='face')faceShader(shader);
   shader.uniforms.roadFilm=air.wetness;shader.uniforms.soiling=air.kitDirt;
+  if(kitLight){shader.uniforms.kitSun=air.sunRay;shader.uniforms.kitCloud=air.skyMix}
   shader.vertexShader='varying vec2 garmentUV; varying vec3 localCloth;\n'+shader.vertexShader.replace('#include <project_vertex>',`
    localCloth=position; garmentUV=uv;
    #include <project_vertex>
@@ -85,6 +89,7 @@ export function finish(material,air,weight,flex=null){
    varying vec2 garmentUV;
    varying vec3 localCloth;
    uniform float roadFilm,soiling;
+   ${kitLight?'uniform vec3 kitSun; uniform float kitCloud;':''}
    float fleck(vec3 v){
     vec3 p=fract(floor(v)*vec3(.1031,.103,.0973));
     p+=dot(p,p.yzx+33.33);
@@ -220,11 +225,27 @@ export function finish(material,air,weight,flex=null){
     float spray=clamp(saturation*zone*(.11+.095*fleck(pos*47.)+1.6*grit)+cake*(.21+.32*fleck(pos*22.)),0.,.92);
     diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.19*roadFilm),vec3(.099,.068,.039),spray);
   `).replace('#include <opaque_fragment>',`
+   vec3 V=normalize(vViewPosition);
    vec3 N=inverseTransformDirection(normal,viewMatrix);
-   float graze=clamp(1.-abs(dot(normal,normalize(vViewPosition))),0.,1.);
+   float graze=clamp(1.-abs(dot(normal,V)),0.,1.);
    float skyLight=smoothstep(-.38,.73,N.y);
    outgoingLight*=.73+.49*skyLight;
    outgoingLight+=vec3(.69,.81,1.)*graze*graze*(.013+.09*skyLight);
+   ${isSkin?`
+   // Warm wrap-diffuse subsurface scattering across the shadow terminator
+   // and backlit translucency along ears, cheeks, forearms, and calves.
+   float ndl=dot(N,kitSun);
+   float wrap=smoothstep(-.35,.55,ndl)*(1.-smoothstep(.05,.65,ndl));
+   vec3 Vw=inverseTransformDirection(V,viewMatrix);
+   float back=pow(clamp(dot(-Vw,kitSun),0.,1.),3.)*graze;
+   outgoingLight+=diffuseColor.rgb*vec3(1.,.38,.22)*(.22*wrap+.18*back)*(1.-.72*kitCloud);
+   `:isCloth?`
+   // Subtle micro-fibre velvet/Lycra sheen at grazing angles on jerseys & bibs.
+   float sheenPow=pow(graze,2.6);
+   float sheenSun=.45+.55*smoothstep(-.25,.75,dot(N,kitSun))*(1.-.55*kitCloud);
+   vec3 sheenTint=mix(diffuseColor.rgb,vec3(1.,.96,.90),.42);
+   outgoingLight+=sheenTint*sheenPow*(.11+.12*skyLight)*sheenSun;
+   `:''}
    #include <opaque_fragment>
   `).replace('#include <roughnessmap_fragment>',`
    #include <roughnessmap_fragment>

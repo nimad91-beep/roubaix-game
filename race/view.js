@@ -64,6 +64,22 @@ function bunch(scene,world,course){
    if(mat.isMeshStandardMaterial&&o.geometry.type==='BufferGeometry'){
     finish(mat,world.climate,channel==='skin'?.89:mat.userData.sleeve?.94:mat.vertexColors?.28:1.04,inst.userData.flex);
    }
+   if(mat.userData.spokeBlur){
+    mat.customProgramCacheKey=()=>'spoke-blur';
+    mat.onBeforeCompile=shader=>{
+     shader.vertexShader='varying vec3 spokePos;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nspokePos=position;');
+     shader.fragmentShader='varying vec3 spokePos;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      float sr=length(spokePos.yz);
+      float ang=atan(spokePos.z,spokePos.y);
+      float rimFade=smoothstep(.028,.055,sr)*(1.-smoothstep(.248,.276,sr));
+      float radial=.52+.28*cos(ang*24.)+.20*sin(ang*12.+sr*26.);
+      float glint=pow(max(0.,.5+.5*cos(ang*6.+sr*18.)),4.);
+      diffuseColor.rgb=mix(vec3(.09,.10,.12),vec3(.58,.62,.68),glint*.55);
+      diffuseColor.a*=rimFade*(.45+.55*radial);
+     `);
+    };
+   }
    if(mat.userData.polish)polish(mat,world.images,world.climate,mat.userData.polish);
    scene.add(inst);meshes.set(key,inst);
   }
@@ -155,8 +171,13 @@ function bunch(scene,world,course){
   if(plates.size>64)for(const [id,p] of plates){
    if(!p.visible){const b=shorts.get(id);scene.remove(b);b.material.map.dispose();b.material.dispose();shorts.delete(id);scene.remove(p);p.material.map.dispose();p.material.dispose();plates.delete(id)}
   }
+  world.climate.wheelBlur.value=preview||photo?0:T.MathUtils.smoothstep(race.player.v,4.5,13.5);
   for(const inst of meshes.values()){
-   inst.visible=inst.count>0;
+   if(inst.material.userData.spokeBlur){
+    const blur=world.climate.wheelBlur.value;
+    inst.material.opacity=.44*blur;
+    inst.visible=inst.count>0&&blur>.01;
+   }else inst.visible=inst.count>0;
    if(!inst.visible)continue;
    upload(inst.userData.flex?.q,inst.count);
    upload(inst.userData.expression,inst.count);

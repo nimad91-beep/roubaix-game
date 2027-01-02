@@ -8,23 +8,29 @@ export function wake(scene,world,course){
  const data=new T.InstancedBufferAttribute(new Float32Array(count*4),4);
  geometry.setAttribute('particle',data);
  const mat=new T.ShaderMaterial({
-  uniforms:{wet:world.climate.wetness,cloud:world.climate.skyMix},transparent:true,depthWrite:false,
+  uniforms:{wet:world.climate.wetness,cloud:world.climate.skyMix,sunRay:world.climate.sunRay,amber:world.climate.amber},transparent:true,depthWrite:false,
   vertexShader:`
    attribute vec4 particle;
+   uniform vec3 sunRay;
    varying vec4 info;
    varying vec2 v;
+   varying float sunScatter;
    void main(){
     v=uv*2.-1.;
     vec4 center=modelViewMatrix*instanceMatrix[3];
     info=particle;
     info.x*=smoothstep(.65,2.4,-center.z)*(1.-smoothstep(42.,80.,-center.z));
+    vec3 viewDir=normalize(center.xyz);
+    vec3 sunView=normalize((viewMatrix*vec4(sunRay,0.)).xyz);
+    sunScatter=pow(max(0.,dot(viewDir,sunView)),3.);
     center.xy+=position.xy*vec2(instanceMatrix[0].x,instanceMatrix[1].y);
     gl_Position=projectionMatrix*center;
    }`,
   fragmentShader:`
-   uniform float wet,cloud;
+   uniform float wet,cloud,amber;
    varying vec4 info;
    varying vec2 v;
+   varying float sunScatter;
    float hash(vec2 p){
     vec3 a=fract(p.xyx*vec3(.1031,.103,.0973));
     a+=dot(a,a.yzx+33.33);
@@ -46,6 +52,9 @@ export function wake(scene,world,course){
     if(info.w>.5){
      density=falloff;
      tint=mix(vec3(.23,.16,.09),vec3(.8,.87,.94),wet);
+    }else{
+     vec3 sunGlow=mix(vec3(1.,.91,.72),vec3(1.,.67,.34),amber)*sunScatter*(1.-wet)*(1.-cloud)*.72;
+     tint+=sunGlow;
     }
     gl_FragColor=vec4(tint*(1.-.39*cloud),info.x*density);
     #include <colorspace_fragment>
@@ -87,7 +96,7 @@ export function wake(scene,world,course){
      const spread=1.46+3.1*t;
      matrix.makeScale(spread*1.52,spread,1).setPosition(pos);
      const i=clouds.count++;clouds.setMatrixAt(i,matrix);
-     const density=.105*speed*dry*Math.sin(Math.PI*t)*(.82+.24*Math.cos(seed));
+     const density=.155*speed*dry*Math.sin(Math.PI*t)*(.82+.24*Math.cos(seed));
      data.setXYZW(i,density,seed,t,0);
     }
    }

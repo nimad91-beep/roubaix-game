@@ -25,7 +25,7 @@ export function climate(){
  const skyMix={value:0},wetness={value:0},elapsed={value:0};
  return {extreme:{value:0},rainRate:{value:0},velocity:{value:new T.Vector3()},woods:{value:0},skyMix,wetness,elapsed,amber:{value:0},
   reflectionMap:{value:null},reflectionVP:{value:new T.Matrix4()},roadUp:{value:new T.Vector3(0,1,0)},
-  compact:{value:0},deck:{value:0},wind:{value:0},kitDirt:{value:0}};
+  compact:{value:0},deck:{value:0},wind:{value:0},kitDirt:{value:0},wheelBlur:{value:0}};
 }
 // Shared by the panorama and the coating. Sample a band of the original
 // sky with the photographed sun mapped to the light's current elevation.

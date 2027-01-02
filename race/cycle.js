@@ -105,6 +105,14 @@ export function bicycle(group,accentColor,bikeColor){
  const rolling=rollingStock(),tire=finishType('wheel',{roughness:.65,metalness:.1,side:T.DoubleSide});
  const frontWheel=assembled(group,rolling,tire),rearWheel=assembled(group,rolling,tire);
  frontWheel.position.set(0,.35,.52);rearWheel.position.set(0,.35,-.52);
+ const spokeDiscGeo=new T.RingGeometry(.028,.276,32,1).rotateY(Math.PI/2);
+ const spokeDiscMat=new T.MeshStandardMaterial({color:0x2b2e36,roughness:.32,metalness:.55,transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide});
+ spokeDiscMat.userData.spokeBlur=true;
+ for(const w of [frontWheel,rearWheel]){
+  const disc=new T.Mesh(spokeDiscGeo,spokeDiscMat);
+  disc.castShadow=false;disc.receiveShadow=false;
+  w.add(disc);
+ }
  const BB=new T.Vector3(0,.28,-.05),ST=new T.Vector3(0,.79,-.238);
  const paint=finishType('paint',{color:bikeColor,roughness:.29,metalness:.21});
  paint.userData.frame=true;paint.userData.polish='paint';

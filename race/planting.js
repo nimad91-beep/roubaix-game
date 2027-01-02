@@ -118,7 +118,7 @@ export function planting(images,air,at){
     geometry.setIndex(data.idx);
     const mesh=new T.Mesh(geometry,material);
     mesh.name=material===trees?'Canopy':'Hedgerow';
-    mesh.layers.enable(1);mesh.castShadow=true;mesh.userData.plants=true;
+    mesh.layers.enable(1);mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.plants=true;
     group.add(mesh);
    }
   }

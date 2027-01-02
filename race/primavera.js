@@ -32,6 +32,7 @@ export function primavera({doorway,space,box,mat,stone,cream,white,dark,greenhou
  const flowers=[0xff3763,0xffbd20,0xfff0ce,0xbd487e].map((c,i)=>border(37+i,new T.Color(c)));
  const terracotta=mat('planter',0x9b5032),red=mat('booth',0xb61927);
  const shaded=mat('kiosk',0x63878a,null,{metalness:.48,roughness:.18});
+ for(const m of [terracotta,red,shaded])m.userData.liguria=true;
  const names=new Map();
  function sign(name,bg='#fff7e6',fg='#112739'){
   if(!names.has(name))names.set(name,mat('local'+name,0xffffff,label(name,bg,fg)));
