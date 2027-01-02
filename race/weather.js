@@ -271,13 +271,15 @@ export function atmosphere(scene,world,hemi,sun){
  const north=palette(0xacc7d7,[-.14,.005,.14],[.085,.025,-.075]);
  const spring=palette(0xcfdccb,[-.075,.045,.085],[.085,.046,-.105]);
  const coast=palette(0x98d6e4,[-.14,.045,.15],[.14,.025,-.105]);
+ const alpine=palette(0xb3d4ee,[-.09,.01,.16],[.12,.04,-.06]);
  const cards=world.cards.map(m=>[m,m.color.clone()]);
  return (race,focus,shadowFocus=focus,updateBroad=true)=>{
   const t=race.time,w=conditions(race.weather||'dynamic',t);
   const u=world.climate;
   const m=race.player.m;
   const tunnel=race.course.event.italy?smooth(m,275996,276007)*(1-smooth(m,276134,276146)):0;
-  const woods=race.course.event.finish===259700?smooth(m,164125,164240)*(1-smooth(m,166770,166905)):0;
+  const woods=race.course.event.finish===259700?smooth(m,164125,164240)*(1-smooth(m,166770,166905)):
+   race.course.event.mountain?.42*(1-smooth(race.course.event.altitude(m),1050,1380)):0;
   u.woods.value=woods;
   lensWater.visible=w.rain*(1-tunnel)>.01&&t>0;
   u.kitDirt.value=race.weather==='rain'?.19+.81*smooth(t,0,62):
@@ -297,8 +299,8 @@ export function atmosphere(scene,world,hemi,sun){
   hemi.color.set(0xb5d6ff).lerp(storm,w.cloud);
   hemi.groundColor.set(0xb9a78e).lerp(wetGround,w.wet);
   scene.fog.color.copy(bright).lerp(mist,low*.82).lerp(grey,w.cloud);
-  scene.fog.density=.0050+.0033*w.cloud+.0078*w.rain+.0015*woods;
-  u.palette=race.course.event.italy?coast:race.course.event.finish===270800?spring:north;
+  scene.fog.density=(race.course.event.mountain?.0036:.0050)+.0033*w.cloud+.0078*w.rain+.0015*woods;
+  u.palette=race.course.event.mountain?alpine:race.course.event.italy?coast:race.course.event.finish===270800?spring:north;
   // Diffuse overcast light fills the shadow side of riders. Use the same
   // sky/ground split on direct renderers, without another screen pass.
   const diffuse=smooth(w.cloud,.45,1);

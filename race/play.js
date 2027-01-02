@@ -12,9 +12,9 @@ import {nameplates} from './names.js';
 import {t,languages,decimal} from './language.js';
 import {controller} from './controls.js';
 import {runIn,bell} from './velodrome.js';
-let chart,church,summit,aurelia,warning,conditions,Race;
+let chart,tourmaletChart,church,summit,aurelia,warning,conditions,Race;
 const data=typeof __RACE_MENU__!=='undefined'?__RACE_MENU__:(await import('./catalog.js')).catalog();
-const {foot,cipressa}=data;
+const {foot,cipressa,tourmaletFinal}=data;
 for(const entry of data.races){
  let index=0;
  entry.field=entry.teams.flatMap(team=>team.riders.map(([bib,name])=>{
@@ -22,7 +22,7 @@ for(const entry of data.races){
   return {bib,name,team,stones,climb,stamina,kick,punch,type};
  }));
 }
-let [paris,ronde,sanremo]=data.races;
+let [paris,ronde,sanremo,tourmalet]=data.races;
 let modes=data.modes.map(([name,start,i])=>[name,start,,,data.races[i]]);
 let event=paris, {teams,field}=event,trace;
 
@@ -33,15 +33,15 @@ const keys=new Set();
 const sprintKey=code=>['ShiftLeft','ShiftRight','Enter','NumpadEnter','Space'].includes(code);
 let sprintTap=false,steerTap=0;
 let race,render,playing=false,last=0,view=0,frame=0,savedAt=0,lastGelCount=-1;
-const eligible=commonTeams(data.races);
+const eligible=commonTeams(data.races.slice(0,3));
 let cup=readCup(eligible),series=false,soloMode,volatile=false;
 const testChannel=typeof __ROUBAIX_TEST__!=='undefined'&&__ROUBAIX_TEST__;
-const storageKey=()=>series?cupKey+'-ride':(testChannel?'test-':'')+(event===sanremo?({9:'poggio',10:'cipressa',11:'capi'})[$('mode').value]+'-2024-v1':'pave-full-2024-v1');
+const storageKey=()=>series?cupKey+'-ride':(testChannel?'test-':'')+(event===sanremo?({9:'poggio',10:'cipressa',11:'capi'})[$('mode').value]+'-2024-v1':event===tourmalet?({12:'tourmalet-final',13:'tourmalet-express',14:'tourmalet-full'})[$('mode').value]+'-v1':'pave-full-2024-v1');
 function saved(){
  try{return JSON.parse(localStorage.getItem(storageKey()))}catch{return null}
 }
 function checkpoint(){
- if(!race||race.course.start!==0&&event!==sanremo)return;
+ if(!race||race.course.start!==0&&event!==sanremo&&event!==tourmalet)return;
  try{
   if(race.player.done){
    if(saved()?.mode===$('mode').value)localStorage.removeItem(storageKey());
@@ -78,9 +78,9 @@ function continueRide(){
 $('continue').onclick=()=>launch(continueRide);
 addEventListener('pagehide',()=>{if(playing)checkpoint()});
 function fill(id,items){$(id).replaceChildren(...items.map(([name,value])=>new Option(name,value)))}
-const durations=['4–5 min','1–2 min','6 min','5 min','12–15 min',t('6–8 hours'),'7 min','2 min','10–13 min','11–14 min','34–40 min','69–80 min'];
-const raceKey=i=>{const ev=modes[i]?.[4];return ev===sanremo?'milano':ev===ronde?'flanders':'roubaix'};
-const modeLabel=n=>t(n).replace(/^(?:Flanders|Flandern|Milano–Sanremo)\s*·\s*/,'');
+const durations=['4–5 min','1–2 min','6 min','5 min','12–15 min',t('6–8 hours'),'7 min','2 min','10–13 min','11–14 min','34–40 min','69–80 min','12–15 min','10–13 min','42–55 min'];
+const raceKey=i=>{const ev=modes[i]?.[4];return ev===tourmalet?'tourmalet':ev===sanremo?'milano':ev===ronde?'flanders':'roubaix'};
+const modeLabel=n=>t(n).replace(/^(?:Flanders|Flandern|Milano–Sanremo|Tourmalet)\s*·\s*/,'');
 function modeList(preferred){
  const target=String(preferred??($('mode').value||'10'));
  const group=$('race').value=raceKey(target);
@@ -129,8 +129,8 @@ function choose(){
  $('routeName').textContent=f?t('Antwerp to Oudenaarde  ·  270.8 km  ·  17 climbs'):t('Compiègne to Roubaix  ·  259.7 km  ·  29 sectors');
  $('count').textContent=t('Place / ')+field.length;
  $('caption').innerHTML=f?'<small class="gold">'+t('Climb 16')+'</small>Oude Kwaremont':'<small class="gold">'+t('Sector 19')+' / ★★★★★</small>Trouée d’Arenberg';
- $('menu').dataset.region=event===sanremo?'italy':f?'flanders':'france';
- $('relief').hidden=event!==sanremo;
+ $('menu').dataset.region=event===sanremo?'italy':event===tourmalet?'france':f?'flanders':'france';
+ $('relief').hidden=event!==sanremo&&event!==tourmalet;
  if(event===sanremo){
   $('edition').textContent='Milano–Sanremo  /  16.03.2024';
   $('title').textContent='SANREMO';
@@ -145,11 +145,24 @@ function choose(){
   $('area').setAttribute('points','0,44 '+points+' 465,44');
   }
  }
+ if(event===tourmalet){
+  $('edition').textContent='Pyrénées  /  Hors Catégorie  ·  2 115 m';
+  $('title').textContent='TOURMALET';
+  const from=modes[$('mode').value][1];
+  $('routeName').textContent=t(from===tourmaletFinal?'Final 5 km to summit · 362 m climb · avg 7.3%':'Luz-Saint-Sauveur to Col du Tourmalet · 19.0 km · 1 404 m climb');
+  $('caption').innerHTML='<small class="gold">Hors Catégorie   /   2 115 m</small>Col du Tourmalet';
+  if(tourmaletChart){
+   trace=tourmaletChart(from);
+   const points=trace.map(([x,y])=>[x,2+y*.24].join(',')).join(' ');
+   $('ridge').setAttribute('points',points);
+   $('area').setAttribute('points','0,44 '+points+' 465,44');
+  }
+ }
  if(series)teams=teams.filter(team=>cup.team?team.name===cup.team:eligible.includes(team.name));
  fill('team',teams.map((t,i)=>[t.name+(t.world?'':'  ·  ProTeam'),i]));
  const rider=field.find(r=>r.name===previous&&teams.includes(r.team))||field.find(r=>teams.includes(r.team));
  $('team').value=teams.indexOf(rider.team);riders();$('rider').value=rider.bib;ratings();
- $('map').setAttribute('viewBox',event===sanremo?'-20 -10 505 200':f?'-40 -40 610 400':'-25 -20 550 1420');
+ $('map').setAttribute('viewBox',(event===sanremo||event===tourmalet)?'-20 -10 505 200':f?'-40 -40 610 400':'-25 -20 550 1420');
  if(trace)$('trace').setAttribute('points',trace.map(p=>p.join(',')).join(' '));
 }
 function cupMenu(){
@@ -340,7 +353,7 @@ function pause(){
   const table=standings(cup.rounds,eligible),rank=table.findIndex(r=>r.name===cup.team);
   $('detail').textContent+=' · '+t('Team points')+' '+table[rank].total+' · #'+(rank+1)+' / '+table.length;
  }
- const [x,y]=trace[Math.max(0,Math.min(trace.length-1,event===sanremo?Math.round((p.m-race.course.start)/100):Math.round(p.m/500)))];
+ const [x,y]=trace[Math.max(0,Math.min(trace.length-1,(event===sanremo||event===tourmalet)?Math.round((p.m-race.course.start)/100):Math.round(p.m/500)))];
  $('dot').setAttribute('cx',x);$('dot').setAttribute('cy',y);
  $('overlay').hidden=false;$('resume').hidden=!!done;
  $(done?($('replay').hidden?'openPhoto':'replay'):'resume').focus({preventScroll:true});
@@ -450,7 +463,7 @@ $('savePhoto').onclick=()=>{
  canvas.toBlob(blob=>{
   if(!blob)return;
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);
-  a.download=(event===sanremo?'Sanremo':race.course.event===paris?'Roubaix':'Flanders')+'-'+Math.round(race.player.m)+'.jpg';
+  a.download=(event===tourmalet?'Tourmalet':event===sanremo?'Sanremo':race.course.event===paris?'Roubaix':'Flanders')+'-'+Math.round(race.player.m)+'.jpg';
   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
  },'image/jpeg',.95);
 };
@@ -533,7 +546,7 @@ function hud(input){
  readout('move',live.group?move+' · '+live.group:move);
  audio.ride(race,weather);
  readout('gap',race.place===1?t('Leading'):Math.round(gap)+t(' m to leader'));
- const gradient=event===sanremo?Math.round(1000*event.slope(m))/10:Math.round(100*event.slope(m));
+ const gradient=(event===sanremo||event===tourmalet)?Math.round(1000*event.slope(m))/10:Math.round(100*event.slope(m));
  readout('slope',(gradient>0?'+':'')+gradient+'%');
  let sectorLeft=s?dist(Math.max(0,s.end-m))+t(' in sector'):'';
  readout('energyValue',Math.round(p.energy)+'%');
@@ -576,6 +589,12 @@ if(p.gels!==lastGelCount){
   const w=warning(m,p.v,weather.wet);
   if(w)bend=t(w.side)+'  '+w.d+' m   ·   '+w.speed+' km/h';
   if(p.wideUntil>race.time)bend=t('Wide exit · speed lost');
+ }else if(event===tourmalet){
+  const alt=altitude(m),minH=altitude(c.start),range=Math.max(100,2115-minH);
+  $('beacon').setAttribute('cx',465*(m-c.start)/(c.end-c.start));
+  $('beacon').setAttribute('cy',2+(170-(alt-minH)/range*150)*.24);
+  zone=(s?s.name:'Col du Tourmalet')+' · '+Math.round(alt)+' m';
+  sectorLeft='↑ '+Math.max(0,Math.round(2115-alt))+' m';
  }
  readout('zone',zone);readout('sectorLeft',sectorLeft);
  const hint=bend|| (p.repair>race.time?t(p.fault)+' · '+t('Repair')+' '+Math.ceil(p.repair-race.time)+' s':p.energy<12?t('Ease off and recover'):p.kickLeft<4?t('Release Sprint to recharge'):race.time<7?(race.assist?t('Pedalling for you • Steer to pass'):t('Hold Y, R2 or W to pedal')):event===paris&&p.m>164290&&p.m<164400?t('Arenberg chicane'):c.goal-p.x<185?t('Sprint for the line!'):'');
@@ -597,7 +616,7 @@ function loop(t){
  let dt=Math.min(.25,(t-last)/1000);last=t;
  sprintTap=false;steerTap=0;
  while(dt>1e-6){const step=Math.min(dt,.04);race.tick(step,input);dt-=step}
- if((race.course.start===0||event===sanremo)&&race.time-savedAt>=15)checkpoint();
+ if((race.course.start===0||event===sanremo||event===tourmalet)&&race.time-savedAt>=15)checkpoint();
  hud(input);render(race,view);
  if(!$('loading').hidden)$('loading').hidden=true;
  if(race.player.done)pause();else frame=requestAnimationFrame(loop);
@@ -614,7 +633,7 @@ async function launch(begin){
    ?xboxContext(canvas):undefined;
   const engine=await import('./engine.js');
   if(!Race){
-   ({results,replay,chart,church,summit,aurelia,warning,conditions,Race,paris,ronde,sanremo,modes}=engine);
+   ({results,replay,chart,tourmaletChart,church,summit,aurelia,warning,conditions,Race,paris,ronde,sanremo,tourmalet,modes}=engine);
    choose();
   }
   if(!render)render=engine.display(canvas,nameplates($('names')),startup);

@@ -234,11 +234,11 @@ export function finish(material,air,weight,flex=null){
    ${isSkin?`
    // Warm wrap-diffuse subsurface scattering across the shadow terminator
    // and backlit translucency along ears, cheeks, forearms, and calves.
-   float ndl=dot(N,kitSun);
-   float wrap=smoothstep(-.35,.55,ndl)*(1.-smoothstep(.05,.65,ndl));
+   float sssNdl=dot(N,kitSun);
+   float sssWrap=smoothstep(-.35,.55,sssNdl)*(1.-smoothstep(.05,.65,sssNdl));
    vec3 Vw=inverseTransformDirection(V,viewMatrix);
-   float back=pow(clamp(dot(-Vw,kitSun),0.,1.),3.)*graze;
-   outgoingLight+=diffuseColor.rgb*vec3(1.,.38,.22)*(.22*wrap+.18*back)*(1.-.72*kitCloud);
+   float sssBack=pow(clamp(dot(-Vw,kitSun),0.,1.),3.)*graze;
+   outgoingLight+=diffuseColor.rgb*vec3(1.,.38,.22)*(.22*sssWrap+.18*sssBack)*(1.-.72*kitCloud);
    `:isCloth?`
    // Subtle micro-fibre velvet/Lycra sheen at grazing angles on jerseys & bibs.
    float sheenPow=pow(graze,2.6);

@@ -28,6 +28,7 @@ import {spring} from './spring.js';
 import {verge,branchwork,meadow,grassPatch,grassMaterial,camper,frontage,silo} from './roadside.js';
 import * as T from 'three';
 import {inlandAxis,hills,horizon as seaView} from './liguria.js';
+import {pyrenees,alpinePine} from './pyrenees.js';
 import {paris} from './events.js';
 import {clamp} from './sim.js';
 import {art,label,rng} from './art.js';
@@ -58,7 +59,7 @@ export function path(c){
   angles[j]=a;
   grades[j]=slope(m);
  }
- if(!c.event.italy){
+ if(!c.event.italy&&(!c.event.mountain||c.scale>2)){
  if(c.scale>2){
   // Express skips entire turns. Follow the shortest arc and average grade
   // over several physical metres to avoid rapid camera oscillations.
@@ -107,7 +108,7 @@ export function path(c){
   angles[entry]=yaw;
   for(let j=entry+1;j<n;j++)angles[j]=angles[j-1]+Math.PI/150*bend(j-entry-.5);
  }
- let x=0,y=c.event.italy?c.event.altitude(start):0,z=0;
+ let x=0,y=(c.event.italy||c.event.mountain)?c.event.altitude(start):0,z=0;
  const pts=[];
  for(let j=0;j<n;j++){
   pts.push([x,y,z,angles[j]]);
@@ -128,7 +129,7 @@ export function landscape(scene,c,renderer,extreme=false,deck=false){
  function mat(id,color,map,extra={}){
   return mats[id]??=new T.MeshStandardMaterial({color,map:map||null,side:T.DoubleSide,...extra});
  }
- const italy=c.event.italy;
+ const italy=c.event.italy,mountain=c.event.mountain;
 
  const ring=c.at(track),venue=Number.isFinite(ring)&&ring<c.goal+260;
  // The high chase eye travels seven metres behind the bike. Lower it
@@ -154,6 +155,9 @@ export function landscape(scene,c,renderer,extreme=false,deck=false){
  images.lightMask=lightMask();
  Object.assign(air,skyUniforms(air,images));
  const tiles=italy&&hills(scene,at,images,c,extreme?air:null);
+ const alpine=mountain&&pyrenees(scene,at,images,c,extreme?air:null);
+ const pine=mountain&&alpinePine();
+ const pineMat=mountain&&sunlight(mat('pine',0xffffff,null,{vertexColors:true,roughness:.92}),air,images);
 
  images.wall.repeat.set(4.5,4.7);images.roof.repeat.set(2.6,2.1);
  images.bark.repeat.set(.92,3.8);
@@ -607,6 +611,17 @@ export function landscape(scene,c,renderer,extreme=false,deck=false){
      strip(brick,s,t,k*(a+5),k*(a+5.25),k*(b+5),k*(b+5.25),5,-.17,-6);
      continue;
     }
+    if(mountain){
+     const paved=c.event.town(m)>.25;
+     strip(curb,s,t,k*a,k*(a+.55),k*b,k*(b+.55),2,0,-.05,0,.28);
+     if(k<0){
+      strip(paved?walk:vergeRock,s,t,k*(a+.55),k*(a+4.2),k*(b+.55),k*(b+4.2),4,-.05,paved?.08:1.8,0,1.1);
+     }else{
+      strip(paved?walk:vergeRock,s,t,k*(a+.55),k*(a+2.2),k*(b+.55),k*(b+2.2),3,-.05,-.16,0,.7);
+      strip(plinth,s,t,k*(a+2.2),k*(a+2.45),k*(b+2.2),k*(b+2.45),5,-.16,-8);
+     }
+     continue;
+    }
     if(sec?.name==='Koppenberg'&&m>=225760&&m<226160){
      const soil=mat('cut',0xa98c68,images.earth),grass=mat('mossBank',0xe8edbe,images.grassRock,{normalMap:images.grassRockN});
      const toe=d=>cutHeight(d,k)*.27,crest=d=>cutHeight(d,k),back=d=>cutHeight(d,k)*1.17;
@@ -659,7 +674,7 @@ export function landscape(scene,c,renderer,extreme=false,deck=false){
    yield;
    const m=c.metres(s),sec=sector(m),approach=s>=ring-runIn,edge=width(m)/2;
    if(s>=ring-24)continue;
-   const forest=c.event===paris&&m>164190&&m<166850,city=italy?town(m):(c.event!==paris&&m>225450&&m<225760)||m<1600||m>c.event.finish-4700||(!sec&&m%8700<510);
+   const forest=c.event===paris&&m>164190&&m<166850,city=italy?town(m):mountain?c.event.town(m)>.25:(c.event!==paris&&m>225450&&m<225760)||m<1600||m>c.event.finish-4700||(!sec&&m%8700<510);
    if(sec?.name==='Koppenberg'&&(m<225770||m>=226140)){
     for(const side of [-1,1]){
      obj(box,field(0x415427),s,side*3.4,.51,1.22,1.1+r()*.65,4.2);
@@ -672,7 +687,7 @@ export function landscape(scene,c,renderer,extreme=false,deck=false){
    const village=villages.some(x=>Math.abs(s-x)<38);
    const kop=sec?.name==='Koppenberg'&&m>225770&&m<226140;
    const pater=sec?.name==='Paterberg';
-   const fans=kop?false:village||pater?true:italy?(!(m>=276000&&m<276144)&&!(m>=265820&&m<265844)&&(city||Math.sin(s*.042)>.83||SECTORS.some(f=>Math.abs(f.end-m)<100))):forest||sec&&(m-sec.start<140||sec.end-m<120||Math.sin(m*.031)>.58)||city;
+   const fans=kop?false:village||pater?true:mountain?(city||m>c.event.finish-2200||Math.sin(s*.055)>.84):italy?(!(m>=276000&&m<276144)&&!(m>=265820&&m<265844)&&(city||Math.sin(s*.042)>.83||SECTORS.some(f=>Math.abs(f.end-m)<100))):forest||sec&&(m-sec.start<140||sec.end-m<120||Math.sin(m*.031)>.58)||city;
    for(let k of [-1,1]){
     if(kop){
      // Layer the tree line behind the crest. Root the front hedge in
@@ -758,12 +773,43 @@ export function landscape(scene,c,renderer,extreme=false,deck=false){
       rows.push(...fanRow(at,s-.13,l+k*1.62,k,ground+.036,2,italy));
      if(r()<.105){
       obj(box,black,s,l+k*.93,1.75,.035,3.8,.035);
-      const nation=italy?2:c.event===paris&&r()<.5?1:0;
+      const nation=italy?2:(c.event===paris||mountain)&&r()<.75?1:0;
       obj(flags.flying[nation],flags.poleCloth,s,l+k*.93,3.37,1,1,1,(k===1?Math.PI:0)+.23);
      }
     }
     if(italy){
      shore(obj,fansAt,s,k,edge,fans);
+     continue;
+    }
+    if(mountain){
+     const alt=c.event.altitude(m);
+     const pitch=-Math.atan((at(s+2).pos.y-at(s-2).pos.y)/4);
+     const inTown=c.event.town(m)>.25;
+     // Low Pyrenean stone parapet wall along the valley drop (k>0) and rock retaining toe uphill (k<0).
+     if(k>0&&!inTown){
+      obj(box,plinth,s,edge+.55,.36,.42,.86,4.15,0,0,pitch);
+      if(s%12===0)obj(box,cream,s,edge+.55,.82,.52,.12,.65,0,0,pitch);
+     }else if(k<0&&!inTown&&alt>1150){
+      obj(box,plinth,s,-(edge+.95),1.15,1.1,2.8,4.15,0,0,pitch);
+     }
+     // Stone Pyrenean chalets with dark slate roofs in Luz-Saint-Sauveur and Barèges.
+     if(inTown&&s%12===0){
+      const w=6.2+(Math.abs(s)%3)*.9,h=5.6+(Math.abs(s)%2)*1.4,lOff=k*(edge+4.4);
+      obj(box,slab,s,lOff,h*.5-.3,w,h,8.6);
+      obj(box,slate,s,lOff,h+.65,w+.8,1.5,9.2);
+      for(const dz of [-2.4,0,2.4])obj(plane,glass,s+dz,lOff-k*(w*.5+.03),2.8,1.1,1.35,1,k>0?Math.PI/2:-Math.PI/2);
+     }
+     // Pyrenean conifers: dense in lower valley (<1350 m), thinning to 1690 m treeline, open alpine above.
+     const treeline=1-T.MathUtils.smoothstep(alt,1320,1690);
+     if(!inTown&&treeline>.04){
+      const step=treeline>.55?4:8;
+      if(s%step===0&&r()<.75*treeline+.12){
+       const dist=edge+3.2+r()*14;
+       const scale=(.75+.55*r())*(.55+.45*treeline);
+       const yOff=k<0?dist*.38:-dist*.34;
+       obj(pine,pineMat,s+(r()-.5)*3,k*dist,yOff-.6,scale,scale*(1.05+.25*r()),scale,r()*6.28);
+      }
+     }
      continue;
     }
     if(village){
@@ -968,9 +1014,20 @@ export function landscape(scene,c,renderer,extreme=false,deck=false){
   }
   for(const sec of SECTORS){
    const s=c.at(sec.start)-3;
-   if(s>=begin&&s<end)arch(s,italy?sec.name.toUpperCase()+' / '+((sec.end-sec.start)/1000).toFixed(1)+' km': 'N° '+sec.num+'    '+sec.name.toUpperCase()+'    '+'★'.repeat(sec.stars),6.4);
+   if(s>=begin&&s<end&&!mountain)arch(s,italy?sec.name.toUpperCase()+' / '+((sec.end-sec.start)/1000).toFixed(1)+' km': 'N° '+sec.num+'    '+sec.name.toUpperCase()+'    '+'★'.repeat(sec.stars),6.4);
   }
-  if(c.event!==paris&&!italy){
+  if(mountain){
+   // Classic French col kilometre borne markers on the ascent to Col du Tourmalet.
+   for(const kmLeft of [15,12,10,8,5,3,2,1]){
+    const mMark=c.event.finish-kmLeft*1000,d=c.at(mMark);
+    if(d>=begin&&d<end){
+     const grade=(c.event.slope(mMark)*100).toFixed(1);
+     const borne=mat('col'+kmLeft,0xffffff,label(`TOURMALET  ${kmLeft} km  /  ${grade}%`,'#ffdc25','#141920'));
+     obj(box,cream,d,-(width(mMark)*.5+1.05),.75,.28,1.5,.28);
+     obj(plane,borne,d,-(width(mMark)*.5+1.05),1.72,2.1,.46,1,-.15);
+    }
+   }
+  }else if(c.event!==paris&&!italy){
    const sign=c.at(225700);
    if(sign>=begin&&sign<end){
     const yellow=mat('kop',0xffffff,label('KOPPENBERG   500 m   /   MAX 22%','#ffdc25','#111820'));
@@ -1014,12 +1071,17 @@ export function landscape(scene,c,renderer,extreme=false,deck=false){
     }
    }
   }
-  if(begin<=0&&end>0)arch(0,c.event===paris?'PARIS–ROUBAIX    DÉPART    COMPIÈGNE':'ANTWERPEN   /   START',8);
+  if(begin<=0&&end>0)arch(0,mountain?'LUZ-SAINT-SAUVEUR   /   COL DU TOURMALET':c.event===paris?'PARIS–ROUBAIX    DÉPART    COMPIÈGNE':'ANTWERPEN   /   START',8);
   if(italy)for(const f of SECTORS)if(begin<=f.end&&end>f.end)arch(f.end,f.name.toUpperCase()+' / '+f.height+' m',7);
   const line=c.goal;
   if(c.end!==259700&&line>=begin&&line<end){
-   arch(line,italy?'SANREMO    /    VIA ROMA':c.end===259700?'ROUBAIX     /     ARRIVÉE':c.end===270800?'OUDENAARDE    /    FINISH':'FINISH',8);
+   arch(line,mountain?'COL DU TOURMALET   /   2115 m':italy?'SANREMO    /    VIA ROMA':c.end===259700?'ROUBAIX     /     ARRIVÉE':c.end===270800?'OUDENAARDE    /    FINISH':'FINISH',8);
    obj(box,white,line,0,.03,7,.035,.28,0,-at(line).bank);
+   if(mountain){
+    // Jacques Goddet stone stele at the Tourmalet summit.
+    obj(box,plinth,line-2,-4.6,1.25,1.6,2.5,1.1);
+    obj(box,cream,line-2,-4.6,2.75,1.1,1.1,.7);
+   }
   }
   flora.finish(group);
   yield;
@@ -1062,7 +1124,7 @@ export function landscape(scene,c,renderer,extreme=false,deck=false){
     mesh.customDepthMaterial=standDepth;
     mesh.userData.ownGeometry=true;
    }
-   mesh.castShadow=!!geo.userData.architecture||!!m.userData.liguria||m===mats.kiln||m===mats.clay||(stadium&&(m===mats.navy||m===mats.canopy))||m===hay||m===zinc||boughs.includes(m)||m===stand||m===brick||m===redBrick||m===people||m===wood||m===roof||m===slate||
+   mesh.castShadow=!!geo.userData.architecture||!!m.userData.liguria||(mountain&&m===pineMat)||m===mats.kiln||m===mats.clay||(stadium&&(m===mats.navy||m===mats.canopy))||m===hay||m===zinc||boughs.includes(m)||m===stand||m===brick||m===redBrick||m===people||m===wood||m===roof||m===slate||
      m===black||m===cream||m===slab||m===white||m===plinth||m===mats.terra||m===mats.flue||m===mats.villa0||m===mats.villa1||m===mats.villa2||m===mats.shutter0||m===mats.shutter1||m===mats.shutter2||m===mats.shutter3;
    mesh.receiveShadow=m!==blade;
    // Leave the ground, grass blades, fine barrier bars and road itself
@@ -1101,6 +1163,7 @@ export function landscape(scene,c,renderer,extreme=false,deck=false){
  function close(){
   closed=true;
   if(scheduled!=null)globalThis.cancelIdleCallback?.(scheduled);
+  alpine?.close();
  }
  function warm(job){
   if(!job.warm?.length||scheduled!=null)return;
@@ -1157,7 +1220,7 @@ export function landscape(scene,c,renderer,extreme=false,deck=false){
  function update(s,cam,aerial=false,shadows=true,reverse=false,pack){
   cam.updateMatrixWorld();
 
-  sky.position.copy(cam.position);if(tiles){boats(cam.position);tiles(cam.position);air.landAxis.value.copy(inlandAxis(at,s))}
+  sky.position.copy(cam.position);if(tiles){boats(cam.position);tiles(cam.position);air.landAxis.value.copy(inlandAxis(at,s))}else if(alpine)alpine.update(cam.position);
   const n=Math.floor(s/40);
   // Keep the low sun's up-light casters even after the rider has passed.
   // Three culls against the light camera, independently of the view camera.

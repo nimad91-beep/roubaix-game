@@ -111,7 +111,10 @@ const da={
  'Unable to start 3D. Open in a WebGL-enabled browser. ':'Kan ikke starte 3D. Åbn i en browser med WebGL. ',
  'No gamepad detected · Press a face button or check your Steam Input layout.':'Ingen controller fundet · Tryk på en knap, eller tjek Steam Input.',
  'Press the sprint button now · A resets · Menu cancels':'Tryk på sprintknappen nu · A nulstiller · Menu annullerer',
- 'Stick ':'Pind ','Gamepad connected':'Controller tilsluttet','Non-standard layout':'Alternativ knapopsætning','Press a button to test':'Tryk på en knap for at teste','Button ':'Knap '
+ 'Stick ':'Pind ','Gamepad connected':'Controller tilsluttet','Non-standard layout':'Alternativ knapopsætning','Press a button to test':'Tryk på en knap for at teste','Button ':'Knap ',
+ 'Tourmalet · Final 5 km':'Tourmalet · Sidste 5 km','Tourmalet · Express':'Tourmalet · Ekspres','Tourmalet · Full climb':'Tourmalet · Fuld stigning',
+ 'Final 5 km to summit · 362 m climb · avg 7.3%':'Sidste 5 km til toppen · 362 højdemeter · gns. 7,3%',
+ 'Luz-Saint-Sauveur to Col du Tourmalet · 19.0 km · 1 404 m climb':'Luz-Saint-Sauveur til Col du Tourmalet · 19,0 km · 1.404 højdemeter'
 };
 let language='en';
 try{if(localStorage.getItem('roubaix-language')==='da')language='da'}catch{}

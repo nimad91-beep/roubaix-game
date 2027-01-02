@@ -2,6 +2,7 @@ import {dayLoad} from './form.js';
 import {ascentRating} from './specialties.js';
 import {cadence} from "./transmission.js";
 import {sanremo,coast,cipressa,foot,bendSpeed} from './poggio.js';
+import {tourmalet,tourmaletFinal,tourmaletFinish} from './tourmalet.js';
 import {stats,record} from './broadcast.js';
 import {standard,wind,wakeOffset,terrain,fatigue,incident} from './handling.js';
 import {conditions} from './weather.js';
@@ -23,7 +24,10 @@ export const modes=[
  ['Flanders · full express',0,270800,38,ronde],
  ['Milano–Sanremo · Poggio',foot,sanremo.finish,1,sanremo],
  ['Milano–Sanremo · Cipressa',cipressa,sanremo.finish,1,sanremo],
- ['Milano–Sanremo · Tre Capi',coast,sanremo.finish,1,sanremo]
+ ['Milano–Sanremo · Tre Capi',coast,sanremo.finish,1,sanremo],
+ ['Tourmalet · Final 5 km',tourmaletFinal,tourmaletFinish,1,tourmalet],
+ ['Tourmalet · Express',0,tourmaletFinish,4,tourmalet],
+ ['Tourmalet · Full climb',0,tourmaletFinish,1,tourmalet]
 ];
 export const clamp=(v,l,h)=>Math.max(l,Math.min(v,h));
 export class Course {
@@ -226,14 +230,14 @@ export class Race{
   const c=this.course=new Course(mode);
   this.stats=stats();this.film=[];this.setup=standard();this.strategy=strategy();this.assist=assist;this.time=0;this.results=[];
   const {field}=c.event;
-  const ability=r=>r.stamina+(c.event.italy?r.climb:c.start>=c.event.track-runIn?r.kick:r.stones);
+  const ability=r=>r.stamina+(c.event.italy||c.event.mountain?r.climb:c.start>=c.event.track-runIn?r.kick:r.stones);
   const starters=field.filter(r=>r.bib!==bib).sort((a,b)=>ability(b)-ability(a));
   // Road stages roll off inside the peloton. Reserve the front rows for
   // a sprint in the stadium. Distances are physical, even in express mode.
   const start=c.at(c.start),sprint=c.start>=c.event.track-runIn;
   const narrow=!sprint&&c.start!==0;
   const lanes=sprint?5:narrow?3:4;
-  const place=c.event.italy?12:sprint?8:narrow?51:60;
+  const place=(c.event.italy||c.event.mountain)?12:sprint?8:narrow?51:60;
   starters.splice(place,0,field.find(r=>r.bib===bib));
   this.pack=starters.map((r,i)=>{
    const rank=i-place,row=Math.floor(rank/lanes),slot=rank-row*lanes;
@@ -377,7 +381,7 @@ export class Race{
    r.load=dayLoad(r,dt,effort,draft);
    const base=13.35+.065*r.form-.33*r.load-(10-r.stamina)*(coastRide?.11:.22)+(me&&auto?(coastRide?.055:.28):0);
    const terrainDrag=stars*(.94-.045*r.stones)-road.gain+.009*cross*cross*(1-draft);
-   const gravity=c.event.italy&&hill>0?63:48;
+   const gravity=(c.event.italy||c.event.mountain)&&hill>0?63:48;
    let speed=base*effort**.52+draft*.92-terrainDrag-hill*gravity;
    // High top speed on level roads need not translate to hill attacks.
    // From 1% to 6% grade, blend the rider's kick into their ascent rating.
@@ -451,7 +455,7 @@ export class Race{
    const progress=clamp(1-5*Math.max(0,hill-.04),.55,1);
    const cost=(.24+(10-r.stamina)*.022+(stars*.018+road.rough*.12)*progress+cross*cross*.0018)*(1-draft*.91)
     +Math.max(0,hill)*progress*(3.0+.065*(10-ascent));
-   const flat=base-stars*.5-(c.event.italy?hill*63:0);
+   const flat=base-stars*.5-(c.event.italy||c.event.mountain?hill*63:0);
    const pace=hill>0?Math.max(2.4,(base-terrainDrag-hill*gravity)*climbFactor):flat;
    const load=hill>0?Math.min(r.v/pace,1.12):r.v/pace;
    const energyRate=!pedal?1.8:r.sprint?-1.85:(coastRide?.13:.10)+shelterRate*.38-Math.max(0,r.drive)*(coastRide?.8:2.1)-cost*load**3*(coastRide?.76:1);
