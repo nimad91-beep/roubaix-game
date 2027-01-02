@@ -246,10 +246,14 @@ export function finish(material,air,weight,flex=null){
    vec3 sheenTint=mix(diffuseColor.rgb,vec3(1.,.96,.90),.42);
    outgoingLight+=sheenTint*sheenPow*(.11+.12*skyLight)*sheenSun;
    `:''}
+   if(roadFilm>.05){
+    float wetSpec=pow(graze,3.2)*(.18+.36*skyLight)*roadFilm;
+    outgoingLight+=vec3(.78,.88,1.)*wetSpec*${isSkin?'1.15':isCloth?'.55':'1.35'};
+   }
    #include <opaque_fragment>
   `).replace('#include <roughnessmap_fragment>',`
    #include <roughnessmap_fragment>
-   roughnessFactor=max(.18,roughnessFactor*(1.-.29*roadFilm));
+   roughnessFactor=max(.14,roughnessFactor*(1.-.38*roadFilm));
    ${surface==='face'?`roughnessFactor*=1.-.23*riderFace.w-.08*roadFilm;`:''}
    ${surface==='thigh'||weight===1.08?`
     // Lycra catches a narrower highlight along the loaded fabric.

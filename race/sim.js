@@ -69,20 +69,20 @@ export function separation(dx){
  return dx>=shoulder-1e-8?0:dx<=tyre?length:
   length-(length-parallel)*(dx-tyre)/(shoulder-tyre);
 }
-function passingLine(pack,i,r,block,margin,time){
+function passingLine(pack,i,r,block,margin,time,isPlayer=false){
  // Search across the road for a clean passing channel (immediate sides,
  // gaps beside nearby riders, midpoints of tight yieldable gaps, and edges)
  // rather than giving up when the immediate neighbour of block is occupied.
  const committed=r.seekUntil>time;
  const side=r.lane===block.lane?(block.lane>0?-1:1):Math.sign(r.lane-block.lane);
- const start=r.x,look=r.sprint?7.5:5.5;
+ const start=r.x,look=isPlayer?(r.sprint?9.5:7.):(r.sprint?7.5:5.5);
  let best=Infinity,chosen=null;
  function consider(x){
   if(Math.abs(x)>margin+1e-6)return;
   const fromBlock=Math.abs(x-block.lane);
   if(fromBlock<shoulder-.14)return;
   let cost=.45*Math.abs(x-r.lane)+(committed?.25*Math.abs(x-r.seekLane):0);
-  if(fromBlock<shoulder)cost+=1.35; // Prefer already-clear lanes over squeeze gaps.
+  if(fromBlock<shoulder)cost+=isPlayer?1.15:1.35; // Prefer already-clear lanes over squeeze gaps.
   if(cost>=best)return;
   // Do not barge laterally through an adjacent rider already overlapping us.
   for(let j=i+1;j<pack.length&&start-pack[j].x<length;j++){
@@ -106,19 +106,20 @@ function passingLine(pack,i,r,block,margin,time){
   consider(clamp(block.lane+dir*(shoulder+.085),-margin,margin));
   consider(dir*margin);
  }
- const ahead=[];
- for(let j=i-1;j>=0&&pack[j].before-start<5.5;j--){
+ const ahead=[],scan=isPlayer?7.:5.5;
+ for(let j=i-1;j>=0&&pack[j].before-start<scan;j--){
   const a=pack[j];
   if(a.done)continue;
   ahead.push(a);
   consider(clamp(a.lane+shoulder+.07,-margin,margin));
   consider(clamp(a.lane-shoulder-.07,-margin,margin));
  }
- // Also test midpoints of narrow gaps (84–114 cm) that will open via yielding.
+ // Also test midpoints of narrow gaps that will open via yielding.
  ahead.sort((a,b)=>a.lane-b.lane);
+ const minSpan=isPlayer?.78:.84,maxSpan=isPlayer?1.45:1.35;
  for(let k=1;k<ahead.length;k++){
   const span=ahead[k].lane-ahead[k-1].lane;
-  if(span>=.84&&span<=1.35)consider((ahead[k-1].lane+ahead[k].lane)*.5);
+  if(span>=minSpan&&span<=maxSpan)consider((ahead[k-1].lane+ahead[k].lane)*.5);
  }
  if(chosen===null)return r.lane;
  r.seekLane=chosen;r.seekUntil=time+.6;
@@ -127,38 +128,41 @@ function passingLine(pack,i,r,block,margin,time){
 // Ease outward when a faster or sprinting rider noses into a tight gap behind
 // us (e.g. two riders 96 cm apart), preserving wheel and handlebar clearances.
 function yieldLine(pack,i,r,margin,player,input){
- if(r.sprint||input.brake||player.v<3.2)return null;
+ if(r.sprint||input.brake||player.v<1.8)return null;
  let shift=0,urgency=0;
  for(let j=i+1;j<pack.length;j++){
   const b=pack[j],dz=r.before-b.x;
-  if(dz>7.5)break;
-  if(b.done||dz<-.7)continue;
-  const passing=b.sprint||(b===player&&(input.sprint||(input.pedal&&b.v>r.v+.2)))||(b.drive>.06&&b.v>r.v+.4);
+  if(dz>10.5)break;
+  if(b.done||dz<-.8)continue;
+  const playerPassing=b===player&&(input.sprint||input.pedal||input.steer);
+  const passing=b.sprint||playerPassing||(b.drive>.06&&b.v>r.v+.4);
   if(!passing)continue;
   const dx=r.lane-b.lane,adx=Math.abs(dx);
-  // Leave a rider sitting dead-straight on our rear wheel (<=12 cm) alone so
-  // manual wheel-stop behaviour stays predictable until they nose into a gap.
-  if(adx<=.12||adx>=2*shoulder+.14)continue;
-  const dir=Math.sign(dx);
+  // Leave a rider sitting dead-straight on our rear wheel (<=12 cm) alone when
+  // not steering so manual wheel-stop behaviour stays predictable.
+  if((adx<=.12&&!(b===player&&input.steer))||adx>=3*shoulder+.24)continue;
+  const dir=adx>.12?Math.sign(dx):-Math.sign(input.steer);
   let goal=null;
-  if(adx<shoulder+.05){
-   goal=clamp(b.lane+dir*(shoulder+.06),-margin,margin);
+  if(adx<shoulder+.07){
+   goal=clamp(b.lane+dir*(shoulder+.08),-margin,margin);
   }else{
-   // Gently ripple outward if an inner rider between us and b is yielding.
-   for(let k=Math.max(0,i-8);k<Math.min(pack.length,j);k++){
+   // Ripple outward across up to three abreast riders so wide walls part cleanly.
+   let innerCount=0;
+   for(let k=Math.max(0,i-10);k<Math.min(pack.length,j);k++){
     const m=pack[k];
-    if(m===r||m.done||Math.abs(m.before-r.before)>length+.5)continue;
-    const mdx=m.lane-b.lane;
-    if(mdx*dir>.12&&Math.abs(mdx)<shoulder+.05&&Math.abs(r.lane-m.lane)<shoulder+.16){
-     goal=clamp(b.lane+dir*(2*shoulder+.1),-margin,margin);
-     break;
-    }
+    if(m===r||m.done||Math.abs(m.before-r.before)>length+.7)continue;
+    const mdx=(m.lane-b.lane)*dir;
+    if(mdx>.10&&mdx<adx-.05)innerCount++;
+   }
+   if(innerCount>0&&innerCount<=2){
+    const need=(innerCount+1)*(shoulder+.07);
+    if(adx<need+.06)goal=clamp(b.lane+dir*need,-margin,margin);
    }
   }
   if(goal===null)continue;
   const delta=goal-r.lane;
   if(delta*dir>.005){
-   const weight=1/(1+Math.max(0,dz));
+   const weight=(b===player?1.4:1)/(1+Math.max(0,dz));
    if(weight>urgency){urgency=weight;shift=goal}
   }
  }
@@ -301,7 +305,7 @@ export class Race{
    if(!me&&r.target&&!r.sprint)target=r.target.lane;
    const passReach=r.sprint?6.5:4.2;
    if(me&&chase&&block&&gap<passReach&&(passing||r.v>block.v+.4)){
-    target=passingLine(pack,i,r,block,margin,this.time);
+    target=passingLine(pack,i,r,block,margin,this.time,true);
    }
    if(!me&&!wheel&&!passing&&stars&&Math.abs(r.lane)>.3)
     target=weather.wet<.32?Math.sign(r.lane)*margin*.88:0;
@@ -309,10 +313,10 @@ export class Race{
    if(!me){
     const escape=bypass(pack,i,r,margin,this.time,block,gap);
     if(escape!==null)target=escape;
-    else if(block&&gap<passReach&&passing)target=passingLine(pack,i,r,block,margin,this.time);
     else{
      const give=yieldLine(pack,i,r,margin,player,input);
      if(give!==null){target=give;yielding=true}
+     else if(block&&gap<passReach&&passing)target=passingLine(pack,i,r,block,margin,this.time);
     }
    }else if(input.brake&&!steer)target=r.lane;
    // Do not let the chase or a team order pull an overtaking file
@@ -343,9 +347,8 @@ export class Race{
      r.passUntil=0;
     }
    }
-   const agile=passing||yielding;
-   const maxSide=passing?1.95:yielding?1.75:1.55;
-   const side=road.grip*(steer?steer*2.35:clamp((target-r.lane)*(agile?4.6:4),-maxSide,maxSide));
+   const maxSide=yielding?2.15:passing?1.95:1.55;
+   const side=road.grip*(steer?steer*2.45:clamp((target-r.lane)*(yielding?5.2:passing?4.6:4),-maxSide,maxSide));
    let lane=clamp(r.lane+side*dt,-margin,margin);
    // Clip only movement towards another rider. Always allow separating,
    // even after a road narrows or while following at minimum wheel gap.

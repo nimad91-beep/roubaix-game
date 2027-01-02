@@ -127,7 +127,7 @@ export function surface(material,images,uniforms,pave,id){
      localWet*=1.-.77*drain;
      roughnessFactor=mix(roughnessFactor,.51,.72*drain);
     }
-    diffuseColor.rgb*=1.-localWet*.48;
+    diffuseColor.rgb*=1.-localWet*.48${!pave&&!concrete?'-.085*wheels*(1.-water)':''};
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.076,.056,.037),flood*.49);
    `)
    .replace('#include <normal_fragment_maps>',`
@@ -170,6 +170,11 @@ export function surface(material,images,uniforms,pave,id){
     // A broad glint around the sun is broken by reflected silhouettes.
     float spec=pow(max(0.,dot(sunRay,reflected)),mix(49.,187.,water));
     sky+=vec3(1.,.78,.5)*spec*(1.-skyMix)*.86;
+    // Crisp normal-mapped highlights on dry cobble crowns & asphalt aggregate.
+    vec3 microRef=inverseTransformDirection(reflect(-eyeRay,normal),viewMatrix);
+    float crownSpec=pow(max(0.,dot(sunRay,microRef)),mix(34.,115.,grain));
+    float drySparkle=${pave?'(1.-gap)*(.34+.46*wear)':'(.16+.34*wheels)*smoothstep(.06,.22,stain)'};
+    sky+=mix(vec3(1.,.91,.76),vec3(1.,.65,.34),amber)*crownSpec*drySparkle*(1.-water)*(1.-skyMix)*.65;
     vec3 env=sky*(1.-valid*mirror.a)+mirror.rgb*valid;
     float facing=clamp(dot(coat,eyeRay),0.,1.);
     float fresnel=pow(1.-facing,4.);

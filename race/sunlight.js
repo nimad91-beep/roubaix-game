@@ -30,7 +30,7 @@ export const cloudProjection=/* glsl */`
  #ifndef RACE_CLOUDS
  #define RACE_CLOUDS
  uniform sampler2D cloudTexture;
- uniform float cloudClock,cover,woods,cloudDetail;
+ uniform float cloudClock,cover,woods,cloudDetail,dappleWind;
  uniform vec3 cloudSun;
  float cloudAt(vec3 relative,vec3 ray){
   vec2 ground=mod(cameraPosition.xz,1024.)+relative.xz;
@@ -53,11 +53,12 @@ export const cloudProjection=/* glsl */`
   if(woods>.001){
    vec2 local=mod(cameraPosition.xz,16.)+relative.xz;
    local-=(cameraPosition.y+relative.y)*cloudSun.xz/max(.16,cloudSun.y);
-   vec2 drift=.004*vec2(sin(cloudClock*1.6),cos(cloudClock*1.1));
+   float sway=.005+.008*clamp(abs(dappleWind),0.,1.5);
+   vec2 drift=sway*vec2(sin(cloudClock*1.9+dappleWind*.6),cos(cloudClock*1.35));
    float bough=texture2D(cloudTexture,local/16.+drift).r;
-   float twig=texture2D(cloudTexture,mat2(3.,4.,-4.,3.)*local/16.+drift).r;
-   float openSky=smoothstep(.43,.64,.61*bough+.39*twig);
-   coverShadow+=woods*(.75-.73*openSky)*(1.-coverShadow);
+   float twig=texture2D(cloudTexture,mat2(3.,4.,-4.,3.)*local/16.+drift*1.4).r;
+   float openSky=smoothstep(.42,.64,.59*bough+.41*twig);
+   coverShadow+=woods*(.76-.74*openSky)*(1.-coverShadow);
   }
   return 1.-coverShadow*(1.-cover);
  }
@@ -65,7 +66,7 @@ export const cloudProjection=/* glsl */`
 `;
 export function skyUniforms(air,images){
  return {cloudClock:air.elapsed,cloudDetail:air.extreme,cover:air.skyMix,woods:air.woods,
-  cloudSun:air.sunRay,cloudTexture:{value:images.lightMask}};
+  dappleWind:air.wind||{value:0},cloudSun:air.sunRay,cloudTexture:{value:images.lightMask}};
 }
 
 // Project a shared layer of moving cloud shade on world geometry. Reconstruct

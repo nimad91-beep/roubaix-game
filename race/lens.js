@@ -23,7 +23,7 @@ export function lens(renderer){
   nearLight:{value:new T.Matrix4()},closeDepth:{value:null},solarDepth:{value:null},viewToLight:{value:new T.Matrix4()},tangent:{value:new T.Vector2()},
   lightView:{value:new T.Vector3()},scattering:{value:new T.Color()},extreme:{value:false},deck:{value:false},warmth:{value:0},rgb:{value:target.texture},depthMap:{value:target.depthTexture},
   shaftsMap:{value:shaftsTarget.texture},useShaftsMap:{value:true},
-  currToPrev:{value:new T.Matrix4()},motionScale:{value:0},sharpen:{value:.42},
+  currToPrev:{value:new T.Matrix4()},motionScale:{value:0},sharpen:{value:.42},sprintLens:{value:0},
   size:{value:size},planes:{value:new T.Vector2()},ultra:{value:false},focus:{value:4},portrait:{value:false}};
  const shaftsShader=new T.ShaderMaterial({uniforms,depthTest:false,depthWrite:false,
  vertexShader:`varying vec2 coord;
@@ -53,7 +53,7 @@ export function lens(renderer){
  uniform highp sampler2D depthMap;
  uniform vec2 size,planes;
  uniform mat4 currToPrev;
- uniform float focus,motionScale,sharpen;
+ uniform float focus,motionScale,sharpen,sprintLens;
  uniform bool portrait,ultra;
  varying vec2 coord;
  float metres(vec2 p){
@@ -169,7 +169,7 @@ export function lens(renderer){
    c*=(peak-over+over/(1.+over*1.72))/max(peak,.0001);
   }
   vec2 v=coord-.5;
-  c*=1.15-.47*dot(v,v);
+  c*=1.15-(.47+.18*sprintLens)*dot(v,v);
   c=mix(c,vec3(dot(c,vec3(.2126,.7152,.0722))),.085);
   c=min(c,.73)+.27*(1.-exp(-max(c-.73,0.)/.27));
   gl_FragColor=vec4(c,1.);
@@ -192,6 +192,7 @@ export function lens(renderer){
   target.setSize(size.x,size.y);
   uniforms.deck.value=!!options?.deck;
   uniforms.sharpen.value=(options?.deck||lowRes)?0:.42;
+  uniforms.sprintLens.value=portrait?0:(options?.sprintFocus||0);
   uniforms.planes.value.set(camera.near,camera.far);uniforms.focus.value=focus;uniforms.portrait.value=portrait;
   camera.updateMatrixWorld();
   const simTime=air?.elapsed?.value??-1;

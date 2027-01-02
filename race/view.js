@@ -391,7 +391,8 @@ export function display(canvas,labels,startup){
    timer.end();
   }else{
    expose??=lens(renderer);
-   expose(scene,camera,distance,portrait,race.ultra,extreme?sun:null,world.climate,world.nearSun,timer,{deck:!!race.deck,motion:!preview&&!photo&&speed>.5});
+   const sprintFocus=preview||photo?0:T.MathUtils.clamp(T.MathUtils.smoothstep(speed,13.5,17.5)+(p.sprint?.35:0),0,1);
+   expose(scene,camera,distance,portrait,race.ultra,extreme?sun:null,world.climate,world.nearSun,timer,{deck:!!race.deck,motion:!preview&&!photo&&speed>.5,sprintFocus});
   }
   if(startup&&!render.graphicsStatus){
    render.graphicsStatus='WebGL 2 · '+startup.name+' · '+firstFrame(context);

@@ -267,54 +267,85 @@ export function landscape(scene,c,renderer,extreme=false,deck=false){
   return {map,normalMap};
  }
  const plasterMaps=wallPlaster(),slateMaps=slateCourses();
- const weatherMasonry=m=>{
+ const weatherMasonry=(m,kind='brick')=>{
   if(!extreme)return m;
-  m.customProgramCacheKey=()=>'weathered-masonry';
+  m.customProgramCacheKey=()=>'weathered-'+kind;
   m.onBeforeCompile=shader=>{
    shader.uniforms.wallWet=air.wetness;
    shader.fragmentShader='uniform float wallWet;\n'+shader.fragmentShader
     .replace('#include <map_fragment>',`
      #include <map_fragment>
      float stain=texture2D(cloudTexture,vMapUv*vec2(.38,.095)).r;
-     float fired=smoothstep(.01,.13,diffuseColor.r-diffuseColor.g);
-     float wallBase=.78+.22*smoothstep(0.,.16,fract(vMapUv.y));
-     diffuseColor.rgb*=mix(vec3(.72,.76,.81),vec3(1.23,1.12,1.),stain)*wallBase;
-     diffuseColor.rgb*=1.-wallWet*(.16+.21*fired);
+     float streak=texture2D(cloudTexture,vMapUv*vec2(2.3,.16)).r;
+     float vy=fract(vMapUv.y);
+     ${kind==='roof'?`
+     float ridge=.84+.16*smoothstep(0.,.75,vy);
+     diffuseColor.rgb*=mix(vec3(.78,.82,.84),vec3(1.14,1.08,1.),stain)*ridge;
+     diffuseColor.rgb*=1.-wallWet*.28;
+     `:`
+     float fired=${kind==='brick'?'smoothstep(.01,.13,diffuseColor.r-diffuseColor.g)':'0.35'};
+     float wallBase=.75+.25*smoothstep(0.,.18,vy);
+     float wallEaves=.83+.17*(1.-smoothstep(.85,1.,vy));
+     float drip=1.-.09*smoothstep(.58,.86,streak)*smoothstep(.35,.95,vy);
+     diffuseColor.rgb*=mix(vec3(.76,.79,.83),vec3(1.18,1.10,1.),stain)*wallBase*wallEaves*drip;
+     diffuseColor.rgb*=1.-wallWet*(.16+.20*fired);
+     `}
     `).replace('#include <roughnessmap_fragment>',`
      #include <roughnessmap_fragment>
+     ${kind==='roof'?`
+     roughnessFactor=mix(roughnessFactor,.24,wallWet*(.55+.45*stain));
+     `:`
      roughnessFactor=mix(.92,.44,wallWet*fired*stain);
+     `}
     `);
   };
   return m;
  };
- const slab=mat('slab',0x9a9181,plasterMaps.map,{roughness:.92}),glass=mat('glass',0x3c4651);
- const cream=mat('cream',0xece3cc,plasterMaps.map,{normalMap:plasterMaps.normalMap,normalScale:new T.Vector2(.45,.45),roughness:.92});
- const redBrick=weatherMasonry(mat('red',0xc28371,images.wall,{normalMap:images.brickN,roughness:.9}));
- // Glazing picks up the sky, with warm rooms interspersed among cool panes.
+ const slab=weatherMasonry(mat('slab',0x9a9181,plasterMaps.map,{roughness:.92}),'plaster'),glass=mat('glass',0x3c4651);
+ const cream=weatherMasonry(mat('cream',0xece3cc,plasterMaps.map,{normalMap:plasterMaps.normalMap,normalScale:new T.Vector2(.45,.45),roughness:.92}),'plaster');
+ const redBrick=weatherMasonry(mat('red',0xc28371,images.wall,{normalMap:images.brickN,roughness:.9}),'brick');
+ // Glazing picks up the sky, with recessed frames, casement mullions, and parallax rooms.
  glass.customProgramCacheKey=()=>'village-glass';
  glass.onBeforeCompile=shader=>{
   shader.uniforms.windowCloud=air.skyMix;
   shader.uniforms.windowSky={value:images.day};shader.uniforms.paneSun=air.sunRay;
-  shader.vertexShader='varying float windowSeed;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+  shader.vertexShader='varying float windowSeed; varying vec3 winView;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
    #include <begin_vertex>
    windowSeed=fract(sin(dot(mod(instanceMatrix[3].xyz,173.),vec3(3.71,1.27,5.63)))*431.7);
+  `).replace('#include <project_vertex>',`
+   #include <project_vertex>
+   winView=mvPosition.xyz;
   `);
-  shader.fragmentShader=optics+'uniform vec3 paneSun; uniform sampler2D windowSky; uniform float windowCloud; varying float windowSeed;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
-   vec3 ref=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
-   float curtain=smoothstep(.15,.43,abs(vUv.x-.5));
-   vec3 pane=mix(vec3(.015,.028,.04),vec3(.21,.32,.43),smoothstep(-.05,.24,ref.y));
-   pane*=.51+.65*windowSeed;
-   pane=mix(pane,vec3(.78,.43,.16),smoothstep(.83,.88,windowSeed)*(.31+.59*windowCloud));
-   outgoingLight=mix(pane,pane*1.3+.04,curtain*.69);
+  shader.fragmentShader=optics+'uniform vec3 paneSun; uniform sampler2D windowSky; uniform float windowCloud; varying float windowSeed; varying vec3 winView;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   vec3 viewDir=normalize(vViewPosition);
+   vec3 ref=inverseTransformDirection(reflect(-viewDir,normal),viewMatrix);
+   // Recessed frame, top lintel drop shadow, and European casement mullions.
+   float bx=min(vUv.x,1.-vUv.x),by=min(vUv.y,1.-vUv.y);
+   float frame=1.-smoothstep(.045,.065,min(bx,by));
+   float mullion=max(1.-smoothstep(.018,.032,abs(vUv.x-.5)),1.-smoothstep(.018,.032,abs(vUv.y-.62)));
+   float sill=1.-smoothstep(.04,.065,vUv.y);
+   float lintelShade=.52+.48*smoothstep(0.,.22,1.-vUv.y);
+   // Subtle parallax interior room shift as the rider passes.
+   vec2 roomUV=vUv+clamp(ref.xy*.11,vec2(-.12),vec2(.12));
+   float curtain=smoothstep(.17,.44,abs(roomUV.x-.5));
+   float roomDepth=.55+.45*smoothstep(.1,.85,roomUV.y);
+   vec3 pane=mix(vec3(.012,.022,.034),vec3(.18,.28,.38),smoothstep(-.05,.28,ref.y))*roomDepth;
+   pane*=.52+.64*windowSeed;
+   pane=mix(pane,vec3(.82,.46,.17),smoothstep(.80,.87,windowSeed)*(.34+.58*windowCloud));
+   vec3 interior=mix(pane,pane*1.32+.045,curtain*.72)*lintelShade;
    vec3 glassLight=skyProbe(windowSky,ref,paneSun,windowCloud,.155);
-   outgoingLight=mix(outgoingLight,glassLight,.15+.75*reflectance(dot(normal,normalize(vViewPosition)),.041));
+   float sunGlint=pow(max(0.,dot(ref,paneSun)),180.)*(1.-windowCloud)*1.35;
+   vec3 glazed=mix(interior,glassLight,.16+.74*reflectance(dot(normal,viewDir),.041))+vec3(1.,.92,.78)*sunGlint;
+   vec3 woodFrame=mix(vec3(.22,.20,.18),vec3(.68,.64,.56),smoothstep(.25,.75,windowSeed))*(.68+.32*lintelShade);
+   woodFrame=mix(woodFrame,vec3(.78,.74,.67),sill*.45);
+   outgoingLight=mix(glazed,woodFrame,max(frame,mullion*.85));
    #include <opaque_fragment>
   `);
  };
  glass.defines={USE_UV:''};
- const roof=mat('roof',0xb09f94,images.roof,{normalMap:images.tileN,normalScale:new T.Vector2(.85,.85),roughness:.88});
- const slate=mat('slate',0x58626e,slateMaps.map,{normalMap:slateMaps.normalMap,normalScale:new T.Vector2(.65,.65),roughness:.74});
- const plinth=mat('plinth',0x6c6052,plasterMaps.map,{roughness:.92});
+ const roof=weatherMasonry(mat('roof',0xb09f94,images.roof,{normalMap:images.tileN,normalScale:new T.Vector2(.85,.85),roughness:.88}),'roof');
+ const slate=weatherMasonry(mat('slate',0x58626e,slateMaps.map,{normalMap:slateMaps.normalMap,normalScale:new T.Vector2(.65,.65),roughness:.74}),'roof');
+ const plinth=weatherMasonry(mat('plinth',0x6c6052,plasterMaps.map,{roughness:.92}),'plaster');
  const tower=new T.CylinderGeometry(.76,1,1,22);
  const cone=new T.ConeGeometry(1,1,20);
  const field=color=>mat('grass'+color,new T.Color(color).multiplyScalar(2.4),images.turf);

@@ -53,15 +53,22 @@ export function glazing(material,air,images){
    windowGlass=pane;
   `);
   shader.fragmentShader=optics+'varying float windowGlass;uniform sampler2D glassSky;uniform vec3 windowSun;uniform float overcastWindow;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   vec3 viewDir=normalize(vViewPosition);
    if(windowGlass>.5){
-    vec3 ref=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+    vec3 ref=inverseTransformDirection(reflect(-viewDir,normal),viewMatrix);
     vec3 sky=skyProbe(glassSky,ref,windowSun,overcastWindow,.136);
-    float paneF=reflectance(dot(normal,normalize(vViewPosition)),.043);
-    outgoingLight=mix(outgoingLight*.66,sky,.17+.74*paneF);
+    float paneF=reflectance(dot(normal,viewDir),.043);
+    float glint=pow(max(0.,dot(ref,windowSun)),160.)*(1.-overcastWindow)*1.2;
+    outgoingLight=mix(outgoingLight*.58,sky,.18+.74*paneF)+vec3(1.,.91,.76)*glint;
    }else{
-    float baseAO=.76+.24*smoothstep(0.,.18,vMapUv.y);
-    float eavesAO=.83+.17*(1.-smoothstep(.88,1.,vMapUv.y));
-    outgoingLight*=baseAO*eavesAO;
+    // Each palazzo atlas packs 2x2 facade styles; use local cell coordinates.
+    float wallY=fract(vMapUv.y*2.);
+    float wallX=fract(vMapUv.x*2.);
+    float baseAO=.73+.27*smoothstep(0.,.18,wallY);
+    float eavesAO=.80+.20*(1.-smoothstep(.86,1.,wallY));
+    float cornerAO=.88+.12*smoothstep(0.,.06,min(wallX,1.-wallX));
+    float patina=.94+.06*sin(wallX*38.+sin(wallY*14.)*1.7);
+    outgoingLight*=baseAO*eavesAO*cornerAO*patina;
    }
    #include <opaque_fragment>
   `);
