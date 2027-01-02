@@ -129,9 +129,9 @@ function segment(i){
  for(let j=0;j<uv.count;j++)uv.setX(j,(i+uv.getX(j))/4);
  return g;
 }
-export function riviera({doorway,grove,at,space,images,mat,box,white,slate,cream,rail,boughs,air}){
+export function riviera({doorway,grove,at,space,images,mat,box,white,slate,cream,rail,boughs,air,deck=false}){
  const rich=!!air.extreme.value;
- const ledges=[0,1,2].map(i=>balcony(i,!rich));
+ const ledges=[0,1,2].map(i=>balcony(i,!rich||deck));
  const balconies=mat('balcony',0xd6cfc2,null,{vertexColors:true,roughness:.88});
  balconies.userData.liguria=true;
  const signs=rich?[0,1,2].map(i=>mat('bottega'+i,0xffffff,fascia(i))):[];

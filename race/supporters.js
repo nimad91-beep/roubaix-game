@@ -406,7 +406,9 @@ export function supporters(scene,images,air){
  return function update(chunks,s,cam,pack=[],options={},sight,shadows=true){
   const heads=raceWaves(pack);show.reset(air.elapsed.value);
   const sparse=options.crowds==='low'||(options.crowds==='auto'&&options.battery);
-  const compact=sparse||(options.crowds!=='high'&&(air.compact?.value||air.deck?.value>.5)),now=air.elapsed.value;
+  const isDeck=air.deck?.value>.5;
+  const compact=sparse||(options.crowds!=='high'&&(air.compact?.value||isDeck)),now=air.elapsed.value;
+  face.castShadow=sleeve.castShadow=far.castShadow=!isDeck;
   for(const batch of parts)batch.count=0;
   cam.getWorldDirection(forward);
   // Test the footprint of a two-metre caster as well as its head.
@@ -438,7 +440,7 @@ export function supporters(scene,images,air){
     // Stagger both transitions. Animated figures share the same arm
     // targets, leaning torso and head pose at both mesh resolutions.
     f.animated=margin<3&&dist<((compact?61:81)+f.phase+(f.animated?6:0))**2;
-    f.near=f.animated&&dist<((compact?23:36)+f.phase+(f.near?4:0))**2&&body.count<capacity;
+    f.near=f.animated&&dist<((isDeck?18:compact?23:36)+f.phase+(f.near?4:0))**2&&body.count<capacity;
     if(!f.animated||(!f.near&&middle.count+9>middle.instanceMatrix.count)){
      if(far.count+3<=far.instanceMatrix.count)silhouette(f,far);
      continue;

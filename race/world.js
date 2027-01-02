@@ -122,7 +122,7 @@ export function path(c){
   return {a,bank,pos:out?out.set(px,py,pz):new V(px,py,pz)};
  };
 }
-export function landscape(scene,c,renderer,extreme=false){
+export function landscape(scene,c,renderer,extreme=false,deck=false){
  const {track,sector,width,features:SECTORS}=c.event;
  const at=path(c),images=art(),chunks=new Map(),mats={},plane=new T.PlaneGeometry(),box=new T.BoxGeometry();
  function mat(id,color,map,extra={}){
@@ -334,7 +334,7 @@ export function landscape(scene,c,renderer,extreme=false){
  const localSites=monuments({doorway,c,box,plane,cone,trunk,mat,brick,glass,slate,cream,black,rail,images});
  const lion=!italy&&c.event!==paris?flandersFlag(flags):null;
  const villages=lion?SECTORS.filter(f=>f.name==='Oude Kwaremont').map(f=>c.at(f.start+.48*(f.end-f.start))):[];
- const shore=italy&&riviera({doorway,grove,at,space,images,mat,box,white,slate,cream,rail,boughs,air});
+ const shore=italy&&riviera({doorway,grove,at,space,images,mat,box,white,slate,cream,rail,boughs,air,deck});
  function* build(key){
   const stadium=key==='oval',n=stadium?7811:key;
   const begin=stadium?ring:n*40,end=stadium?ring:Math.min(begin+40,ring);
@@ -1026,6 +1026,7 @@ export function landscape(scene,c,renderer,extreme=false){
    }
    const mesh=new T.InstancedMesh(geo===viewers?seats(audience):geo,m,ms.length);
    ms.forEach((a,i)=>mesh.setMatrixAt(i,a));
+   mesh.computeBoundingSphere();
    if(geo===viewers){
     mesh.customDepthMaterial=standDepth;
     mesh.userData.ownGeometry=true;
@@ -1157,8 +1158,9 @@ export function landscape(scene,c,renderer,extreme=false){
     }
     const src=mesh.userData.source;
     if(!src)continue;
-    if(src.userData.architecture)mesh.visible=Math.abs(distance)<((air.compact.value||air.deck?.value>.5)?110:155);
-    if(src===panel)mesh.geometry=distance>(mesh.geometry===panel?37:30)?distantPanel:panel;
+    const isDeck=air.deck?.value>.5;
+    if(src.userData.architecture)mesh.visible=Math.abs(distance)<((air.compact.value||isDeck)?110:155);
+    if(src===panel)mesh.geometry=distance>(mesh.geometry===panel?(isDeck?18:37):(isDeck?14:30))?distantPanel:panel;
     // Bare branches cast well past the visible crown at low sun.
     if(src===branch)mesh.visible=distance<(sparse?45:90)||(shadows&&mesh.castShadow);
     if(src===rubble||src===rape)mesh.visible=distance<(sparse?54:90);

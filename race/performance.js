@@ -2,7 +2,7 @@
 // geometry and driver overhead are deliberately excluded from the counter.
 export const profiles={
  compat:{name:'Compatibility',mib:22,rows:12,ahead:6,pixels:1280*720,fps:30},
- deck:{name:'Steam Deck',mib:44,rows:18,ahead:7,pixels:1280*800,fps:40},
+ deck:{name:'Steam Deck',mib:44,rows:16,ahead:6,pixels:1280*800,fps:45},
  desktop:{name:'Desktop',mib:64,rows:22,ahead:8,pixels:1920*1080,fps:60}
 };
 export function profile(key){

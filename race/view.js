@@ -198,7 +198,7 @@ export function display(canvas,labels,startup){
  renderer.info.autoReset=false;
  const timer=gpuTimer(renderer);
  const panel=document.getElementById('performance');
- let timing=frameController();
+ let timing=frameController(),lastSample=null,panelAt=0;
  let expose,reflect;
  let lastRace,lastView;
  const follow=director();
@@ -214,7 +214,7 @@ export function display(canvas,labels,startup){
  let scene,world,draw,traffic,celebrate,sun,course,light;
  let extreme=false,deck=false,broadFrame=0;
  function setup(c,quality,shadows,isDeck=false){
-  extreme=!!quality;deck=!!isDeck;broadFrame=0;
+  extreme=!!quality;deck=!!isDeck;broadFrame=0;lastSample=null;
   if(scene){
    world.close();
    const garbage=new Set(Object.values(world.images));
@@ -238,7 +238,7 @@ export function display(canvas,labels,startup){
   sun=new T.DirectionalLight(0xfff2de,1.58);scene.add(sun,sun.target);
   for(const light of scene.children)if(light.isLight)light.layers.enable(1);
   shadowVolume(sun);
-  world=landscape(scene,c,renderer,extreme);
+  world=landscape(scene,c,renderer,extreme,deck);
   if(extreme&&shadows!=='off'&&shadows!=='low'){
    world.nearSun=cascades(scene,sun,renderer.capabilities.maxTextureSize,deck?3072:4096,2048);
    sun.shadow.autoUpdate=false;
@@ -252,12 +252,14 @@ export function display(canvas,labels,startup){
  function render(race,view=0){
   renderer.info.reset();
   const options=race.graphics||{};
-  timer.active=options.monitor==='full';
-  const gpu=timer.active?timer.poll():null;
+  timer.active=true;
+  const gpu=timer.poll();
   const budget=options.profile||profile(race.compatibility?'compat':race.deck?'deck':'desktop');
   const photo=typeof view==='object',target=+options.targetFPS||budget.fps;
-  if(course!==race.course)timing=frameController();
-  const sample=!photo&&view!==-1?timing.sample(performance.now(),target,+options.targetFPS>0):null;
+  if(course!==race.course){timing=frameController();lastSample=null}
+  const now=performance.now();
+  const sample=!photo&&view!==-1?timing.sample(now,target,+options.targetFPS>0):null;
+  if(sample)lastSample=sample;
   lastRace=race;lastView=view;
   const compact=race.compatibility||(race.handheld&&typeof view!=='object');
   // Target 1080p on Desktop and 800p on Steam Deck by default.
@@ -373,13 +375,14 @@ export function display(canvas,labels,startup){
   if(startup&&!render.graphicsStatus){
    render.graphicsStatus='WebGL 2 · '+startup.name+' · '+firstFrame(context);
   }
-  if(panel&&(sample||gpu||panel.textContent==='FPS …')&&options.monitor&&options.monitor!=='off'){
-   const info=renderer.info,stats=world.stats;
-   const lines=[sample?Math.round(sample.fps)+' FPS  ·  '+sample.mean.toFixed(1)+' ms':'FPS …'];
+  if(panel&&(sample||(gpu&&now-panelAt>=250)||panel.textContent==='FPS …')&&options.monitor&&options.monitor!=='off'){
+   panelAt=now;
+   const info=renderer.info,stats=world.stats,cur=lastSample;
+   const lines=[cur?Math.round(cur.fps)+' FPS  ·  '+cur.mean.toFixed(1)+' ms':'FPS …'];
    if(options.monitor==='full'){
     lines.push(
      canvas.width+' × '+canvas.height+'  ·  '+(+options.targetFPS?t('Target')+' '+target:t('Fixed resolution')),
-     sample?'P95 '+sample.p95.toFixed(1)+' ms':'P95 …',
+     cur?'P95 '+cur.p95.toFixed(1)+' ms':'P95 …',
      t('Draw calls')+' '+info.render.calls+'  ·  '+t('Triangles')+' '+Math.round(info.render.triangles/1000)+'k',
      t('GPU textures')+' '+info.memory.textures+'  ·  '+budget.name,
      t('Scenery')+' '+((stats.bytes+stats.staged)/1048576).toFixed(1)+' / '+budget.mib+' MiB',
@@ -394,5 +397,30 @@ export function display(canvas,labels,startup){
   }
   if(!preview&&!race.player.done&&typeof view!=='object')labels?.(race,camera,world.at);
  }
+ render.snapshot=()=>{
+  const race=lastRace;
+  if(!race||!world)return 'No frame rendered yet.';
+  const options=race.graphics||{},budget=options.profile||profile(race.compatibility?'compat':race.deck?'deck':'desktop');
+  const info=renderer.info,stats=world.stats,passes=timer.results||{};
+  const msaa=race.compatibility?'off':(canvas.width*canvas.height<=1200000?Math.min(4,renderer.capabilities.maxSamples||4):2)+'×';
+  const target=+options.targetFPS||budget.fps;
+  const lines=[
+   `Route: ${race.course.title} · ${(race.player.m/1000).toFixed(1)} km · ${race.weather||'dynamic'}`,
+   `Preset: ${budget.name} · ${canvas.width} × ${canvas.height} · MSAA ${msaa} · ${+options.targetFPS?'Target '+target+' FPS ('+Math.round(timing.scale*100)+'%)':'Fixed resolution'}`,
+   `Frame: ${lastSample?Math.round(lastSample.fps)+' FPS · mean '+lastSample.mean.toFixed(1)+' ms · P95 '+lastSample.p95.toFixed(1)+' ms':'gathering… (ride 1 s)'}`,
+  ];
+  const gpuParts=['Mirror','Scene','Post'].filter(k=>passes[k]!=null);
+  if(gpuParts.length){
+   const total=gpuParts.reduce((a,k)=>a+passes[k],0);
+   lines.push(`GPU ms: ${gpuParts.map(k=>k+' '+passes[k].toFixed(1)).join(' · ')} · Total ${total.toFixed(1)}`);
+  }else lines.push('GPU ms: unavailable on this browser/driver');
+  lines.push(
+   `Scene: ${info.render.calls} draw calls · ${Math.round(info.render.triangles/1000)}k triangles`,
+   `Memory: ${info.memory.textures} textures · ${info.memory.geometries} geometries · ${info.programs?.length??0} programs`,
+   `Scenery: ${((stats.bytes+stats.staged)/1048576).toFixed(1)} / ${budget.mib} MiB · ${stats.ahead*40} m horizon · ${stats.hidden} occluded`,
+   `Shadows: ${world.nearSun?`broad ${sun.shadow.mapSize.x} (every ${race.deck?3:2} frames) + near ${world.nearSun.shadow.mapSize.x}`:sun.castShadow?`single ${sun.shadow.mapSize.x}`:'off'}`
+  );
+  return lines.join('\n');
+ };
  return render;
 }

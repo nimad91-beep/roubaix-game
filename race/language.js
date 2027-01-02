@@ -6,7 +6,7 @@ const da={
  'LB and RB are reserved. Choose another sprint button.':'LB og RB er optaget. Vælg en anden sprintknap.',
  'Occluded':'Skjult',
  'Handheld · Battery':'Håndholdt · Batteri','Dynamic resolution':'Dynamisk opløsning','Fixed resolution':'Fast opløsning',
- 'Target 30 FPS':'Mål 30 FPS','Target 40 FPS':'Mål 40 FPS','Target 60 FPS':'Mål 60 FPS',
+ 'Target 30 FPS':'Mål 30 FPS','Target 40 FPS':'Mål 40 FPS','Target 45 FPS':'Mål 45 FPS','Target 60 FPS':'Mål 60 FPS',
  'Performance monitor':'Ydelsesmåling','FPS counter':'FPS-tæller','Dashboard':'Oversigt','Off':'Fra',
  'Scene detail':'Detaljer','Shadows':'Skygger','Vegetation':'Beplantning','Crowds':'Tilskuere','Reflections':'Refleksioner',
  'Rider detail':'Rytterdetaljer','Use preset':'Følg profil','Wet roads only':'Kun våde veje','Reduced':'Reduceret',
@@ -14,7 +14,7 @@ const da={
  'Draw calls':'Tegnekald','Triangles':'Trekanter','Scenery':'Omgivelser','Target':'Mål','GPU textures':'GPU-teksturer',
  'Extreme · Steam Deck':'Ekstrem · Steam Deck','Auto · 1080p':'Auto · 1080p','800p · Steam Deck':'800p · Steam Deck',
  'Auto':'Auto','Compatibility':'Kompatibilitet',
- 'Steam Deck: set refresh rate to 40 Hz in Game Mode for even frame pacing.':'Steam Deck: sæt skærmen til 40 Hz i Game Mode for jævn billedrytme.',
+ 'Steam Deck: targets 45 FPS at 90 Hz (OLED) or 40 Hz (LCD) for even frame pacing.':'Steam Deck: sigter mod 45 FPS ved 90 Hz (OLED) eller 40 Hz (LCD) for jævn billedrytme.',
  'GPU':'GPU','Mirror':'Spejling','Post':'Efterbehandling',
 
  'Spring Classics':'Forårsklassikere','Single race':'Enkeltløb','Standings':'Stilling','New season':'Ny sæson',
@@ -64,7 +64,8 @@ const da={
  'Tyres':'Dæk','Pressure':'Dæktryk','Mechanical failures':'Mekaniske fejl','Puncture':'Punktering','Dropped chain':'Kæden faldt af',
  'Crown':'Midte','Gutter':'Kant','Stones':'Brosten','Tarmac':'Asfalt','Track':'Bane','Strain':'Belastning','Repair':'Reparation',
  "Pass · Move into a clear lane before sprinting. Hold your line until both wheels are clear.": "Overhal · Find fri plads til siden før spurten. Hold din linje, til begge hjul er forbi.",
- "No gels": "Ingen gel", "Next gel in ": "Næste gel om ", "+1 gel": "+1 gel",
+ "No gels": "Ingen gel", "Next gel in ": "Næste gel om ", "+1 gel": "+1 gel", "+1 in ": "+1 om ",
+ "Performance": "Ydelse", "Performance statistics": "Ydelsesstatistik", "Copy report": "Kopiér rapport", "Copied": "Kopieret",
  "Full": "Fuld",
  "Ready": "Klar"
 ,

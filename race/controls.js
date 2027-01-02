@@ -38,15 +38,15 @@ export function controller($,screen,disconnect){
  function bind(on){
   if(on)calibrate(false);
   binding=on;
-  $('bindSprint').textContent=on?t('Cancel'):t('Bind sprint');
+  const el=$('bindSprint');if(el)el.textContent=on?t('Cancel'):t('Bind sprint');
  }
  function calibrate(on){
   if(on)bind(false);
   calibration=on?{baseline:new Map()}:null;
-  $('bindSteer').textContent=on?t('Cancel'):t('Calibrate steering');
+  const el=$('bindSteer');if(el)el.textContent=on?t('Cancel'):t('Calibrate steering');
  }
- $('bindSteer').onclick=()=>calibrate(!calibration);
- $('bindSprint').onclick=()=>bind(!binding);
+ const steerBtn=$('bindSteer');if(steerBtn)steerBtn.onclick=()=>calibrate(!calibration);
+ const sprintBtn=$('bindSprint');if(sprintBtn)sprintBtn.onclick=()=>bind(!binding);
  let blockedUntil=0;
  const set=(id,msg)=>{if($(id).textContent!==msg)$(id).textContent=msg};
  function poll(time){
@@ -166,6 +166,14 @@ export function controller($,screen,disconnect){
    if(tap('A')||tap('B')||tap('Menu'))$('endReplay').click();
   }else if(mode==='help'){
    if(tap('A')||tap('B')||tap('Menu'))$('backHelp').click();
+  }else if(mode==='stats'){
+   if(tap('B')||tap('Menu'))$('backStats').click();
+   else if(move){
+    const nextBtn=document.activeElement===$('copyStats')?$('backStats'):$('copyStats');
+    nextBtn?.focus();
+   }else if(tap('A')){
+    (document.activeElement===$('copyStats')?$('copyStats'):$('backStats')).click();
+   }
   }else if(mode==='photo'){
    if(tap('B')||tap('Menu'))$('closePhoto').click();
    else if(tap('Y'))$('aerial').click();

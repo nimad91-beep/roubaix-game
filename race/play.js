@@ -255,7 +255,7 @@ function syncQuality(){
   $(id).value=direct?'off':choices[id];
  }
  $('budgetNote').textContent=t('Scenery budget')+' · '+limit.mib+' MiB   /   '+t('Chosen resolution is the ceiling.')+
-  (deck?'\n'+t('Steam Deck: set refresh rate to 40 Hz in Game Mode for even frame pacing.'):'');
+  (deck?'\n'+t('Steam Deck: targets 45 FPS at 90 Hz (OLED) or 40 Hz (LCD) for even frame pacing.'):'');
  $('scaleNote').hidden=direct;
  $('compatNote').hidden=!direct;
  resolution.replaceChildren(...sizes.filter(o=>!direct||Number(o.value)<=720));
@@ -315,6 +315,7 @@ function resume(){
 function pause(){
  if(!race||!playing)return;
  $('loading').hidden=true;
+ $('statsPage').hidden=$('manual').hidden=true;$('pausePage').hidden=false;
  checkpoint();playing=false;keys.clear();cancelAnimationFrame(frame);
  const p=race.player,done=p.done;
  $('pausePage').classList.toggle('finished',!!done);
@@ -401,6 +402,20 @@ $('help').onclick=()=>{
 $('backHelp').onclick=()=>{
  $('manual').hidden=true;$('pausePage').hidden=false;$('help').focus();
 };
+$('openStats').onclick=()=>{
+ $('pausePage').hidden=true;$('statsPage').hidden=false;
+ $('statsBody').textContent=render?.snapshot?render.snapshot():'Canvas 2D mode · '+(render?.graphicsStatus||'active');
+ $('copyStats').textContent=t('Copy report');
+ $('backStats').focus();
+};
+$('backStats').onclick=()=>{
+ $('statsPage').hidden=true;$('pausePage').hidden=false;$('openStats').focus();
+};
+$('copyStats').onclick=async()=>{
+ const text=$('statsBody').textContent;
+ try{await navigator.clipboard.writeText(text);$('copyStats').textContent=t('Copied')}
+ catch{$('copyStats').textContent=t('Copy report')}
+};
 $('gel').onclick=()=>{
  if(!playing)return;
  const gain=race.useGel();
@@ -408,7 +423,7 @@ $('gel').onclick=()=>{
  race.messageUntil=race.time+2;
  $('gel').blur();
 };
-const padState=controller($,()=>!$('playback').hidden?'replay':!$('manual').hidden?'help':!photo.hidden?'photo':!$('menu').hidden?'menu':playing?'race':'pause',pause);
+const padState=controller($,()=>!$('playback').hidden?'replay':!$('manual').hidden?'help':!$('statsPage').hidden?'stats':!photo.hidden?'photo':!$('menu').hidden?'menu':playing?'race':'pause',pause);
 $('angle').addEventListener('reverse',()=>{shot.angle-=Math.PI/4;shoot()});
 $('angle').onclick=()=>{shot.angle+=Math.PI/4;shoot()};
 $('aerial').onclick=()=>toggleWide(false);
@@ -447,6 +462,10 @@ addEventListener('keydown',e=>{
  }
  if(!$('manual').hidden){
   if(e.code==='Escape'||e.code==='KeyP'){e.preventDefault();if(!e.repeat)$('backHelp').click()}
+  return;
+ }
+ if(!$('statsPage').hidden){
+  if(e.code==='Escape'||e.code==='KeyP'){e.preventDefault();if(!e.repeat)$('backStats').click()}
   return;
  }
  if(playing&&e.code==='KeyT'&&!e.repeat)$('order').click();
@@ -528,11 +547,12 @@ if(p.gels!==lastGelCount){
 }
  readout('reserve',Math.round(p.kickLeft)+'%');
  const wait=Math.ceil(p.ready-race.time);
- const nextGel=p.gels?null:race.nextGel;
+ const nextGel=p.gels<3?race.nextGel:null;
  readout('effect',race.messageUntil>race.time&&race.message?race.message:
   race.gelPickupUntil>race.time?t('+1 gel'):
-  nextGel!=null?t('Next gel in ')+dist(nextGel):
-  !p.gels?t('No gels'):wait>0?wait+' s':t('Ready'));
+  wait>0&&p.gels?wait+' s':
+  nextGel!=null?(p.gels?t('+1 in '):t('Next gel in '))+dist(nextGel):
+  !p.gels?t('No gels'):t('Ready'));
  $('energy').style.width=p.energy+'%';$('kick').style.width=p.kickLeft+'%';
  $('progress').style.width=Math.min(100,Math.max(0,100*(m-c.start)/(c.end-c.start)))+'%';
  readout('draft',p.sprint?'Sprint!':p.draft>.15?t('Draft  ')+Math.round(p.draft*100)+'%':race.place===1?t('Leading'):t('In the wind'));
